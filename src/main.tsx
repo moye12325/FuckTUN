@@ -1,0 +1,712 @@
+import React, { useState, useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  CircleAlert,
+  Clipboard,
+  CloudCog,
+  FileCode2,
+  GitBranch,
+  GitFork,
+  Gauge,
+  History,
+  Network,
+  Package,
+  PenLine,
+  Plus,
+  RefreshCw,
+  Route,
+  Search,
+  ShieldCheck,
+  Undo2,
+  X,
+  Server,
+  ChevronRight,
+  SquareTerminal,
+} from "lucide-react";
+import {
+  api,
+  validPort,
+  type Snapshot,
+  type Tool,
+  type Preview,
+  type Row,
+} from "./api";
+import { Bench } from "./Bench";
+import "./style.css";
+const names = { git: "Git HTTPS", npm: "npm", clash: "Clash 规则" };
+const modes = {
+  git: "用户级 .gitconfig · 仅修改 HTTPS 精确域名，不影响 SSH",
+  npm: "用户级 .npmrc · 也可能影响 pnpm，项目配置可能覆盖这里的设置",
+  clash: "当前订阅前置规则 · 仅新增精确域名，不修改订阅下载文件",
+};
+const presets = ["github.com", "gitlab.com", "gitee.com"];
+const pages = [
+  ["rules", "代理规则", Route],
+  ["bench", "克隆测速", Gauge],
+  ["sync", "Clash 联动", CloudCog],
+  ["audit", "配置检查", ShieldCheck],
+  ["history", "变更记录", History],
+] as const;
+type Page = (typeof pages)[number][0];
+type Edit = { tool: Tool; key: string; value?: string };
+function text(v: string | null) {
+  return v === null ? "未设置 · 继承" : v === "" ? "直连（空值）" : v;
+}
+function Dialog({
+  children,
+  close,
+}: {
+  children: React.ReactNode;
+  close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} onCancel={close}>
+      <button className="plain close" onClick={close} aria-label="关闭">
+        <X />
+      </button>
+      {children}
+    </dialog>
+  );
+}
+function Editor({
+  data,
+  edit,
+  port,
+  close,
+  done,
+}: {
+  data: Snapshot;
+  edit: Edit;
+  port: string;
+  close: () => void;
+  done: (s: string) => void;
+}) {
+  const { tool } = edit;
+  const [host, setHost] = useState(edit.key);
+  const [mode, setMode] = useState(
+    edit.value === "" && tool === "git" ? "direct" : "proxy",
+  );
+  const [p, setP] = useState(port);
+  const [list, setList] = useState(edit.value || "localhost,127.0.0.1");
+  const [group, setGroup] = useState("");
+  const [diff, setDiff] = useState<Preview>();
+  const [err, error] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [hit, setHit] = useState<string | null>(null);
+  const clash = tool === "clash",
+    exclude = host === "noproxy";
+  const key = host.trim().toLowerCase();
+  useEffect(() => {
+    if (!clash) return;
+    let active = true;
+    const timer = setTimeout(
+      () =>
+        api
+          .hit(key)
+          .then((v) => {
+            if (active) setHit(v);
+          })
+          .catch(() => {}),
+      180,
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [key, clash]);
+  const value = clash
+    ? group
+    : mode === "inherit"
+      ? null
+      : mode === "direct"
+        ? ""
+        : exclude
+          ? list.trim()
+          : `http://127.0.0.1:${p}`;
+  async function action() {
+    setBusy(true);
+    error("");
+    try {
+      if (diff) {
+        await api.apply(data.rev);
+        done(
+          clash
+            ? "扩展文件已写入，请在 Clash 重新加载并核对规则。"
+            : "已写入，后续新请求将读取原生配置。",
+        );
+      } else {
+        if (!clash && mode === "proxy" && !exclude && !validPort(p))
+          throw "端口必须在 1 到 65535 之间";
+        setDiff(await api.preview(tool, key, value, data.rev));
+      }
+    } catch (e) {
+      error(String(e));
+      setDiff(undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog close={close}>
+      <h2>
+        {diff
+          ? "确认写入"
+          : clash
+            ? "添加 Clash 前置规则"
+            : `配置 ${names[tool]}`}
+      </h2>
+      <p>{modes[tool]}</p>
+      {diff ? (
+        <>
+          <h3>{diff.label}</h3>
+          <code>{diff.file}</code>
+          <pre className="diff">
+            − {text(diff.from)}
+            <br />
+            <strong>+ {text(diff.to)}</strong>
+          </pre>
+          <p>
+            本次会修改原配置文件。可在本次运行期间撤销，关闭软件后不保留备份。
+          </p>
+        </>
+      ) : (
+        <>
+          <label>
+            {tool === "npm" ? "配置项" : "精确域名"}
+            <input
+              placeholder="example.com"
+              value={host}
+              readOnly={!!edit.key}
+              onChange={(e) => setHost(e.target.value)}
+            />
+          </label>
+          {clash ? (
+            <>
+              <label>
+                出站策略
+                <select
+                  value={group}
+                  onChange={(e) => setGroup(e.target.value)}
+                >
+                  <option value="">选择当前订阅中的策略组</option>
+                  {data.info.groups.map((g) => (
+                    <option key={g}>{g}</option>
+                  ))}
+                </select>
+              </label>
+              <p>
+                运行配置中首条相关域名规则：{hit || "未找到"}
+                。不包含规则集、进程、IP 等动态匹配。
+              </p>
+              <code>
+                DOMAIN,{key},{group || "…"}
+              </code>
+            </>
+          ) : (
+            <>
+              <label>
+                应用策略
+                <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                  <option value="proxy">
+                    {exclude ? "排除列表" : "使用本地代理"}
+                  </option>
+                  {tool === "git" && (
+                    <option value="direct">直连 · 绕过 Clash</option>
+                  )}
+                  <option value="inherit">继承 · 移除此项</option>
+                </select>
+              </label>
+              {mode === "proxy" &&
+                (exclude ? (
+                  <label>
+                    域名或地址，用逗号隔开
+                    <input
+                      value={list}
+                      onChange={(e) => setList(e.target.value)}
+                    />
+                  </label>
+                ) : (
+                  <label>
+                    HTTP 代理端口 · 127.0.0.1
+                    <input
+                      value={p}
+                      inputMode="numeric"
+                      onChange={(e) => setP(e.target.value)}
+                    />
+                  </label>
+                ))}
+            </>
+          )}
+        </>
+      )}
+      {clash && (
+        <div className="callout">
+          插入当前订阅前置规则首位，可能覆盖其他应用的出站策略。建议先退出
+          Clash，写入后重启核对。
+        </div>
+      )}
+      {tool === "npm" && (
+        <div className="callout">
+          这是工具级配置，不限于 npm 官方源。先核对公司私有源和排除列表。
+        </div>
+      )}
+      {err && (
+        <p className="warn" role="alert">
+          {err}
+        </p>
+      )}
+      <footer>
+        <button onClick={() => (diff ? setDiff(undefined) : close())}>
+          {diff ? "返回编辑" : "取消"}
+        </button>
+        <button className="primary" disabled={busy} onClick={action}>
+          {diff ? "确认写入" : "预览变更"}
+          <ArrowRight />
+        </button>
+      </footer>
+    </Dialog>
+  );
+}
+function App() {
+  const [data, set] = useState<Snapshot>();
+  const [page, go] = useState<Page>("rules");
+  const [tool, tab] = useState<"git" | "npm">("git");
+  const [q, search] = useState("");
+  const [edit, open] = useState<Edit>();
+  const [message, notice] = useState("");
+  const [undo, confirm] = useState(false);
+  const [port, changePort] = useState("");
+  const [loading, load] = useState(false);
+  const [testing, setTesting] = useState(false);
+  async function scan(msg = "") {
+    load(true);
+    try {
+      let d = await api.scan();
+      set(d);
+      changePort(String(d.info.port || ""));
+      notice(msg);
+    } catch (e) {
+      notice(String(e));
+    } finally {
+      load(false);
+    }
+  }
+  useEffect(() => {
+    scan();
+  }, []);
+  useEffect(() => {
+    if (message && data) {
+      const t = setTimeout(() => notice(""), 6500);
+      return () => clearTimeout(t);
+    }
+  }, [message, data]);
+  const nav = (p: Page) => {
+    go(p);
+    search("");
+  };
+  const info = data?.info;
+  const selected = page === "sync" ? "clash" : tool;
+  const raw = data?.[selected].rows || [];
+  const suggestions =
+    selected === "git"
+      ? presets
+      : selected === "npm"
+        ? ["https-proxy", "proxy", "noproxy"]
+        : [];
+  const rows: Array<Partial<Row> & { key: string }> = [
+    ...raw,
+    ...suggestions
+      .filter((k) => !raw.some((r) => r.key === k))
+      .map((key) => ({ key, editable: true })),
+  ].filter((r) => r.key.toLowerCase().includes(q.toLowerCase()));
+  const linked =
+    data?.git.rows.filter(
+      (x) =>
+        x.editable && x.value && !data.clash.rows.some((y) => y.key === x.key),
+    ) || [];
+  const title = pages.find((p) => p[0] === page)![1];
+  return (
+    <div className="shell">
+      <aside>
+        <div className="brand">
+          <svg viewBox="0 0 40 40" width="35">
+            <rect width="40" height="40" rx="9" fill="currentColor" />
+            <path
+              d="M7 33 14 7h21l-2 6H20l-1 4h10l-2 6H17l-3 10zm14 0 2-6h6l-2 6z"
+              fill="#141611"
+            />
+          </svg>
+          FuckTUN
+        </div>
+        <nav>
+          {pages.map(([id, label, Icon]) => (
+            <button
+              key={id}
+              className={page === id ? "selected" : ""}
+              onClick={() => nav(id)}
+            >
+              <Icon />
+              {label}
+              {id === "bench" && testing && <i />}
+            </button>
+          ))}
+        </nav>
+        <div className="bottom">
+          <div>
+            <i className={info?.online ? "" : "off"} />
+            Clash Verge Rev
+          </div>
+          <p>{info?.port ? `127.0.0.1:${info.port}` : "未检测到端口"}</p>
+        </div>
+        <small>v0.1.0 &nbsp; / &nbsp; Windows</small>
+      </aside>
+      <main>
+        <header>
+          <h1>{title}</h1>
+          <div className="actions">
+            <button
+              disabled={loading || testing}
+              onClick={() => scan("已重新读取配置")}
+            >
+              <RefreshCw className={loading ? "rotate" : ""} />
+              重新扫描
+            </button>
+            {(page === "sync" || (page === "rules" && tool === "git")) && (
+              <button
+                disabled={!data || !!data[selected].error}
+                className="primary"
+                onClick={() => open({ tool: selected, key: "" })}
+              >
+                <Plus />
+                添加规则
+              </button>
+            )}
+          </div>
+        </header>
+        {message && (
+          <div className="toast" role="status">
+            {message}
+            <button className="plain" onClick={() => notice("")}>
+              <X />
+            </button>
+          </div>
+        )}
+        {!data ? (
+          <p>
+            {loading
+              ? "读取本机配置中…"
+              : "请在 Windows 桌面应用中使用本工具。"}
+          </p>
+        ) : (
+          <>
+            {(page === "rules" || page === "sync") && (
+              <>
+                <div className="band">
+                  <div>
+                    <h2>
+                      <Network />
+                      {page === "sync" ? "当前订阅 · 前置规则" : "本地代理入口"}
+                    </h2>
+                    <p>
+                      {page === "sync"
+                        ? `运行文件 ${data.info.count.toLocaleString()} 条规则 · ${info?.mode || "未知"} 模式 · 仅展示可识别的前置域名规则`
+                        : "仅供新规则和测速使用，不修改 Windows 系统代理。"}
+                    </p>
+                  </div>
+                  <div className="address">
+                    <span>127.0.0.1 :</span>
+                    <input
+                      aria-label="本地代理端口"
+                      value={port}
+                      placeholder="端口"
+                      maxLength={5}
+                      onChange={(e) => changePort(e.target.value)}
+                    />
+                    <span
+                      className={
+                        info?.online && port === String(info.port)
+                          ? "green"
+                          : ""
+                      }
+                    >
+                      {info?.online && port === String(info.port)
+                        ? "已监听"
+                        : "未验证"}
+                    </span>
+                  </div>
+                </div>
+                {page === "sync" && linked.length > 0 && (
+                  <div className="links">
+                    <b>从 Git 添加到 Clash</b>
+                    {linked.map((r) => (
+                      <button
+                        key={r.key}
+                        onClick={() => open({ tool: "clash", key: r.key })}
+                      >
+                        {r.key}
+                        <ArrowUpRight />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="toolbar">
+                  {page === "rules" ? (
+                    <div className="tabs">
+                      {(["git", "npm"] as const).map((t) => (
+                        <button
+                          className={t === tool ? "active" : ""}
+                          key={t}
+                          onClick={() => {
+                            tab(t);
+                            search("");
+                          }}
+                        >
+                          {t === "git" ? <GitBranch /> : <Package />}
+                          {names[t]}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <h2>前置规则 · {raw.length}</h2>
+                  )}
+                  <label className="search">
+                    <Search />
+                    <input
+                      value={q}
+                      onChange={(e) => search(e.target.value)}
+                      placeholder="搜索域名或配置项"
+                    />
+                  </label>
+                </div>
+                {data[selected].error ? (
+                  <div className="callout">{data[selected].error}</div>
+                ) : (
+                  <div className="table">
+                    <div className="tr head">
+                      <span>{selected === "npm" ? "配置项" : "目标域名"}</span>
+                      <span>
+                        {selected === "clash" ? "出站策略" : "当前配置"}
+                      </span>
+                      <span>来源</span>
+                      <span>操作</span>
+                    </div>
+                    {rows.map(({ key, value, editable }, i) => (
+                      <div className="tr" key={i}>
+                        <div className="target">
+                          {selected === "npm" ? (
+                            <Package />
+                          ) : selected === "clash" ? (
+                            <Route />
+                          ) : (
+                            <GitFork />
+                          )}
+                          <b>
+                            {key === "*"
+                              ? "默认代理"
+                              : key
+                                  .replace("DOMAIN-SUFFIX:", "*.")
+                                  .replace("DOMAIN-KEYWORD:", "关键词 · ")}
+                          </b>
+                        </div>
+                        <span
+                          title={value}
+                          className={
+                            value === undefined
+                              ? "muted"
+                              : value === ""
+                                ? "blue"
+                                : "green"
+                          }
+                        >
+                          {value === undefined
+                            ? "继承默认"
+                            : value === ""
+                              ? "直连"
+                              : value}
+                        </span>
+                        <span className="muted">
+                          {value === undefined
+                            ? "未设置"
+                            : selected === "clash"
+                              ? "当前订阅"
+                              : tool === "git"
+                                ? ".gitconfig"
+                                : ".npmrc"}
+                        </span>
+                        <div className="rowActions">
+                          {editable ? (
+                            <button
+                              className="plain"
+                              onClick={() =>
+                                open({ tool: selected, key, value })
+                              }
+                            >
+                              <PenLine />
+                              编辑
+                            </button>
+                          ) : selected === "clash" && !key.includes(":") ? (
+                            <button
+                              className="plain"
+                              onClick={() => open({ tool: "git", key })}
+                            >
+                              转 Git
+                              <ChevronRight />
+                            </button>
+                          ) : (
+                            <small>只读</small>
+                          )}
+                          {selected === "git" && editable && value && (
+                            <button
+                              className="plain"
+                              onClick={() => open({ tool: "clash", key })}
+                            >
+                              联动
+                              <ArrowUpRight />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {!rows.length && <p className="empty">没有匹配的规则</p>}
+                  </div>
+                )}
+                <p className="help">
+                  <CircleAlert />
+                  {modes[selected]}。
+                  {selected === "git"
+                    ? "未设置的常用域名只作快捷入口。继承不保证直连。"
+                    : selected === "clash"
+                      ? "保存后需在客户端重载核对，不代表已命中。"
+                      : ""}
+                </p>
+                {page === "rules" && (
+                  <button className="next" onClick={() => nav("bench")}>
+                    <Gauge />
+                    <div>
+                      <b>直连和代理，哪条更快？</b>
+                      <p>用 GitHub / GitLab 公开仓库做真实的浅克隆对照。</p>
+                    </div>
+                    <ArrowRight />
+                  </button>
+                )}
+              </>
+            )}
+            <div hidden={page !== "bench"}>
+              <Bench
+                port={port}
+                setPort={changePort}
+                testing={testing}
+                busy={setTesting}
+              />
+            </div>
+            {page === "audit" && (
+              <section>
+                <h2>配置来源</h2>
+                <p>
+                  只读检查当前进程与用户级文件。未扫描项目、系统级
+                  Git、命令行参数或 SSH。
+                </p>
+                {(["git", "npm", "clash"] as const).map((t) => (
+                  <article key={t}>
+                    <FileCode2 />
+                    <div>
+                      <b>{names[t]}</b>
+                      <p>
+                        {data[t].error ||
+                          `${data[t].rows.length} 条已识别 · ${modes[t]}`}
+                      </p>
+                    </div>
+                  </article>
+                ))}
+                <article>
+                  <SquareTerminal />
+                  <div>
+                    <b>{data.git_version || "未找到 Git"}</b>
+                    <p>{data.git_context}</p>
+                  </div>
+                </article>
+                <article>
+                  <Server />
+                  <div>
+                    <b>当前进程代理变量</b>
+                    <p>{data.env.join(" · ") || "未检测到常用代理变量"}</p>
+                  </div>
+                </article>
+                <p className="callout">
+                  同一项可能被多处配置覆盖。重复键、含账号或不支持的值将拒绝写入。外部编辑后请重新扫描。
+                </p>
+              </section>
+            )}
+            {page === "history" && (
+              <section>
+                <h2>本次运行</h2>
+                <p>
+                  按时间倒序保存最近 20
+                  次写入，只能依次撤销。退出软件后内存备份清空，原生配置继续生效。
+                </p>
+                {data.history.map((h, i) => (
+                  <article key={i}>
+                    <Check />
+                    <b>{h}</b>
+                    {!i && (
+                      <button onClick={() => confirm(true)}>
+                        <Undo2 />
+                        撤销
+                      </button>
+                    )}
+                  </article>
+                ))}
+                {!data.history.length && (
+                  <p className="empty">还没有写入记录</p>
+                )}
+              </section>
+            )}
+            {edit && (
+              <Editor
+                data={data}
+                port={port}
+                edit={edit}
+                close={() => open(undefined)}
+                done={(msg) => {
+                  open(undefined);
+                  scan(msg);
+                }}
+              />
+            )}
+            {undo && (
+              <Dialog close={() => confirm(false)}>
+                <h2>撤销最近一次写入？</h2>
+                <p>{data.history[0]} · 若文件已被外部修改，将拒绝覆盖。</p>
+                <footer>
+                  <button onClick={() => confirm(false)}>取消</button>
+                  <button
+                    className="primary"
+                    onClick={async () => {
+                      confirm(false);
+                      try {
+                        await api.undo(data.rev);
+                        scan("已撤销，如涉及 Clash 请重载");
+                      } catch (e) {
+                        notice(String(e));
+                      }
+                    }}
+                  >
+                    确认撤销
+                  </button>
+                </footer>
+              </Dialog>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

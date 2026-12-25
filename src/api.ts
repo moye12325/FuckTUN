@@ -1,0 +1,45 @@
+import { invoke } from "@tauri-apps/api/core";
+export type Row = { key: string; value: string; editable: boolean };
+export type Source = { rows: Row[]; error: string };
+export type Tool = "git" | "npm" | "clash";
+export type Snapshot = Record<Tool, Source> & {
+  rev: number;
+  history: string[];
+  info: {
+    port: number | null;
+    online: boolean;
+    count: number;
+    mode: string;
+    groups: string[];
+  };
+  env: string[];
+  git_version: string;
+  git_context: string;
+};
+export type Preview = {
+  from: string | null;
+  to: string | null;
+  label: string;
+  file: string;
+};
+export type Sample = {
+  ms: number;
+  bytes: number;
+  commit: string;
+  verified: boolean;
+  port: number | null;
+};
+export const api = {
+  scan: () => invoke<Snapshot>("scan"),
+  hit: (host: string) => invoke<string | null>("hit", { host }),
+  preview: (tool: Tool, key: string, value: string | null, rev: number) =>
+    invoke<Preview>("preview", { request: { tool, key, value, rev } }),
+  apply: (rev: number) => invoke("apply", { rev }),
+  undo: (rev: number) => invoke("undo", { rev }),
+  cancel: () => invoke("cancel"),
+  run: (id: string, port: number | null) =>
+    invoke<Sample>("benchmark", { id, port }),
+};
+export function validPort(port: string) {
+  return /^\d+$/.test(port) && Number(port) > 0 && Number(port) < 65536;
+}
