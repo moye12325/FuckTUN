@@ -1,0 +1,533 @@
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn domains_only() {
+        for s in ["github.com", "git.lab.internal"] {
+            assert!(domain(s))
+        }
+        for s in [
+            "evil.com/path",
+            "foo..com",
+            "-a.com",
+            "*.com",
+            "a.com\n",
+            "localhost",
+        ] {
+            assert!(!domain(s))
+        }
+    }
+    #[test]
+    fn git_round_trip() {
+        let s = "[user]\n name = Example\n[http \"https://gitlab.com/\"]\n proxy =\n";
+        let key = "http.https://github.com/.proxy";
+        let p = "http://127.0.0.1:7897";
+        let new = git_edit(s, key, Some(p)).unwrap();
+        assert!(new.contains(p));
+        assert!(new.contains("Example"));
+        assert!(new.contains("gitlab.com"));
+        let empty = git_edit(&new, key, Some("")).unwrap();
+        assert!(!empty.contains(p));
+        assert!(git_edit(&empty, key, None).unwrap().contains("Example"));
+    }
+    #[test]
+    fn npm_preserve() {
+        let n = "; hello\r\nregistry=https://example.org/\r\nhttps-proxy=http://localhost:7890\r\n";
+        assert_eq!(
+            npm_edit(n, "https-proxy", None).unwrap(),
+            "; hello\r\nregistry=https://example.org/\r\n"
+        );
+        assert!(npm_edit("proxy=a\nproxy=b", "proxy", None).is_err());
+        assert!(npm_edit("proxy=http://user:pass@localhost:8080", "proxy", None).is_err());
+    }
+    #[test]
+    fn write_guard() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config");
+        let change = Change {
+            file: p.clone(),
+            before: None,
+            after: "example".into(),
+            label: "fixture".into(),
+        };
+        change.write(false).unwrap();
+        assert!(change.write(false).is_err());
+        change.write(true).unwrap();
+        assert!(!p.exists());
+        change.write(false).unwrap();
+        std::fs::write(&p, "external").unwrap();
+        assert!(change.write(true).is_err());
+        assert_eq!(std::fs::read_to_string(p).unwrap(), "external");
+    }
+}
+use crate::{clash, cmd, Result};
+use serde::{Deserialize, Serialize};
+use std::{
+    env, fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+pub fn domain(s: &str) -> bool {
+    s.len() <= 253
+        && s.contains('.')
+        && s.split('.').all(|a| {
+            !a.is_empty()
+                && a.len() <= 63
+                && !a.starts_with('-')
+                && !a.ends_with('-')
+                && a.bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        })
+}
+pub fn git() -> Command {
+    let mut c = cmd("git.exe");
+    c.env("GIT_TERMINAL_PROMPT", "0");
+    c
+}
+fn home() -> Result<PathBuf> {
+    env::var_os("HOME")
+        .or_else(|| env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .ok_or("无法确定用户目录".into())
+}
+fn file_for(tool: &str) -> Result<PathBuf> {
+    let h = home()?;
+    match tool {
+        "git" => {
+            if env::var_os("GIT_CONFIG_GLOBAL").is_some() {
+                return Err("GIT_CONFIG_GLOBAL 自定义路径仅支持外部管理".into());
+            }
+            let path = h.join(".gitconfig");
+            let xdg = env::var_os("XDG_CONFIG_HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| h.join(".config"))
+                .join("git/config");
+            if !path.exists() && xdg.exists() {
+                return Err("检测到 XDG Git 配置，暂不自动修改".into());
+            }
+            Ok(path)
+        }
+        "npm" => {
+            if env::var_os("NPM_CONFIG_USERCONFIG").is_some() {
+                return Err("npm 自定义文件请外部管理".into());
+            }
+            Ok(h.join(".npmrc"))
+        }
+        "clash" => clash::profile(),
+        _ => Err("未知工具".into()),
+    }
+}
+pub fn read(path: &Path) -> Result<Option<String>> {
+    match fs::symlink_metadata(path) {
+        Ok(m) if !m.is_file() || m.len() > 4_194_304 => {
+            return Err("配置不是常规文件或超过 4 MiB".into())
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err("文件状态不可读".into()),
+        _ => (),
+    }
+    let text = fs::read_to_string(path).map_err(|_| "无法读取 UTF-8 文件")?;
+    if text.contains('\0') || text.starts_with('\u{feff}') {
+        return Err("文件编码不受支持".into());
+    }
+    Ok(Some(text))
+}
+fn safe_proxy(s: &str) -> bool {
+    if s.is_empty() {
+        return true;
+    }
+    ["http://", "https://", "socks5://", "socks5h://"]
+        .iter()
+        .any(|prefix| {
+            s.strip_prefix(prefix)
+                .and_then(|s| s.trim_end_matches('/').rsplit_once(':'))
+                .is_some_and(|(host, port)| {
+                    (domain(host) || host == "localhost")
+                        && port.parse::<u16>().is_ok_and(|p| p > 0)
+                })
+        })
+}
+fn safe_list(s: &str) -> bool {
+    s.len() <= 1024
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".*,:- ".contains(&b))
+}
+fn safe(key: &str, s: &str) -> bool {
+    if key == "noproxy" {
+        safe_list(s)
+    } else {
+        safe_proxy(s)
+    }
+}
+fn git_list(path: &Path) -> Result<Vec<(String, String)>> {
+    let out = git()
+        .args(["config", "--file"])
+        .arg(path)
+        .args(["--no-includes", "--null", "--list"])
+        .output()
+        .map_err(|_| "未找到 Git")?;
+    if !out.status.success() {
+        return Err("Git 配置解析失败".into());
+    }
+    Ok(String::from_utf8(out.stdout)
+        .map_err(|_| "Git 配置非 UTF-8")?
+        .split_terminator('\0')
+        .map(|s| {
+            let (k, v) = s.split_once('\n').unwrap_or((s, ""));
+            (k.to_owned(), v.to_owned())
+        })
+        .collect())
+}
+fn git_edit(s: &str, key: &str, val: Option<&str>) -> Result<String> {
+    let dir = tempfile::tempdir().map_err(|_| "无法建立临时目录")?;
+    let path = dir.path().join("config");
+    fs::write(&path, s).map_err(|_| "无法写入副本")?;
+    let orig = git_list(&path)?;
+    let matches: Vec<_> = orig.iter().filter(|(k, _)| k == key).collect();
+    if matches.len() > 1 || matches.iter().any(|(_, v)| !safe_proxy(v)) {
+        return Err("重复配置或代理含认证信息，请手工处理".into());
+    }
+    let mut c = git();
+    c.args(["config", "--file"]).arg(&path).arg("--no-includes");
+    if let Some(v) = val {
+        c.args(["--replace-all", key, v]);
+    } else {
+        c.args(["--unset-all", key]);
+    }
+    if !c.output().is_ok_and(|o| o.status.success()) {
+        return Err("Git 未能生成修改，请检查是否已为继承状态".into());
+    }
+    let after = git_list(&path)?;
+    let other = |list: Vec<(String, String)>| {
+        list.into_iter()
+            .filter(|(k, _)| k != key)
+            .collect::<Vec<_>>()
+    };
+    if after
+        .iter()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.as_str())
+        != val
+        || other(after) != other(orig)
+    {
+        return Err("Git 验证未通过，已放弃写入".into());
+    }
+    read(&path)?.ok_or("副本丢失".into())
+}
+const NPM: [&str; 3] = ["proxy", "https-proxy", "noproxy"];
+fn npm_pair(line: &str) -> Option<(&str, &str)> {
+    let (k, v) = line.split_once('=')?;
+    let key = NPM.iter().find(|key| k.trim().eq_ignore_ascii_case(key))?;
+    Some((*key, v.trim()))
+}
+fn npm_edit(s: &str, key: &str, val: Option<&str>) -> Result<String> {
+    let mut result = String::new();
+    let mut seen = false;
+    let nl = if s.contains("\r\n") { "\r\n" } else { "\n" };
+    for line in s.split_inclusive('\n') {
+        if line.trim_start().starts_with('[') || line.trim_end().ends_with('\\') {
+            return Err("复杂 npmrc 仅供查看".into());
+        }
+        if let Some((k, v)) = npm_pair(line).filter(|(k, _)| *k == key) {
+            if seen || !safe(k, v) {
+                return Err("配置重复或值受保护，请检查原文件".into());
+            }
+            seen = true;
+            if let Some(v) = val {
+                result.push_str(&format!("{k}={v}{nl}"));
+            }
+        } else {
+            let lhs = line
+                .split('=')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_ascii_lowercase()
+                .replace('_', "-");
+            if lhs.trim_end_matches("[]") == key {
+                return Err("存在非标准或数组写法，请先检查 npmrc".into());
+            }
+            result.push_str(line)
+        }
+    }
+    if !seen {
+        if let Some(v) = val {
+            if !s.is_empty() && !s.ends_with('\n') {
+                result.push_str(nl)
+            }
+            result.push_str(&format!("{key}={v}{nl}"))
+        }
+    }
+    Ok(result)
+}
+
+pub struct Change {
+    pub file: PathBuf,
+    pub before: Option<String>,
+    pub after: String,
+    pub label: String,
+}
+impl Change {
+    pub fn write(&self, undo: bool) -> Result<()> {
+        let (expected, next) = if undo {
+            (Some(&self.after), self.before.as_ref())
+        } else {
+            (self.before.as_ref(), Some(&self.after))
+        };
+        let verify = || -> Result<()> {
+            if read(&self.file)?.as_ref() != expected {
+                Err("配置已在外部变更，已阻止覆盖。请重新扫描。".into())
+            } else {
+                Ok(())
+            }
+        };
+        verify()?;
+        if let Some(data) = next {
+            let mut tmp = tempfile::NamedTempFile::new_in(self.file.parent().ok_or("无目录")?)
+                .map_err(|_| "无法创建临时文件")?;
+            tmp.write_all(data.as_bytes())
+                .and_then(|_| tmp.as_file().sync_all())
+                .map_err(|_| "临时写入失败")?;
+            verify()?;
+            if expected.is_none() {
+                tmp.persist_noclobber(&self.file)
+            } else {
+                tmp.persist(&self.file)
+            }
+            .map_err(|_| "文件被锁定或无权限")?;
+        } else {
+            fs::remove_file(&self.file).map_err(|_| "无法撤销新文件")?;
+        }
+        Ok(())
+    }
+}
+#[derive(Serialize, Clone)]
+pub struct Row {
+    pub key: String,
+    pub value: String,
+    pub editable: bool,
+}
+#[derive(Serialize)]
+pub struct Source {
+    pub rows: Vec<Row>,
+    pub error: String,
+    #[serde(skip)]
+    pub path: PathBuf,
+    #[serde(skip)]
+    pub base: Option<String>,
+}
+fn source(tool: &str) -> Result<Source> {
+    let path = file_for(tool)?;
+    let base = read(&path)?;
+    let mut rows = vec![];
+    if let Some(s) = &base {
+        match tool {
+            "git" => {
+                for (k, v) in git_list(&path)? {
+                    if let Some(h) = k
+                        .strip_prefix("http.https://")
+                        .and_then(|x| x.strip_suffix("/.proxy"))
+                        .filter(|h| domain(h))
+                    {
+                        rows.push(row(h, &v, true))
+                    } else if k == "http.proxy" {
+                        rows.push(row("*", &v, false))
+                    } else if k.ends_with(".proxy")
+                        || k.ends_with(".insteadof")
+                        || k.ends_with(".path") && k.starts_with("include")
+                    {
+                        rows.push(row("其他作用域 / 引用或重写", "受保护", false))
+                    }
+                }
+            }
+            "npm" => {
+                for (k, v) in s.lines().filter_map(npm_pair) {
+                    rows.push(row(k, v, true))
+                }
+            }
+            "clash" => rows = clash::rows(s)?,
+            _ => (),
+        }
+    }
+    Ok(Source {
+        rows,
+        error: String::new(),
+        path,
+        base,
+    })
+}
+fn row(key: &str, v: &str, editable: bool) -> Row {
+    let ok = safe(key, v);
+    Row {
+        key: key.into(),
+        value: if ok {
+            v.into()
+        } else {
+            "已隐藏 / 非标准值".into()
+        },
+        editable: editable && ok,
+    }
+}
+fn load(tool: &str) -> Source {
+    source(tool).unwrap_or_else(|error| Source {
+        error,
+        path: PathBuf::new(),
+        base: None,
+        rows: vec![],
+    })
+}
+#[derive(Serialize)]
+pub struct Scan {
+    git: Source,
+    npm: Source,
+    clash: Source,
+    pub info: clash::Info,
+    env: Vec<String>,
+    git_version: String,
+    git_context: String,
+    pub history: Vec<String>,
+    pub rev: u64,
+}
+impl Scan {
+    pub fn get(rev: u64, history: Vec<String>) -> Self {
+        let git_version = git()
+            .arg("--version")
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        let git_context = git()
+            .args([
+                "config",
+                "--global",
+                "--includes",
+                "--show-origin",
+                "--name-only",
+                "--get-regexp",
+                r"^(http(\..*)?\.proxy|remote\..*\.proxy|url\..*\.insteadof)$",
+            ])
+            .output()
+            .map(|o| {
+                if o.status.success() || o.status.code() == Some(1) {
+                    format!(
+                        "含引用文件的用户级代理或重写项：{}",
+                        String::from_utf8_lossy(&o.stdout).lines().count()
+                    )
+                } else {
+                    "用户级配置未能完整解析".into()
+                }
+            })
+            .unwrap_or_else(|_| "请安装 Git for Windows".into());
+        Self {
+            git: load("git"),
+            npm: load("npm"),
+            clash: load("clash"),
+            info: clash::info(),
+            env: [
+                "HTTP_PROXY",
+                "HTTPS_PROXY",
+                "ALL_PROXY",
+                "NO_PROXY",
+                "NPM_CONFIG_PROXY",
+                "NPM_CONFIG_HTTPS_PROXY",
+                "NPM_CONFIG_NOPROXY",
+                "GIT_CONFIG_GLOBAL",
+                "NPM_CONFIG_USERCONFIG",
+            ]
+            .into_iter()
+            .filter(|k| env::var_os(k).is_some())
+            .map(String::from)
+            .collect(),
+            git_version,
+            git_context,
+            history,
+            rev,
+        }
+    }
+    pub fn preview(&self, r: Request) -> Result<(Change, Preview)> {
+        if r.rev != self.rev {
+            return Err("视图已过期".into());
+        }
+        let key = &r.key;
+        let val = r.value.as_deref();
+        let src = match r.tool.as_str() {
+            "git" if domain(key) => &self.git,
+            "npm" if NPM.contains(&key.as_str()) => &self.npm,
+            "clash" if domain(key) => &self.clash,
+            _ => return Err("目标须为小写精确域名或有效配置项".into()),
+        };
+        if !src.error.is_empty() {
+            return Err(src.error.clone());
+        }
+        if file_for(&r.tool)? != src.path || read(&src.path)? != src.base {
+            return Err("来源已变化，请重新扫描".into());
+        }
+        if let Some(v) = val {
+            if r.tool == "clash" {
+                if !self.info.groups.contains(&v.to_owned())
+                    || !clash::info().groups.contains(&v.to_owned())
+                {
+                    return Err("请先选择有效的策略组".into());
+                }
+            } else if key == "noproxy" {
+                if !safe_list(v) || v.trim().is_empty() {
+                    return Err("请使用英文逗号分隔域名".into());
+                }
+            } else if !(v.is_empty() && r.tool == "git"
+                || v.strip_prefix("http://127.0.0.1:")
+                    .is_some_and(|p| p.parse::<u16>().is_ok_and(|n| n > 0)))
+            {
+                return Err("仅支持本机 HTTP 代理端口 1–65535".into());
+            }
+        }
+        let before = src.rows.iter().find(|x| x.key == *key);
+        if before.is_some_and(|x| !x.editable) {
+            return Err("原配置受保护或规则重叠".into());
+        }
+        let old = src.base.as_deref().unwrap_or("");
+        let after = match r.tool.as_str() {
+            "git" => git_edit(old, &format!("http.https://{key}/.proxy"), val)?,
+            "npm" => npm_edit(old, key, val)?,
+            _ => clash::edit(old, key, val.ok_or("请选择策略组")?)?,
+        };
+        if old == after || before.map(|x| x.value.as_str()) == val {
+            return Err("规则已一致，无需写入".into());
+        }
+        let label = format!("{} · {}", r.tool, key);
+        let preview = Preview {
+            label: label.clone(),
+            from: before.map(|x| x.value.clone()),
+            to: r.value,
+            file: src
+                .path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
+        };
+        Ok((
+            Change {
+                label,
+                before: src.base.clone(),
+                after,
+                file: src.path.clone(),
+            },
+            preview,
+        ))
+    }
+}
+#[derive(Deserialize)]
+pub struct Request {
+    pub tool: String,
+    key: String,
+    value: Option<String>,
+    rev: u64,
+}
+#[derive(Serialize)]
+pub struct Preview {
+    label: String,
+    from: Option<String>,
+    to: Option<String>,
+    file: String,
+}
