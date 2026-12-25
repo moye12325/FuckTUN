@@ -17,7 +17,7 @@ fn cmd(name: &str) -> Command {
 #[derive(Default)]
 struct Manager {
     snapshot: Option<Scan>,
-    pending: Option<(Change, String)>,
+    pending: Option<(Change, Request)>,
     undo: Vec<Change>,
     rev: u64,
 }
@@ -49,9 +49,12 @@ fn hit(host: String) -> Result<Option<String>> {
 fn preview(request: Request) -> Result<Preview> {
     let mut m = STATE.lock().map_err(|_| "请重启")?;
     m.pending = None;
-    let tool = request.tool.clone();
-    let (change, view) = m.snapshot.as_ref().ok_or("请重新扫描")?.preview(request)?;
-    m.pending = Some((change, tool));
+    let (change, view) = m
+        .snapshot
+        .as_ref()
+        .ok_or("请重新扫描")?
+        .preview(request.clone())?;
+    m.pending = Some((change, request));
     Ok(view)
 }
 #[tauri::command]
@@ -61,8 +64,9 @@ fn apply(rev: u64) -> Result<()> {
         return Err("快照已过期".into());
     }
     let (c, t) = m.pending.take().ok_or("请重新预览")?;
-    if t == "clash" && clash::profile()? != c.file {
-        return Err("订阅已切换".into());
+    let (fresh, _) = m.snapshot.as_ref().ok_or("请重新扫描")?.preview(t)?;
+    if c.after != fresh.after || c.file != fresh.file {
+        return Err("预览已过期".into());
     }
     c.write(false)?;
     m.undo.push(c);

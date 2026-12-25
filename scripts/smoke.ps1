@@ -1,0 +1,51 @@
+# Run from a fresh pwsh process. All writes target disposable fixture files.
+param([string]$Executable='src-tauri/target/release/fucktun.exe')
+$ErrorActionPreference='Stop'
+$fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
+$env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
+$env:GIT_CONFIG_GLOBAL=$null
+$env:NPM_CONFIG_USERCONFIG=$null
+$env:HOME=$fixture
+$env:USERPROFILE=$fixture
+$env:APPDATA=Join-Path $fixture 'roaming'
+$env:LOCALAPPDATA=Join-Path $fixture 'local'
+$env:WEBVIEW2_USER_DATA_FOLDER=Join-Path $fixture 'webview'
+$dir=Join-Path $env:APPDATA 'io.github.clash-verge-rev.clash-verge-rev'
+New-Item -ItemType Directory -Force -Path (Join-Path $dir profiles),$env:LOCALAPPDATA | Out-Null
+"[user]`n name = Test`n[http `"https://github.com/`"]`n proxy = http://127.0.0.1:40123" | Set-Content "$fixture/.gitconfig"
+"current: A`nitems:`n- {uid: A, option: {rules: X}}`n- {uid: X, type: rules, file: X.yaml}" | Set-Content "$dir/profiles.yaml"
+"prepend: []`nappend: []`ndelete: []" | Set-Content "$dir/profiles/X.yaml"
+"mixed-port: 7897`nmode: rule`nproxy-groups:`n- name: Development`nrules:`n- MATCH,DIRECT" | Set-Content "$dir/clash-verge.yaml"
+$proc=Start-Process -FilePath (Resolve-Path -LiteralPath $Executable) -WindowStyle Hidden -PassThru
+try {
+ Add-Type -AssemblyName UIAutomationClient
+ Add-Type -AssemblyName UIAutomationTypes
+ Start-Sleep 3
+ $proc.Refresh()
+ $uia=[System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+ function AllElements {$uia.FindAll('Descendants',[System.Windows.Automation.Condition]::TrueCondition)}
+ function Click([string]$title){
+  $el=AllElements|Where-Object {$_.Current.Name -eq $title -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button}|Select-Object -First 1
+  if(!$el){throw "Button not found: $title"}
+  $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+  Start-Sleep -Milliseconds 650
+ }
+ function Save {Click '预览变更'; Click '确认写入'}
+ if(!(AllElements|Where-Object {$_.Current.Name -eq 'http://127.0.0.1:40123'})){throw 'Fixture not active'}
+ $before=Get-Content "$fixture/.gitconfig" -Raw
+ Click '编辑'; Save
+ if((Get-Content "$fixture/.gitconfig" -Raw) -notmatch '127.0.0.1:7897'){throw 'Git write'}
+ Click 'Clash 联动';Click 'github.com'
+ Click 'Development'
+ Save
+ if((Get-Content "$dir/profiles/X.yaml" -Raw) -notmatch 'DOMAIN,github.com,Development'){throw 'Clash extension write'}
+ Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
+ if((Get-Content "$fixture/.gitconfig" -Raw) -ne $before){throw 'Git undo'}
+ Click '代理规则';Click 'npm';Click '编辑';Save
+ if((Get-Content "$fixture/.npmrc" -Raw) -notmatch 'https-proxy=http://127.0.0.1:7897'){throw 'npm write'}
+ Click '克隆测速';Click '开始对照测速';Click '停止测速'
+ Start-Sleep 1
+ if(!(AllElements |Where-Object {$_.Current.Name -eq '已取消'})){throw 'Cancel'}
+ 'Windows smoke passed'
+} catch {AllElements|ForEach-Object {$_.Current.Name}|Where-Object {$_}|Select-Object -Last 20; throw}
+finally {if(!$proc.HasExited){Stop-Process -Id $proc.Id}}

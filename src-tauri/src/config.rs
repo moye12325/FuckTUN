@@ -92,6 +92,38 @@ fn home() -> Result<PathBuf> {
         .map(PathBuf::from)
         .ok_or("无法确定用户目录".into())
 }
+fn xdg_file(home: &Path) -> PathBuf {
+    env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".config"))
+        .join("git/config")
+}
+// Count only matching key names. Never send values from includes to the WebView.
+fn guard_git(path: &Path, xdg: &Path, host: &str) -> Result<()> {
+    let count = |file: &Path, includes: &str| -> Result<usize> {
+        if !file.try_exists().map_err(|_| "无法核对 Git 文件")? {
+            return Ok(0);
+        }
+        let out = git()
+            .args(["config", "--file"])
+            .arg(file)
+            .args([includes, "--name-only", "--null", "--list"])
+            .output()
+            .map_err(|_| "无法启动 Git")?;
+        if !out.status.success() {
+            return Err("无法解析 Git 引用，请检查后重试".into());
+        }
+        Ok(String::from_utf8_lossy(&out.stdout)
+            .split_terminator('\0')
+            .filter(|k| proxy_domain(k).as_deref() == Some(host))
+            .count())
+    };
+    if count(path, "--includes")? != count(path, "--no-includes")? || count(xdg, "--includes")? > 0
+    {
+        return Err("引用文件或 XDG 已有该域名的代理，已阻止覆盖".into());
+    }
+    Ok(())
+}
 fn file_for(tool: &str) -> Result<PathBuf> {
     let h = home()?;
     match tool {
@@ -100,10 +132,7 @@ fn file_for(tool: &str) -> Result<PathBuf> {
                 return Err("GIT_CONFIG_GLOBAL 自定义路径仅支持外部管理".into());
             }
             let path = h.join(".gitconfig");
-            let xdg = env::var_os("XDG_CONFIG_HOME")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| h.join(".config"))
-                .join("git/config");
+            let xdg = xdg_file(&h);
             if !path.exists() && xdg.exists() {
                 return Err("检测到 XDG Git 配置，暂不自动修改".into());
             }
@@ -180,12 +209,27 @@ fn git_list(path: &Path) -> Result<Vec<(String, String)>> {
         })
         .collect())
 }
+fn proxy_domain(k: &str) -> Option<String> {
+    let lower = k.to_ascii_lowercase();
+    let h = lower
+        .strip_prefix("http.https://")?
+        .strip_suffix(".proxy")?;
+    let h = h.strip_suffix('/').unwrap_or(h);
+    let h = h.strip_suffix(":443").unwrap_or(h);
+    domain(h).then(|| h.to_owned())
+}
 fn git_edit(s: &str, key: &str, val: Option<&str>) -> Result<String> {
     let dir = tempfile::tempdir().map_err(|_| "无法建立临时目录")?;
     let path = dir.path().join("config");
     fs::write(&path, s).map_err(|_| "无法写入副本")?;
     let orig = git_list(&path)?;
-    let matches: Vec<_> = orig.iter().filter(|(k, _)| k == key).collect();
+    let host = proxy_domain(key).ok_or("域名格式无效")?;
+    let matches: Vec<_> = orig
+        .iter()
+        .filter(|(k, _)| proxy_domain(k).as_ref() == Some(&host))
+        .collect();
+    let matched = matches.first().map(|(k, _)| k.clone());
+    let key = matched.as_deref().unwrap_or(key);
     if matches.len() > 1 || matches.iter().any(|(_, v)| !safe_proxy(v)) {
         return Err("重复配置或代理含认证信息，请手工处理".into());
     }
@@ -326,12 +370,8 @@ fn source(tool: &str) -> Result<Source> {
         match tool {
             "git" => {
                 for (k, v) in git_list(&path)? {
-                    if let Some(h) = k
-                        .strip_prefix("http.https://")
-                        .and_then(|x| x.strip_suffix("/.proxy"))
-                        .filter(|h| domain(h))
-                    {
-                        rows.push(row(h, &v, true))
+                    if let Some(h) = proxy_domain(&k) {
+                        rows.push(row(&h, &v, true))
                     } else if k == "http.proxy" {
                         rows.push(row("*", &v, false))
                     } else if k.ends_with(".proxy")
@@ -349,6 +389,16 @@ fn source(tool: &str) -> Result<Source> {
             }
             "clash" => rows = clash::rows(s)?,
             _ => (),
+        }
+    }
+    let mut count = std::collections::HashMap::new();
+    for r in &rows {
+        *count.entry(r.key.clone()).or_insert(0usize) += 1;
+    }
+    for r in &mut rows {
+        if count[&r.key] > 1 {
+            r.editable = false;
+            r.value = format!("重复项 · {}", r.value);
         }
     }
     Ok(Source {
@@ -481,6 +531,9 @@ impl Scan {
                 return Err("仅支持本机 HTTP 代理端口 1–65535".into());
             }
         }
+        if r.tool == "git" {
+            guard_git(&src.path, &xdg_file(&home()?), key)?;
+        }
         let before = src.rows.iter().find(|x| x.key == *key);
         if before.is_some_and(|x| !x.editable) {
             return Err("原配置受保护或规则重叠".into());
@@ -517,7 +570,7 @@ impl Scan {
         ))
     }
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 pub struct Request {
     pub tool: String,
     key: String,
@@ -530,4 +583,29 @@ pub struct Preview {
     from: Option<String>,
     to: Option<String>,
     file: String,
+}
+#[test]
+fn alias_guard() {
+    let s = "[http \"https://GitHub.com\"]\n proxy = http://localhost:8080\n";
+    let key = "http.https://github.com/.proxy";
+    let changed = git_edit(s, key, Some("")).unwrap();
+    assert!(!changed.contains("localhost"));
+    assert!(changed.contains("GitHub.com"));
+    let dup = format!("{s}[http \"https://github.com/\"]\n proxy =\n");
+    assert!(git_edit(&dup, key, Some("")).is_err());
+}
+#[test]
+fn external_alias_is_not_overridden() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(".gitconfig");
+    let xdg = dir.path().join("xdgconfig");
+    let key = "[http \"https://GitHub.com:443\"]\n proxy =\n";
+    fs::write(&file, "[include]\n path = extra\n").unwrap();
+    fs::write(dir.path().join("extra"), key).unwrap();
+    assert!(guard_git(&file, &xdg, "github.com").is_err());
+    assert!(guard_git(&file, &xdg, "gitlab.com").is_ok());
+    fs::write(&file, key).unwrap();
+    assert!(guard_git(&file, &xdg, "github.com").is_ok());
+    fs::write(&xdg, key).unwrap();
+    assert!(guard_git(&file, &xdg, "github.com").is_err());
 }

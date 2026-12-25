@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   Check,
   CircleAlert,
-  Clipboard,
   CloudCog,
   FileCode2,
   GitBranch,
@@ -52,8 +51,14 @@ const pages = [
 ] as const;
 type Page = (typeof pages)[number][0];
 type Edit = { tool: Tool; key: string; value?: string };
-function text(v: string | null) {
-  return v === null ? "未设置 · 继承" : v === "" ? "直连（空值）" : v;
+function text(v: string | null, tool: Tool) {
+  return v === null
+    ? "未设置 · 继承"
+    : v === ""
+      ? tool === "git"
+        ? "直连（空值）"
+        : "空值"
+      : v;
 }
 function Dialog({
   children,
@@ -168,9 +173,9 @@ function Editor({
           <h3>{diff.label}</h3>
           <code>{diff.file}</code>
           <pre className="diff">
-            − {text(diff.from)}
+            − {text(diff.from, tool)}
             <br />
-            <strong>+ {text(diff.to)}</strong>
+            <strong>+ {text(diff.to, tool)}</strong>
           </pre>
           <p>
             本次会修改原配置文件。可在本次运行期间撤销，关闭软件后不保留备份。
@@ -201,6 +206,14 @@ function Editor({
                   ))}
                 </select>
               </label>
+              <p>
+                快选：
+                {data.info.groups.slice(0, 3).map((g) => (
+                  <button key={g} className="quick" onClick={() => setGroup(g)}>
+                    {g}
+                  </button>
+                ))}
+              </p>
               <p>
                 运行配置中首条相关域名规则：{hit || "未找到"}
                 。不包含规则集、进程、IP 等动态匹配。
@@ -250,6 +263,12 @@ function Editor({
         <div className="callout">
           插入当前订阅前置规则首位，可能覆盖其他应用的出站策略。建议先退出
           Clash，写入后重启核对。
+        </div>
+      )}
+      {tool === "git" && (
+        <div className="callout">
+          只核对用户文件与当前可解析的同域名引用。仓库、条件引用、环境变量和 URL
+          重写仍可能影响结果。
         </div>
       )}
       {tool === "npm" && (
@@ -528,7 +547,9 @@ function App() {
                           {value === undefined
                             ? "继承默认"
                             : value === ""
-                              ? "直连"
+                              ? selected === "git"
+                                ? "直连"
+                                : "空值"
                               : value}
                         </span>
                         <span className="muted">
@@ -551,10 +572,20 @@ function App() {
                               <PenLine />
                               编辑
                             </button>
-                          ) : selected === "clash" && !key.includes(":") ? (
+                          ) : selected === "clash" &&
+                            !key.includes(":") &&
+                            !value?.startsWith("重复项") &&
+                            (value === "DIRECT" ||
+                              data.info.groups.includes(value || "")) ? (
                             <button
                               className="plain"
-                              onClick={() => open({ tool: "git", key })}
+                              onClick={() =>
+                                open({
+                                  tool: "git",
+                                  key,
+                                  value: value === "DIRECT" ? "" : undefined,
+                                })
+                              }
                             >
                               转 Git
                               <ChevronRight />

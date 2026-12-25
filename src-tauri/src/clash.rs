@@ -55,6 +55,14 @@ fn profile_in(dir: &Path) -> Result<PathBuf> {
     let item = find(&cur["option"]["rules"])
         .filter(|x| x["type"].as_str() == Some("rules"))
         .ok_or("订阅未绑定规则扩展")?;
+    if list
+        .iter()
+        .filter(|x| x["option"]["rules"] == item["uid"])
+        .count()
+        != 1
+    {
+        return Err("当前规则扩展由多个订阅共用，请在 Clash 中管理".into());
+    }
     let filename = item["file"].as_str().ok_or("无规则文件")?;
     let stem = filename.strip_suffix(".yaml").ok_or("非 YAML 文件")?;
     if stem.is_empty()
@@ -219,4 +227,12 @@ fn active_profile() {
     fs::write(&target, "prepend: []").unwrap();
     fs::write(d.path().join("profiles.yaml"),"current: A\nitems:\n- {uid: B, option: {rules: Y}}\n- {uid: A, option: {rules: X}}\n- {uid: X, type: rules, file: X.yaml}\n").unwrap();
     assert_eq!(profile_in(d.path()).unwrap(), target);
+}
+#[test]
+fn shared_extension_is_not_owned() {
+    let d = tempfile::tempdir().unwrap();
+    fs::create_dir(d.path().join("profiles")).unwrap();
+    fs::write(d.path().join("profiles/X.yaml"), "prepend: []").unwrap();
+    fs::write(d.path().join("profiles.yaml"),"current: A\nitems:\n- {uid: B, option: {rules: X}}\n- {uid: A, option: {rules: X}}\n- {uid: X, type: rules, file: X.yaml}\n").unwrap();
+    assert!(profile_in(d.path()).is_err());
 }

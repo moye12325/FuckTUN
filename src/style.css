@@ -659,3 +659,12 @@ footer {
     transition: none !important;
   }
 }
+.quick {
+  display: inline-block;
+  margin: 3px;
+  padding: 3px 6px;
+  font-size: 13px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
