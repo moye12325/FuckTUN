@@ -1,0 +1,12 @@
+﻿FuckTUN 0.1.0 · Windows x64 · MIT
+
+请完整解压，保留 WebView2Loader.dll。需要 Git for Windows 与 WebView2 运行时。
+双击 FuckTUN.exe。启动仅扫描；不需要管理员权限，不开 TUN。
+
+先看「配置检查」并备份重要配置，再用「克隆测速」对比两条路径。
+Git HTTPS：github.com 选本地代理；gitlab.com 可选直连。继承并不保证直连。
+npm 代理是工具级配置，私有源请检查 noproxy。
+添加 Clash 前置规则建议先退出 Clash，写入后重启并核对。
+撤销仅限当前运行期间，关闭后不再保留内存备份。
+
+使用说明：https://github.com/moye12325/FuckTUN
