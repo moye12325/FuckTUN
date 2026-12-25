@@ -1,0 +1,11 @@
+node_modules/
+dist/
+target/
+.worktrees/
+src-tauri/gen/
+*.log
+*.bak
+.env*
+*.local
+*.exe
+*.pdb
