@@ -758,3 +758,59 @@ footer {
     width: 125px;
   }
 }
+.hubList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 15px;
+  margin: 20px 0;
+}
+.hubItem {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+.hubTop,
+.hubButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hubTop {
+  justify-content: space-between;
+}
+.hubUrl {
+  font:
+    14px/1.6 Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.hubButtons {
+  margin-top: auto;
+  padding-top: 9px;
+}
+.hubButtons button {
+  font-size: 13px;
+  padding: 6px 9px;
+  gap: 5px;
+}
+.hubButtons svg {
+  width: 15px;
+}
+@media (max-height: 740px) {
+  aside {
+    gap: 11px;
+    padding-top: 20px;
+  }
+  .brand {
+    margin-bottom: 5px;
+  }
+  nav button {
+    margin-bottom: 3px;
+  }
+}

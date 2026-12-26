@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
   ArrowUpRight,
+  Database,
   Check,
   CircleAlert,
   CloudCog,
@@ -35,6 +36,7 @@ import {
 } from "./api";
 import { Terminal } from "./Terminal";
 import { Bench, type Native } from "./Bench";
+import { SourceHub } from "./SourceHub";
 import "./style.css";
 const names = {
   git: "Git HTTPS",
@@ -83,6 +85,7 @@ const hosts = {
 };
 const pages = [
   ["rules", "代理规则", Route],
+  ["sources", "软件源中心", Database],
   ["bench", "网络实验室", Gauge],
   ["session", "临时终端", SquareTerminal],
   ["sync", "Clash 联动", CloudCog],
@@ -736,6 +739,21 @@ function App() {
                   </button>
                 )}
               </>
+            )}
+            {page === "sources" && (
+              <SourceHub
+                data={data}
+                testing={testing}
+                settings={(t) => {
+                  tab(t);
+                  nav("rules");
+                }}
+                lab={(id) => {
+                  choose(id);
+                  nav("bench");
+                }}
+                clash={(host) => open({ tool: "clash", key: host })}
+              />
             )}
             {page === "session" && (
               <Terminal

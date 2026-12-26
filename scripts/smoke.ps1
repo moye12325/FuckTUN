@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
 $env:GIT_CONFIG_GLOBAL=$null
-$env:NPM_CONFIG_USERCONFIG=$null
+foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { [Environment]::SetEnvironmentVariable($key.Name,$null,'Process') }
 $env:PIP_CONFIG_FILE=$null
 $env:CONDARC=$null
 $env:VIRTUAL_ENV=$null
@@ -57,6 +57,8 @@ try {
     if(Test-Path $pair[1]){throw "undo: $($pair[0])"}
     Click '代理规则'
  }
+ Click '软件源中心'
+ if(!(AllElements|Where-Object {$_.Current.Name -match 'registry.npmjs.org'})){throw 'Source Hub default npm'}
  Click '临时终端'
  if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
  Click '网络实验室'; Click 'Claude Code'; Click 'pip';Click 'Conda'; Click 'Git 对照';Click '开始对照测速';Click '停止测速'

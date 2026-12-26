@@ -3,6 +3,15 @@ export type Row = { key: string; value: string; editable: boolean };
 export type Source = { rows: Row[]; error: string };
 export type Tool = "git" | "npm" | "pip" | "conda" | "cargo" | "yarn" | "clash";
 export type Snapshot = Record<Tool, Source> & {
+  sources: {
+    tool: "npm" | "pip" | "conda";
+    purpose: string;
+    endpoint: string | null;
+    layer: string;
+    note: string;
+    bypass: boolean;
+    switchable: boolean;
+  }[];
   rev: number;
   history: string[];
   installed: string[];

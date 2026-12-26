@@ -481,13 +481,15 @@ impl Scan {
             })
             .unwrap_or_else(|_| "请安装 Git for Windows".into());
         let npm = load("npm");
+        let pip = load("pip");
+        let conda = load("conda");
         Self {
-            sources: crate::sources::scan(&npm),
+            sources: crate::sources::scan(&npm, &pip, &conda),
             installed: crate::session::installed(),
             git: load("git"),
             npm,
-            pip: load("pip"),
-            conda: load("conda"),
+            pip,
+            conda,
             cargo: load("cargo"),
             yarn: load("yarn"),
             clash: load("clash"),

@@ -1,0 +1,82 @@
+import { Database, FlaskConical, Route, CloudCog } from "lucide-react";
+import type { Snapshot } from "./api";
+import type { Native } from "./Bench";
+export function SourceHub({
+  data,
+  settings,
+  lab,
+  clash,
+  testing,
+}: {
+  data: Snapshot;
+  settings: (t: Native) => void;
+  lab: (s: string) => void;
+  clash: (host: string) => void;
+  testing: boolean;
+}) {
+  return (
+    <div className="sourceHub">
+      <div className="band">
+        <div>
+          <h2>
+            <Database />
+            软件源与网络路径
+          </h2>
+          <p>
+            只读识别用户文件与本进程环境。项目、全局配置、其他终端和命令参数可能改变结果。
+          </p>
+        </div>
+      </div>
+      <div className="hubList">
+        {data.sources.map((row, i) => {
+          const { tool, endpoint } = row;
+          const host = endpoint && new URL(endpoint).hostname;
+          return (
+            <section key={i} className="hubItem">
+              <div className="hubTop">
+                <h2>
+                  {tool === "conda" ? "Conda" : tool}{" "}
+                  <small>{row.purpose}</small>
+                </h2>
+                <small>{row.layer}</small>
+              </div>
+              <div className={endpoint ? "hubUrl" : "hubUrl muted"}>
+                {endpoint ?? "未确认单一公共地址"}
+              </div>
+              <p className={row.bypass ? "warn" : ""}>{row.note}</p>
+              <div className="hubButtons">
+                <button onClick={() => settings(tool)}>
+                  <Route />
+                  代理规则
+                </button>
+                {endpoint && (
+                  <button
+                    disabled={testing}
+                    onClick={() => lab(tool === "npm" ? "claude" : tool)}
+                  >
+                    <FlaskConical />
+                    官方基准
+                  </button>
+                )}
+                {host && (
+                  <button
+                    className="plain"
+                    disabled={!!data.clash.error}
+                    onClick={() => clash(host)}
+                  >
+                    <CloudCog />
+                    Clash 规则
+                  </button>
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+      <p>
+        源地址不等于全部下载域名。内置实验只使用公开预设，不复现项目访问，也不验证
+        Clash 最终出站。
+      </p>
+    </div>
+  );
+}

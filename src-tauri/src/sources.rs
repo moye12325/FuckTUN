@@ -213,11 +213,199 @@ fn npm(s: &str, env: &Vars) -> Entry {
     };
     e
 }
-pub fn scan(npm_file: &Source) -> Vec<Entry> {
+#[cfg(test)]
+mod python_tests {
+    use super::*;
+    #[test]
+    fn pip_layers_and_extra() {
+        let s="[global]\nindex-url = https://pypi.org/simple/\n[install]\nindex-url=https://pypi.tuna.tsinghua.edu.cn/simple";
+        assert_eq!(pip(s, &Vars::new(), "install").endpoint, Some(TUNA));
+        assert_eq!(pip(s, &Vars::new(), "download").endpoint, Some(PYPI));
+        let env = Vars::from([("PIP_INDEX_URL".into(), "https://secret@bad".into())]);
+        let e = pip(s, &env, "install");
+        assert!(e.endpoint.is_none());
+        assert!(!serde_json::to_string(&e).unwrap().contains("secret"));
+        for k in [
+            "extra-index-url=https://secret",
+            "no-index=true",
+            "find-links=/tmp",
+            "index-url=https://pypi.org/simple",
+        ] {
+            assert!(pip(&format!("{s}\n{k}"), &Vars::new(), "install")
+                .endpoint
+                .is_none())
+        }
+    }
+    #[test]
+    fn conda_channels_and_aliases() {
+        let rows = conda(
+            "channels: [defaults, conda-forge, 'https://secret.local/']",
+            &Vars::new(),
+        );
+        assert_eq!(rows.len(), 3);
+        assert!(rows[0].endpoint.is_none());
+        assert!(rows[1].endpoint.is_some());
+        assert!(!serde_json::to_string(&rows).unwrap().contains("secret"));
+        assert!(conda(
+            "channels: [conda-forge]\nchannel_alias: https://other",
+            &Vars::new()
+        )[0]
+        .endpoint
+        .is_none());
+    }
+}
+const PYPI: &str = "https://pypi.org/simple/";
+const TUNA: &str = "https://pypi.tuna.tsinghua.edu.cn/simple/";
+const MIRRORS: &str = "https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple/";
+fn pip(s: &str, env: &Vars, purpose: &'static str) -> Entry {
+    let mut section = "";
+    let mut fields = BTreeMap::new();
+    let mut mixed = ["PIP_EXTRA_INDEX_URL", "PIP_NO_INDEX", "PIP_FIND_LINKS"]
+        .iter()
+        .any(|k| env.contains_key(*k));
+    // Syntax including duplicate sections is validated by tools::rows before this pass.
+    for line in s
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with(['#', ';']))
+    {
+        if let Some(name) = line.strip_prefix('[').and_then(|n| n.strip_suffix(']')) {
+            section = name;
+            continue;
+        }
+        if section != "global" && section != purpose {
+            continue;
+        }
+        let Some((k, v)) = line.split_once(['=', ':']) else {
+            return unknown("pip");
+        };
+        match k.trim().to_ascii_lowercase().replace('_', "-").as_str() {
+            "extra-index-url" | "no-index" | "find-links" => mixed = true,
+            "index-url" if fields.insert(section, v.trim()).is_some() => mixed = true,
+            _ => (),
+        }
+    }
+    if mixed {
+        return entry(
+            "pip",
+            purpose,
+            None,
+            "多重配置",
+            "存在附加索引、禁用索引、其他来源或重复设置，不能确认单一源。",
+        );
+    }
+    let (raw, layer) = if let Some(v) = env.get("PIP_INDEX_URL") {
+        (v.as_str(), "进程环境")
+    } else if let Some(v) = fields.get(purpose) {
+        (*v, "pip.ini · 子命令")
+    } else if let Some(v) = fields.get("global") {
+        (*v, "pip.ini · global")
+    } else {
+        (PYPI, "默认推测")
+    };
+    let endpoint = public(raw, &[PYPI, TUNA, MIRRORS]);
+    entry(
+        "pip",
+        purpose,
+        endpoint,
+        layer,
+        if endpoint.is_none() {
+            "非内置索引，地址已保护。"
+        } else if endpoint == Some(PYPI) {
+            "索引与文件可能使用不同域名。"
+        } else {
+            "清华镜像 · 请核对代理排除与 Clash 规则。"
+        },
+    )
+}
+fn conda(s: &str, env: &Vars) -> Vec<Entry> {
+    let Ok(root) = serde_yaml::from_str::<serde_yaml::Value>(s) else {
+        return vec![unknown("conda")];
+    };
+    if env
+        .keys()
+        .any(|k| k.starts_with("CONDA_") && k.contains("CHANNEL"))
+        || root.as_mapping().is_some_and(|m| {
+            m.keys().any(|k| {
+                k.as_str()
+                    .is_some_and(|i| i != "channels" && i.contains("channel"))
+            })
+        })
+    {
+        return vec![entry(
+            "conda",
+            "channels",
+            None,
+            "自定义映射",
+            "存在渠道别名、自定义映射或环境覆盖，无法确认最终地址。",
+        )];
+    }
+    let defaults = |layer| {
+        entry(
+            "conda",
+            "defaults",
+            None,
+            layer,
+            "渠道集合，不等于单一源。实验室仅测官方 win-64 索引。",
+        )
+    };
+    let Some(channels) = root.get("channels") else {
+        return vec![defaults("默认推测")];
+    };
+    let Some(list) = channels
+        .as_sequence()
+        .filter(|x| !x.is_empty() && x.len() <= 32)
+    else {
+        return vec![unknown("conda")];
+    };
+    const FORGE: &str = "https://conda.anaconda.org/conda-forge/";
+    list.iter()
+        .map(|item| match item.as_str() {
+            Some("defaults") => defaults("用户 .condarc"),
+            Some("conda-forge") => entry(
+                "conda",
+                "conda-forge",
+                Some(FORGE),
+                "默认别名推测",
+                "其他配置可能覆盖此别名。",
+            ),
+            raw => entry(
+                "conda",
+                "channel",
+                raw.and_then(|v| {
+                    public(
+                        v,
+                        &[
+                            FORGE,
+                            "https://repo.anaconda.com/pkgs/main/",
+                            "https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main/",
+                        ],
+                    )
+                }),
+                "用户 .condarc",
+                "按文件顺序展示，未识别的渠道已隐藏。",
+            ),
+        })
+        .collect()
+}
+pub fn scan(n: &Source, p: &Source, c: &Source) -> Vec<Entry> {
     let env = vars();
-    vec![if npm_file.error.is_empty() {
-        npm(npm_file.base.as_deref().unwrap_or_default(), &env)
+    let mut rows = vec![if n.error.is_empty() {
+        npm(n.base.as_deref().unwrap_or_default(), &env)
     } else {
         unknown("npm")
-    }]
+    }];
+    if p.error.is_empty() {
+        for purpose in ["install", "download"] {
+            rows.push(pip(p.base.as_deref().unwrap_or_default(), &env, purpose));
+        }
+    } else {
+        rows.push(unknown("pip"));
+    }
+    if c.error.is_empty() {
+        rows.extend(conda(c.base.as_deref().unwrap_or_default(), &env));
+    } else {
+        rows.push(unknown("conda"));
+    }
+    rows
 }
