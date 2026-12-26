@@ -1,6 +1,6 @@
 {
   "productName": "FuckTUN",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "io.github.moye12325.fucktun",
   "build": {
     "beforeDevCommand": "npm run dev",

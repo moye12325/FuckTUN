@@ -1,3 +1,18 @@
+# v0.2.0 验证记录 · 2026-12-26
+
+- Windows x64，21 项 Rust 离线测试、2 项统计测试。真实 WebView2 界面在临时用户目录验证 Git、npm、模拟订阅、pip、Conda、Cargo、Yarn 的写入；新增四种工具逐项验证撤销。另测临时 PowerShell 子进程变量及测速取消。未在真实用户文件保存配置，未验证所有工具、运行环境和 Clash 出站。
+- 网络实验室手动调用后端，两组分别使用独立目录，每组取一次完整对照（秒）。以下仅说明执行路径可用，并非稳定性能结论。npm / pip 没有独立确认首跳。Claude Code 首次直连达到 120 秒超时，表中列重跑的一对；Gemini 首次两组因可选平台依赖判断错误被排除，修正后复测。另用桌面 UI 运行 pip 对照，README 截图来自该次独立测试。
+
+| 目标 | 直连 | 本地代理 | 对照标识 |
+|---|---:|---:|---|
+| npm Claude Code 冷安装 | 73.931 | 9.832 | 2.1.358 |
+| npm Codex 冷安装 | 40.633 | 10.329 | 0.180.0 |
+| npm Gemini CLI 冷安装 | 16.197 | 6.458 | 0.74.1 |
+| pip NumPy wheel 下载 | 2.660 | 5.054 | 12,580,189 B |
+| Conda 官方 Windows 索引下载 | 3.069 | 2.226 | 2,394,176 B |
+
+开发者可单独设置 `$env:FT_TARGETS='pip,conda'` 后运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml lab_network -- --ignored --nocapture`（开发用例代理端口固定为 7897，可能产生下载流量）。应用内端口不固定。
+
 # v0.1.0 验证记录 · 2026-12-26
 
 ## 离线与桌面

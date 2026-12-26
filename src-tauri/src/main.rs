@@ -2,6 +2,8 @@
 mod bench;
 mod clash;
 mod config;
+mod session;
+mod tools;
 use config::{Change, Preview, Request, Scan};
 use std::{
     os::windows::process::CommandExt,
@@ -102,7 +104,14 @@ fn cancel() {
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            scan, hit, preview, apply, undo, benchmark, cancel
+            scan,
+            hit,
+            preview,
+            apply,
+            undo,
+            benchmark,
+            cancel,
+            session::terminal
         ])
         .run(tauri::generate_context!())
         .expect("FuckTUN startup");

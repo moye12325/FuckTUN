@@ -668,3 +668,93 @@ footer {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.toolbar,
+.tabs,
+.controls,
+.sample h2 {
+  flex-wrap: wrap;
+}
+.tabs button {
+  padding-inline: 12px;
+}
+.labTabs {
+  margin-bottom: 21px;
+  width: fit-content;
+}
+.labTabs button {
+  padding: 7px 13px;
+}
+.labTabs button.active {
+  background: #304126;
+  color: var(--lime);
+}
+.record,
+.inventory article div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.record {
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  margin-top: 6px;
+  font-size: 13px;
+  justify-content: space-between;
+}
+.record button {
+  font-size: 13px;
+  color: var(--lime);
+}
+.sample details {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0;
+}
+.sample summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.sample details p {
+  margin: 6px 0;
+  font-family: Consolas, monospace;
+}
+.clear {
+  margin-top: 14px;
+}
+.inventory article {
+  padding: 12px 0;
+}
+.inventory article b {
+  min-width: 95px;
+}
+.inventory span {
+  color: #91999c;
+  border: 1px solid var(--line);
+  padding: 3px 9px;
+  border-radius: 6px;
+  font:
+    14px/1.6 Consolas,
+    monospace;
+}
+.inventory span.found {
+  background: #27321f;
+  color: var(--lime);
+  border-color: #36442c;
+}
+.bypass {
+  border: 1px solid #373b3e;
+  border-radius: 8px;
+  flex: 1;
+  background: #101413;
+  padding: 9px 12px;
+}
+@media (max-width: 1060px) {
+  .tabs button {
+    padding-inline: 9px;
+  }
+  .search input {
+    width: 125px;
+  }
+}

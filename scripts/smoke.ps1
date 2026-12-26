@@ -5,6 +5,13 @@ $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
 $env:GIT_CONFIG_GLOBAL=$null
 $env:NPM_CONFIG_USERCONFIG=$null
+$env:PIP_CONFIG_FILE=$null
+$env:CONDARC=$null
+$env:VIRTUAL_ENV=$null
+$env:CONDA_PREFIX=$null
+$env:PROGRAMDATA=Join-Path $fixture data
+$env:YARN_RC_FILENAME=$null
+$env:CARGO_HOME=Join-Path $fixture '.cargo'
 $env:HOME=$fixture
 $env:USERPROFILE=$fixture
 $env:APPDATA=Join-Path $fixture 'roaming'
@@ -43,7 +50,16 @@ try {
  if((Get-Content "$fixture/.gitconfig" -Raw) -ne $before){throw 'Git undo'}
  Click '代理规则';Click 'npm';Click '编辑';Save
  if((Get-Content "$fixture/.npmrc" -Raw) -notmatch 'https-proxy=http://127.0.0.1:7897'){throw 'npm write'}
- Click '克隆测速';Click '开始对照测速';Click '停止测速'
+ foreach($pair in @(@('pip',"$env:APPDATA/pip/pip.ini"),@('Conda',"$fixture/.condarc"),@('Cargo',"$fixture/.cargo/config.toml"),@('Yarn',"$fixture/.yarnrc.yml"))){
+    Click $pair[0]; Click '编辑'; Save
+    if((Get-Content $pair[1] -Raw) -notmatch 'http://127.0.0.1:7897'){throw "write: $($pair[0])"}
+    Click '变更记录';Click '撤销';Click '确认撤销'
+    if(Test-Path $pair[1]){throw "undo: $($pair[0])"}
+    Click '代理规则'
+ }
+ Click '临时终端'
+ if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
+ Click '网络实验室'; Click 'Claude Code'; Click 'pip';Click 'Conda'; Click 'Git 对照';Click '开始对照测速';Click '停止测速'
  Start-Sleep 1
  if(!(AllElements |Where-Object {$_.Current.Name -eq '已取消'})){throw 'Cancel'}
  'Windows smoke passed'

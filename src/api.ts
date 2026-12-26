@@ -1,10 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 export type Row = { key: string; value: string; editable: boolean };
 export type Source = { rows: Row[]; error: string };
-export type Tool = "git" | "npm" | "clash";
+export type Tool = "git" | "npm" | "pip" | "conda" | "cargo" | "yarn" | "clash";
 export type Snapshot = Record<Tool, Source> & {
   rev: number;
   history: string[];
+  installed: string[];
   info: {
     port: number | null;
     online: boolean;
@@ -30,6 +31,8 @@ export type Sample = {
   port: number | null;
 };
 export const api = {
+  terminal: (port: number, bypass: string) =>
+    invoke("terminal", { port, bypass }),
   scan: () => invoke<Snapshot>("scan"),
   hit: (host: string) => invoke<string | null>("hit", { host }),
   preview: (tool: Tool, key: string, value: string | null, rev: number) =>

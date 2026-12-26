@@ -2,27 +2,44 @@
 
 **Proxy your tools, not your entire machine.**
 
-不用 TUN，也不改 Windows 系统代理。把 GitHub 交给 Clash，让 GitLab 直连；集中查看、预览、修改和撤销 Git / npm 的原生代理配置。用真实的 `git clone` 判断哪条路更快。
+不用 TUN，也不改 Windows 系统代理。把 GitHub 交给 Clash，让 GitLab 直连；集中查看、预览、修改和撤销 Git、npm、pip、Conda、Cargo、Yarn 的用户代理。网络实验室对比直连和代理；临时终端给其他读取环境变量的开发工具使用。
 
-**[下载 Windows x64 便携预览版 v0.1.0](https://github.com/moye12325/FuckTUN/releases/tag/v0.1.0)** · [使用与排查](#使用与排查) · [设计](docs/DESIGN.md) · [测速协议](docs/BENCHMARK.md) · [路线图](docs/ROADMAP.md) · [任务板](https://github.com/moye12325/FuckTUN/issues)
+**[下载 Windows x64 便携预览版 v0.2.0](https://github.com/moye12325/FuckTUN/releases/tag/v0.2.0)** · [使用与排查](#使用与排查) · [设计](docs/DESIGN.md) · [测速协议](docs/BENCHMARK.md) · [路线图](docs/ROADMAP.md) · [任务板](https://github.com/moye12325/FuckTUN/issues)
 
-![规则界面，使用示例配置](docs/images/rules.png)
+![网络实验室 · pip 对照](docs/images/lab.png)
+
+![pip 用户规则，使用示例配置](docs/images/pip.png)
 
 *界面使用示例配置。GitHub、GitLab、Gitee 是快捷入口，不是出厂写入的规则。*
 
 ## 使用与排查
 
-1. 安装 **Git for Windows**（在终端执行 `git --version` 可找到）和 **WebView2 Runtime**。完整解压发布页的 Windows ZIP，保留 `WebView2Loader.dll` 在同一目录，运行 `FuckTUN.exe`。无需管理员权限。预览版未签名；可用 `Get-FileHash .\FuckTUN-v0.1.0-windows-x64.zip` 对照发布页 SHA-256。
+1. 安装 **WebView2 Runtime**；Git 功能需在 PATH 中有 Git for Windows。完整解压发布页的 Windows ZIP，保留 `WebView2Loader.dll` 在同一目录，运行 `FuckTUN.exe`。无需管理员权限。预览版未签名；可用 `Get-FileHash .\FuckTUN-v0.2.0-windows-x64.zip` 对照发布页 SHA-256。
 2. **配置检查**：启动只读。检查已有代理、引用或重写提示、进程环境变量。左侧展示从 Clash Verge Rev 的运行文件读到的混合端口；“已监听”只代表本地 TCP 可连接。检测不到时可手填本机 HTTP 代理端口，不要填控制器端口。
-3. **克隆测速**：不需要先改配置。可选 GitHub、GitLab 或全部。串行浅克隆两次，对比强制直连与强制经过本地代理的耗时和有效速率。测速不验证当前项目是否使用了新规则。测试有下载开销，建议多轮看中位数。
+3. **网络实验室**：选 GitHub / GitLab 浅克隆、npm 三款 AI CLI 隔离冷安装、pip 下载 NumPy 或 Conda 官方索引下载，执行 1 或 3 轮。仅验证预设的访问路径，不验证当前项目实际走向，不更改用户已安装包。可能产生数百 MB 流量，请看[测速协议](docs/BENCHMARK.md)。
 4. **代理规则 → Git HTTPS**：`github.com` 选“使用本地代理”；`gitlab.com` 选“直连”。每项分别预览、确认。“继承”删除域名级设置，可能仍会走默认代理。自建 GitLab 请添加实际域名。`git@github.com:…` 属于 SSH，不受此设置控制。
 5. **代理规则 → npm**：按需编辑用户级 `https-proxy`、`proxy`、`noproxy`。前两项影响工具请求，不是单域名白名单；私有源请先检查排除列表。项目 `.npmrc`、环境、启动参数仍可能覆盖用户文件。
-6. **Clash 联动（可选）**：可把 Git 域名加入当前订阅的前置规则，或把可识别的精确 `DOMAIN` 转为 Git 建议。需要先在 Clash 绑定独立的规则扩展。建议先完全退出 Clash，再重新扫描、预览、确认写入，最后重启 Clash 核对。不会改下载文件、强制热重载或替你选节点。规则影响其他进入 Clash 的应用；Git 直连则根本不进入 Clash。
-7. **变更记录**：本次运行内最近 20 次写入可按逆序撤销。退出后内存备份消失，原生配置仍然生效。重要配置请事先自行备份。外部修改后点“重新扫描”；不要同时用多个程序编辑同一文件。
+6. **代理规则 → pip / Conda / Cargo / Yarn**：只接管下表的用户级代理项。请先确认私有源、环境变量和其他配置。未安装工具时仍可查看或预配置文件。
+7. **临时终端**：打开独立的 Windows PowerShell，在新窗口中运行 `uv sync` 等命令。只给这个进程及子进程设置 HTTP_PROXY / HTTPS_PROXY / ALL_PROXY，追加 NO_PROXY。不会改变已经打开的终端、IDE 或其他服务；原生配置可能优先。PATH 识别 ≠ 验证支持，不读这些变量的工具仍需单独配置。
+8. **Clash 联动（可选）**：可把常用包源或 Git 域名加入当前订阅的前置规则，或把可识别的精确 `DOMAIN` 转为 Git 建议。需要先在 Clash 绑定独立的规则扩展。建议先完全退出 Clash，再重新扫描、预览、确认写入，最后重启 Clash 核对。不会改下载文件、强制热重载或替你选节点。规则影响其他进入 Clash 的应用；Git 直连则根本不进入 Clash。
+9. **变更记录**：本次运行内最近 20 次写入可按逆序撤销。退出后内存备份消失，原生配置仍然生效。重要配置请事先自行备份。外部修改后点“重新扫描”；不要同时用多个程序编辑同一文件。
+
+### 用户配置支持范围
+
+| 工具 | 文件 | 写入范围 | 注意 |
+|---|---|---|---|
+| Git | `~/.gitconfig` | HTTPS 精确主机 | 不是 SSH |
+| npm | `~/.npmrc` | proxy、https-proxy、noproxy | pnpm 可能共用，未承诺所有版本 |
+| pip | `%APPDATA%/pip/pip.ini` | `[global]`、`[install]`、`[download]` 的 proxy | 子命令可覆盖 global；不改镜像和证书 |
+| Conda | `~/.condarc` | `proxy_servers` 的 https / http | 目标协议分开；只支持简单块映射 |
+| Cargo | `~/.cargo/config.toml` 或 CARGO_HOME 下同名文件 | `[http]` 的 proxy | 遇旧版 config 或 include 不写入 |
+| Yarn 2+ | `~/.yarnrc.yml` | httpsProxy、httpProxy | 跳过 networkSettings 和自定义路径，不适用 Yarn Classic |
+
+pip / Conda 会额外检查常见系统和活动环境配置，检测到冲突或无法识别时暂停写入；未穷举所有环境、项目、condarc.d 和启动参数。带认证的值不会直接展示或修改。新建配置再撤销时，空的父目录可能保留。工具级代理不是域名白名单；常用源按钮只是可选的 Clash 规则入口，并非扫描出的私有源。
 
 ### 如果 AI 工具内的 Git 仍然不走代理
 
-在 **AI 实际使用的终端和工作目录** 确认远程是 HTTPS，并核对是否使用另一个 Git、不同用户、WSL 或容器。检查仓库级设置、`includeIf`、`insteadOf`、环境变量和命令行 `-c`。当前版本只直接管理 Windows 用户目录的 `.gitconfig`、`.npmrc` 及默认 AppData 路径下当前订阅的规则扩展，不宣称已还原每个进程的完整配置。
+在 **AI 实际使用的终端和工作目录** 确认远程是 HTTPS，并核对是否使用另一个 Git、不同用户、WSL 或容器。检查仓库级设置、`includeIf`、`insteadOf`、环境变量和命令行 `-c`。当前版本只直接管理上表的原生配置及默认 AppData 路径下当前订阅的规则扩展，不宣称已还原每个进程的完整配置。
 
 - 常见 Git 域名别名（大小写、末尾 `/`、`:443`）、重复项、可解析的同域名引用和 XDG 冲突有防护。路径级、跨仓库条件和系统级规则不能完整判断。仅允许写入本机 HTTP 代理，带认证或非标准的代理值不直接接管。
 - Clash 只读展示可识别的前置域名规则，新增限精确 `DOMAIN`。共享扩展、已有前置域名覆盖、部分 YAML 排版会被拒绝。静态匹配不涵盖动态规则集；请在 Clash 的连接面板确认实际出站。
@@ -35,6 +52,7 @@ Windows x64，Node.js 22.12+、npm、Rust stable、Windows C++ 构建工具、Gi
 ```powershell
 npm ci
 npm run build
+node --experimental-strip-types --test scripts/stats.test.mjs
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 cargo build --locked --release --manifest-path src-tauri/Cargo.toml
 pwsh -NoProfile -File scripts/smoke.ps1

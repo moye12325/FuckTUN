@@ -1,4 +1,13 @@
-# Git Clone 测速协议
+# 网络实验室 · 0.2
+
+所有测试均为自愿触发。每次请求新建临时目录，清空继承的代理、用户配置入口和缓存路径，超时 120 秒，允许中途停止。快速模式每条路径 1 次；3 轮按直连优先、代理优先、直连优先串行。保留每个目标本次运行内最近一组结果，可清空。中位数只计成功样本；不完整、跨版本或产物标识不一致的组不判断胜负。条形为耗时，越短越快。节省比例 = 1 − 较短耗时 / 较长耗时。测速不自动写规则。
+
+- **npm**：需要 PATH 中的 Node 及其随附 npm。新建空项目，向官方 registry 请求 Claude Code、Codex 或 Gemini CLI，执行 `npm install`，禁用脚本、bin 链接、审计和重试；版本及锁文件指纹参与对照，并检查已声明的对应 Windows 平台包。耗时包含解包，不是升级现有 CLI、不执行 CLI，也不是测速每秒字节数。
+- **pip**：需要 PATH 中的 python.exe 和对应 pip。`python -I -m pip download` 指定 PyPI，禁用配置、缓存及依赖，仅下载 NumPy wheel，不执行源码构建。无兼容 wheel 会报错。
+- **Conda**：用 curl.exe 下载 repo.anaconda.com 的 `pkgs/main/win-64/current_repodata.json.bz2`，不依赖 Conda，也不测渠道求解和安装。对下载文件做格式及指纹比对。
+- **路由解释**：Git 检查 trace 首个目标，curl 核对对端。npm/pip 依据传入参数和环境分组，未独立核对首跳；所有目标均不验证 Clash 最终出站。标识供对比，非安全校验。
+
+## Git Clone 测速协议
 
 要回答的问题是「同一仓库在这台机器上哪条路径更快」，而不是 GitHub 和 GitLab 哪家公司带宽更大。
 

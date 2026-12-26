@@ -33,18 +33,58 @@ import {
   type Preview,
   type Row,
 } from "./api";
-import { Bench } from "./Bench";
+import { Terminal } from "./Terminal";
+import { Bench, type Native } from "./Bench";
 import "./style.css";
-const names = { git: "Git HTTPS", npm: "npm", clash: "Clash 规则" };
+const names = {
+  git: "Git HTTPS",
+  npm: "npm",
+  pip: "pip",
+  conda: "Conda",
+  cargo: "Cargo",
+  yarn: "Yarn",
+  clash: "Clash 规则",
+};
 const modes = {
   git: "用户级 .gitconfig · 仅修改 HTTPS 精确域名，不影响 SSH",
   npm: "用户级 .npmrc · 也可能影响 pnpm，项目配置可能覆盖这里的设置",
+  pip: "%APPDATA%\\pip\\pip.ini · install / download 专项优先于 global，虚拟环境可能覆盖用户设置",
+  conda:
+    "~/.condarc · proxy_servers 按目标协议分开设置。其他环境或渠道还可能覆盖",
+  yarn: "用户级 .yarnrc.yml · 仅适用于 Yarn 2+，项目配置和环境变量可能优先",
+  cargo:
+    "Cargo 用户 config.toml · http.proxy 影响所有源。项目配置或环境变量可能优先",
   clash: "当前订阅前置规则 · 仅新增精确域名，不修改订阅下载文件",
 };
-const presets = ["github.com", "gitlab.com", "gitee.com"];
+const native = ["git", "npm", "pip", "conda", "cargo", "yarn"] as const;
+const files = {
+  git: ".gitconfig",
+  npm: ".npmrc",
+  pip: "pip.ini",
+  conda: ".condarc",
+  cargo: "config.toml",
+  yarn: ".yarnrc.yml",
+};
+const presets = {
+  git: ["github.com", "gitlab.com", "gitee.com"],
+  npm: ["https-proxy", "proxy", "noproxy"],
+  pip: ["global.proxy", "install.proxy", "download.proxy"],
+  conda: ["https", "http"],
+  cargo: ["http.proxy"],
+  yarn: ["httpsProxy", "httpProxy"],
+  clash: [],
+};
+const hosts = {
+  npm: ["registry.npmjs.org"],
+  pip: ["pypi.org", "files.pythonhosted.org"],
+  conda: ["repo.anaconda.com", "conda.anaconda.org"],
+  cargo: ["index.crates.io", "static.crates.io"],
+  yarn: ["registry.yarnpkg.com", "registry.npmjs.org"],
+};
 const pages = [
   ["rules", "代理规则", Route],
-  ["bench", "克隆测速", Gauge],
+  ["bench", "网络实验室", Gauge],
+  ["session", "临时终端", SquareTerminal],
   ["sync", "Clash 联动", CloudCog],
   ["audit", "配置检查", ShieldCheck],
   ["history", "变更记录", History],
@@ -107,7 +147,7 @@ function Editor({
   const [hit, setHit] = useState<string | null>(null);
   const clash = tool === "clash",
     exclude = host === "noproxy";
-  const key = host.trim().toLowerCase();
+  const key = tool === "yarn" ? host : host.trim().toLowerCase();
   useEffect(() => {
     if (!clash) return;
     let active = true;
@@ -144,7 +184,7 @@ function Editor({
         done(
           clash
             ? "扩展文件已写入，请在 Clash 重新加载并核对规则。"
-            : "已写入，后续新请求将读取原生配置。",
+            : "已写入用户配置，请在对应工具中核对生效范围。",
         );
       } else {
         if (!clash && mode === "proxy" && !exclude && !validPort(p))
@@ -184,7 +224,7 @@ function Editor({
       ) : (
         <>
           <label>
-            {tool === "npm" ? "配置项" : "精确域名"}
+            {tool === "git" || clash ? "精确域名" : "配置项"}
             <input
               placeholder="example.com"
               value={host}
@@ -271,9 +311,10 @@ function Editor({
           重写仍可能影响结果。
         </div>
       )}
-      {tool === "npm" && (
+      {tool !== "git" && !clash && (
         <div className="callout">
-          这是工具级配置，不限于 npm 官方源。先核对公司私有源和排除列表。
+          这是工具级配置，不仅限于官方源。请先核对私有源和环境变量。
+          {data.env.length > 0 && <p>检测到：{data.env.join(" · ")}</p>}
         </div>
       )}
       {err && (
@@ -296,7 +337,8 @@ function Editor({
 function App() {
   const [data, set] = useState<Snapshot>();
   const [page, go] = useState<Page>("rules");
-  const [tool, tab] = useState<"git" | "npm">("git");
+  const [tool, tab] = useState<Native>("git");
+  const [target, choose] = useState("all");
   const [q, search] = useState("");
   const [edit, open] = useState<Edit>();
   const [message, notice] = useState("");
@@ -328,17 +370,18 @@ function App() {
   }, [message, data]);
   const nav = (p: Page) => {
     go(p);
+    document.querySelector("main")?.scrollTo(0, 0);
     search("");
   };
   const info = data?.info;
   const selected = page === "sync" ? "clash" : tool;
+  const overrides =
+    data?.env.filter(
+      (k) => k.startsWith(tool.toUpperCase() + "_") && k.includes("PROXY"),
+    ) ?? [];
   const raw = data?.[selected].rows || [];
-  const suggestions =
-    selected === "git"
-      ? presets
-      : selected === "npm"
-        ? ["https-proxy", "proxy", "noproxy"]
-        : [];
+  const suggestions: string[] = presets[selected];
+  const isPackage = selected !== "git" && selected !== "clash";
   const rows: Array<Partial<Row> & { key: string }> = [
     ...raw,
     ...suggestions
@@ -384,7 +427,7 @@ function App() {
           </div>
           <p>{info?.port ? `127.0.0.1:${info.port}` : "未检测到端口"}</p>
         </div>
-        <small>v0.1.0 &nbsp; / &nbsp; Windows</small>
+        <small>v0.2.0 &nbsp; / &nbsp; Windows</small>
       </aside>
       <main>
         <header>
@@ -436,13 +479,14 @@ function App() {
                     <p>
                       {page === "sync"
                         ? `运行文件 ${data.info.count.toLocaleString()} 条规则 · ${info?.mode || "未知"} 模式 · 仅展示可识别的前置域名规则`
-                        : "仅供新规则和测速使用，不修改 Windows 系统代理。"}
+                        : "用于新规则、临时终端和测速，不修改 Windows 系统代理。"}
                     </p>
                   </div>
                   <div className="address">
                     <span>127.0.0.1 :</span>
                     <input
                       aria-label="本地代理端口"
+                      disabled={testing}
                       value={port}
                       placeholder="端口"
                       maxLength={5}
@@ -478,7 +522,7 @@ function App() {
                 <div className="toolbar">
                   {page === "rules" ? (
                     <div className="tabs">
-                      {(["git", "npm"] as const).map((t) => (
+                      {native.map((t) => (
                         <button
                           className={t === tool ? "active" : ""}
                           key={t}
@@ -504,12 +548,13 @@ function App() {
                     />
                   </label>
                 </div>
-                {data[selected].error ? (
+                {data[selected].error && (
                   <div className="callout">{data[selected].error}</div>
-                ) : (
+                )}
+                {(!data[selected].error || raw.length > 0) && (
                   <div className="table">
                     <div className="tr head">
-                      <span>{selected === "npm" ? "配置项" : "目标域名"}</span>
+                      <span>{isPackage ? "配置项" : "目标域名"}</span>
                       <span>
                         {selected === "clash" ? "出站策略" : "当前配置"}
                       </span>
@@ -519,7 +564,7 @@ function App() {
                     {rows.map(({ key, value, editable }, i) => (
                       <div className="tr" key={i}>
                         <div className="target">
-                          {selected === "npm" ? (
+                          {isPackage ? (
                             <Package />
                           ) : selected === "clash" ? (
                             <Route />
@@ -557,12 +602,10 @@ function App() {
                             ? "未设置"
                             : selected === "clash"
                               ? "当前订阅"
-                              : tool === "git"
-                                ? ".gitconfig"
-                                : ".npmrc"}
+                              : files[tool]}
                         </span>
                         <div className="rowActions">
-                          {editable ? (
+                          {editable && !data[selected].error ? (
                             <button
                               className="plain"
                               onClick={() =>
@@ -617,20 +660,98 @@ function App() {
                       ? "保存后需在客户端重载核对，不代表已命中。"
                       : ""}
                 </p>
+                {page === "rules" && overrides.length > 0 && (
+                  <div className="callout">
+                    检测到 {overrides.join("、")}，当前环境的设置可能覆盖文件。
+                  </div>
+                )}
+                {selected === "pip" &&
+                  raw.some((x) => x.key !== "global.proxy") && (
+                    <div className="callout">
+                      已配置 pip 子命令代理。修改 global.proxy 不会替换 install
+                      或 download 的专项设置。
+                    </div>
+                  )}
+                {isPackage && (
+                  <div className="links">
+                    <b>常用源 · 添加到 Clash</b>
+                    {hosts[selected].map((h) => (
+                      <button
+                        key={h}
+                        disabled={
+                          !!data.clash.error ||
+                          data.clash.rows.some((x) => x.key === h)
+                        }
+                        onClick={() => open({ tool: "clash", key: h })}
+                      >
+                        {h}
+                        <ArrowUpRight />
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {page === "rules" && (
-                  <button className="next" onClick={() => nav("bench")}>
+                  <button
+                    className="next"
+                    onClick={() => {
+                      if (!testing)
+                        choose(
+                          {
+                            git: "all",
+                            npm: "claude",
+                            pip: "pip",
+                            conda: "conda",
+                            cargo: "all",
+                            yarn: "all",
+                          }[tool],
+                        );
+                      nav(
+                        tool === "cargo" || tool === "yarn"
+                          ? "session"
+                          : "bench",
+                      );
+                    }}
+                  >
                     <Gauge />
                     <div>
-                      <b>直连和代理，哪条更快？</b>
-                      <p>用 GitHub / GitLab 公开仓库做真实的浅克隆对照。</p>
+                      <b>
+                        {tool === "cargo" || tool === "yarn"
+                          ? "只给这次构建使用代理？"
+                          : "直连和代理，哪条更快？"}
+                      </b>
+                      <p>
+                        {
+                          {
+                            git: "GitHub / GitLab 浅克隆对照",
+                            npm: "隔离安装 Claude Code、Codex 或 Gemini CLI",
+                            pip: "对比 NumPy wheel 下载耗时",
+                            conda: "对比官方 win-64 索引下载耗时",
+                            cargo: "打开临时终端，不改 Cargo 配置",
+                            yarn: "打开临时终端，不改 Yarn 配置",
+                          }[tool]
+                        }
+                      </p>
                     </div>
                     <ArrowRight />
                   </button>
                 )}
               </>
             )}
+            {page === "session" && (
+              <Terminal
+                installed={data.installed}
+                port={port}
+                setPort={changePort}
+              />
+            )}
             <div hidden={page !== "bench"}>
               <Bench
+                target={target}
+                choose={choose}
+                settings={(t) => {
+                  tab(t);
+                  nav("rules");
+                }}
                 port={port}
                 setPort={changePort}
                 testing={testing}
@@ -644,7 +765,7 @@ function App() {
                   只读检查当前进程与用户级文件。未扫描项目、系统级
                   Git、命令行参数或 SSH。
                 </p>
-                {(["git", "npm", "clash"] as const).map((t) => (
+                {([...native, "clash"] as const).map((t) => (
                   <article key={t}>
                     <FileCode2 />
                     <div>

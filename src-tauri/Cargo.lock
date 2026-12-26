@@ -799,7 +799,7 @@ dependencies = [
 
 [[package]]
 name = "fucktun"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -807,6 +807,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tempfile",
+ "toml_edit",
  "wait-timeout",
 ]
 
@@ -3157,6 +3158,7 @@ dependencies = [
  "indexmap",
  "toml_datetime",
  "toml_parser",
+ "toml_writer",
  "winnow",
 ]
 

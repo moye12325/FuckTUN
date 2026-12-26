@@ -60,7 +60,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(p).unwrap(), "external");
     }
 }
-use crate::{clash, cmd, Result};
+use crate::{clash, cmd, tools, Result};
 use serde::{Deserialize, Serialize};
 use std::{
     env, fs,
@@ -144,6 +144,7 @@ fn file_for(tool: &str) -> Result<PathBuf> {
             }
             Ok(h.join(".npmrc"))
         }
+        "pip" | "conda" | "cargo" | "yarn" => tools::path(tool),
         "clash" => clash::profile(),
         _ => Err("未知工具".into()),
     }
@@ -329,8 +330,11 @@ impl Change {
         };
         verify()?;
         if let Some(data) = next {
-            let mut tmp = tempfile::NamedTempFile::new_in(self.file.parent().ok_or("无目录")?)
-                .map_err(|_| "无法创建临时文件")?;
+            let dir = self.file.parent().ok_or("无目录")?;
+            if expected.is_none() && !dir.exists() {
+                fs::create_dir(dir).map_err(|_| "无法创建用户配置目录")?;
+            }
+            let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|_| "无法创建临时文件")?;
             tmp.write_all(data.as_bytes())
                 .and_then(|_| tmp.as_file().sync_all())
                 .map_err(|_| "临时写入失败")?;
@@ -387,6 +391,7 @@ fn source(tool: &str) -> Result<Source> {
                     rows.push(row(k, v, true))
                 }
             }
+            "pip" | "conda" | "cargo" | "yarn" => rows = tools::rows(tool, s)?,
             "clash" => rows = clash::rows(s)?,
             _ => (),
         }
@@ -403,12 +408,12 @@ fn source(tool: &str) -> Result<Source> {
     }
     Ok(Source {
         rows,
-        error: String::new(),
+        error: tools::guard(tool, &path).err().unwrap_or_default(),
         path,
         base,
     })
 }
-fn row(key: &str, v: &str, editable: bool) -> Row {
+pub(crate) fn row(key: &str, v: &str, editable: bool) -> Row {
     let ok = safe(key, v);
     Row {
         key: key.into(),
@@ -432,9 +437,14 @@ fn load(tool: &str) -> Source {
 pub struct Scan {
     git: Source,
     npm: Source,
+    pip: Source,
+    conda: Source,
+    cargo: Source,
+    yarn: Source,
     clash: Source,
     pub info: clash::Info,
     env: Vec<String>,
+    installed: Vec<&'static str>,
     git_version: String,
     git_context: String,
     pub history: Vec<String>,
@@ -470,8 +480,13 @@ impl Scan {
             })
             .unwrap_or_else(|_| "请安装 Git for Windows".into());
         Self {
+            installed: crate::session::installed(),
             git: load("git"),
             npm: load("npm"),
+            pip: load("pip"),
+            conda: load("conda"),
+            cargo: load("cargo"),
+            yarn: load("yarn"),
             clash: load("clash"),
             info: clash::info(),
             env: [
@@ -479,6 +494,18 @@ impl Scan {
                 "HTTPS_PROXY",
                 "ALL_PROXY",
                 "NO_PROXY",
+                "PIP_PROXY",
+                "PIP_CONFIG_FILE",
+                "PIP_INDEX_URL",
+                "VIRTUAL_ENV",
+                "CONDA_PREFIX",
+                "CONDARC",
+                "CONDA_PROXY_SERVERS",
+                "CARGO_HOME",
+                "CARGO_HTTP_PROXY",
+                "YARN_RC_FILENAME",
+                "YARN_HTTP_PROXY",
+                "YARN_HTTPS_PROXY",
                 "NPM_CONFIG_PROXY",
                 "NPM_CONFIG_HTTPS_PROXY",
                 "NPM_CONFIG_NOPROXY",
@@ -504,6 +531,10 @@ impl Scan {
         let src = match r.tool.as_str() {
             "git" if domain(key) => &self.git,
             "npm" if NPM.contains(&key.as_str()) => &self.npm,
+            "pip" if tools::allowed("pip", key) => &self.pip,
+            "conda" if tools::allowed("conda", key) => &self.conda,
+            "yarn" if tools::allowed("yarn", key) => &self.yarn,
+            "cargo" if tools::allowed("cargo", key) => &self.cargo,
             "clash" if domain(key) => &self.clash,
             _ => return Err("目标须为小写精确域名或有效配置项".into()),
         };
@@ -513,6 +544,7 @@ impl Scan {
         if file_for(&r.tool)? != src.path || read(&src.path)? != src.base {
             return Err("来源已变化，请重新扫描".into());
         }
+        tools::guard(&r.tool, &src.path)?;
         if let Some(v) = val {
             if r.tool == "clash" {
                 if !self.info.groups.contains(&v.to_owned())
@@ -542,6 +574,7 @@ impl Scan {
         let after = match r.tool.as_str() {
             "git" => git_edit(old, &format!("http.https://{key}/.proxy"), val)?,
             "npm" => npm_edit(old, key, val)?,
+            "pip" | "conda" | "cargo" | "yarn" => tools::edit(&r.tool, old, key, val)?,
             _ => clash::edit(old, key, val.ok_or("请选择策略组")?)?,
         };
         if old == after || before.map(|x| x.value.as_str()) == val {
