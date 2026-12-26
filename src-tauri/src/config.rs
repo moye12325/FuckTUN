@@ -435,6 +435,7 @@ fn load(tool: &str) -> Source {
 }
 #[derive(Serialize)]
 pub struct Scan {
+    sources: Vec<crate::sources::Entry>,
     git: Source,
     npm: Source,
     pip: Source,
@@ -479,10 +480,12 @@ impl Scan {
                 }
             })
             .unwrap_or_else(|_| "请安装 Git for Windows".into());
+        let npm = load("npm");
         Self {
+            sources: crate::sources::scan(&npm),
             installed: crate::session::installed(),
             git: load("git"),
-            npm: load("npm"),
+            npm,
             pip: load("pip"),
             conda: load("conda"),
             cargo: load("cargo"),

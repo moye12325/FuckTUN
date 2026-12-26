@@ -3,6 +3,7 @@ mod bench;
 mod clash;
 mod config;
 mod session;
+mod sources;
 mod tools;
 use config::{Change, Preview, Request, Scan};
 use std::{
