@@ -409,3 +409,99 @@ pub fn scan(n: &Source, p: &Source, c: &Source) -> Vec<Entry> {
     }
     rows
 }
+#[cfg(test)]
+mod write_tests {
+    use super::*;
+    #[test]
+    fn separate_route_and_registry() {
+        let old="# untouched\r\nregistry = https://registry.npmmirror.com/\r\nhttps-proxy=http://127.0.0.1:7897\r\nnoproxy=localhost,example.org\r\n";
+        let route = plan(old, "mirror-bypass", &Vars::new()).unwrap();
+        assert_eq!(
+            route.after,
+            old.replace("example.org", "example.org,registry.npmmirror.com")
+        );
+        assert!(plan(&route.after, "mirror-bypass", &Vars::new()).is_err());
+        let registry = plan(old, "registry", &Vars::new()).unwrap();
+        assert_eq!(registry.after, old.replace(MIRROR, NPM));
+        assert_eq!(
+            plan(&registry.after, "registry", &Vars::new())
+                .unwrap()
+                .after,
+            old
+        );
+        for action in ["mirror-bypass", "registry"] {
+            for extra in [
+                "@private:registry=https://x",
+                "_authToken=secret",
+                "registry=foo",
+                "noproxy[]=bad",
+            ] {
+                assert!(plan(&format!("{old}{extra}"), action, &Vars::new()).is_err());
+            }
+            assert!(plan(
+                old,
+                action,
+                &Vars::from([("NPM_CONFIG_REGISTRY".into(), MIRROR.into())])
+            )
+            .is_err());
+        }
+        assert!(plan("registry=https://example.org/", "registry", &Vars::new()).is_err());
+    }
+}
+pub struct Plan {
+    pub key: &'static str,
+    pub from: Option<String>,
+    pub to: String,
+    pub after: String,
+}
+pub fn npm_plan(s: &str, action: &str) -> crate::Result<Plan> {
+    plan(s, action, &vars())
+}
+fn plan(s: &str, action: &str, env: &Vars) -> crate::Result<Plan> {
+    let evidence = npm(s, env);
+    let key = match action {
+        "registry" if evidence.switchable => "registry",
+        "mirror-bypass" if evidence.bypass => "noproxy",
+        _ => return Err("配置存在覆盖、受保护或已无需修改。请重新扫描。".into()),
+    };
+    let mut from = None;
+    let mut after = String::new();
+    let mut to = if key == "registry" {
+        if evidence.endpoint == Some(NPM) {
+            MIRROR
+        } else {
+            NPM
+        }
+    } else {
+        "registry.npmmirror.com"
+    }
+    .to_owned();
+    for line in s.split_inclusive('\n') {
+        if let Some((_, v)) = line.split_once('=').filter(|(k, _)| k.trim() == key) {
+            let old = v.trim();
+            if key == "noproxy" {
+                to = format!("{old},{to}");
+                if to.len() > 1024 {
+                    return Err("合并后的排除列表过长。".into());
+                }
+            }
+            from = Some(old.to_string());
+            after.push_str(&line.replacen(old, &to, 1));
+        } else {
+            after.push_str(line);
+        }
+    }
+    if from.is_none() {
+        let nl = if s.contains("\r\n") { "\r\n" } else { "\n" };
+        if !s.is_empty() && !s.ends_with('\n') {
+            after.push_str(nl);
+        }
+        after.push_str(&format!("{key}={to}{nl}"));
+    }
+    Ok(Plan {
+        key,
+        from,
+        to,
+        after,
+    })
+}

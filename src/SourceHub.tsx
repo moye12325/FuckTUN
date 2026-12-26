@@ -6,6 +6,7 @@ export function SourceHub({
   settings,
   lab,
   clash,
+  edit,
   testing,
 }: {
   data: Snapshot;
@@ -13,6 +14,7 @@ export function SourceHub({
   lab: (s: string) => void;
   clash: (host: string) => void;
   testing: boolean;
+  edit: (key: "registry" | "mirror-bypass") => void;
 }) {
   return (
     <div className="sourceHub">
@@ -66,6 +68,20 @@ export function SourceHub({
                   >
                     <CloudCog />
                     Clash 规则
+                  </button>
+                )}
+                {row.bypass && (
+                  <button
+                    disabled={testing}
+                    className="primary"
+                    onClick={() => edit("mirror-bypass")}
+                  >
+                    追加镜像直连
+                  </button>
+                )}
+                {row.switchable && (
+                  <button disabled={testing} onClick={() => edit("registry")}>
+                    切换默认源
                   </button>
                 )}
               </div>

@@ -59,6 +59,15 @@ try {
  }
  Click '软件源中心'
  if(!(AllElements|Where-Object {$_.Current.Name -match 'registry.npmjs.org'})){throw 'Source Hub default npm'}
+ $original=Get-Content "$fixture/.npmrc" -Raw
+ Click '切换默认源'; Save
+ $mirror=Get-Content "$fixture/.npmrc" -Raw
+ if(!$mirror.Contains($original) -or !$mirror.Contains('registry=https://registry.npmmirror.com/')){throw 'npm source switch'}
+ Click '追加镜像直连'; Save
+ $bypass=Get-Content "$fixture/.npmrc" -Raw
+ if(!$bypass.Contains($mirror) -or !$bypass.Contains('noproxy=registry.npmmirror.com')){throw 'npm bypass'}
+ Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
+ if((Get-Content "$fixture/.npmrc" -Raw) -cne $original){throw 'npm source undo'}
  Click '临时终端'
  if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
  Click '网络实验室'; Click 'Claude Code'; Click 'pip';Click 'Conda'; Click 'Git 对照';Click '开始对照测速';Click '停止测速'

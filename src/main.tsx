@@ -169,15 +169,19 @@ function Editor({
       clearTimeout(timer);
     };
   }, [key, clash]);
-  const value = clash
-    ? group
-    : mode === "inherit"
-      ? null
-      : mode === "direct"
-        ? ""
-        : exclude
-          ? list.trim()
-          : `http://127.0.0.1:${p}`;
+  const sourceAction =
+    tool === "npm" && (key === "registry" || key === "mirror-bypass");
+  const value = sourceAction
+    ? null
+    : clash
+      ? group
+      : mode === "inherit"
+        ? null
+        : mode === "direct"
+          ? ""
+          : exclude
+            ? list.trim()
+            : `http://127.0.0.1:${p}`;
   async function action() {
     setBusy(true);
     error("");
@@ -190,7 +194,13 @@ function Editor({
             : "已写入用户配置，请在对应工具中核对生效范围。",
         );
       } else {
-        if (!clash && mode === "proxy" && !exclude && !validPort(p))
+        if (
+          !sourceAction &&
+          !clash &&
+          mode === "proxy" &&
+          !exclude &&
+          !validPort(p)
+        )
           throw "端口必须在 1 到 65535 之间";
         setDiff(await api.preview(tool, key, value, data.rev));
       }
@@ -211,6 +221,13 @@ function Editor({
             : `配置 ${names[tool]}`}
       </h2>
       <p>{modes[tool]}</p>
+      {sourceAction && (
+        <div className="callout">
+          {key === "registry"
+            ? "只改用户默认 registry，影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。"
+            : "只追加 noproxy，镜像域名及其子域可绕过本地代理，不改变 registry。"}
+        </div>
+      )}
       {diff ? (
         <>
           <h3>{diff.label}</h3>
@@ -235,7 +252,13 @@ function Editor({
               onChange={(e) => setHost(e.target.value)}
             />
           </label>
-          {clash ? (
+          {sourceAction ? (
+            <p>
+              {key === "registry"
+                ? "在 npm 官方源与 npmmirror 之间切换。预览会显示具体地址。"
+                : "保留既有排除项，追加 registry.npmmirror.com。"}
+            </p>
+          ) : clash ? (
             <>
               <label>
                 出站策略
@@ -314,7 +337,7 @@ function Editor({
           重写仍可能影响结果。
         </div>
       )}
-      {tool !== "git" && !clash && (
+      {tool !== "git" && !clash && !sourceAction && (
         <div className="callout">
           这是工具级配置，不仅限于官方源。请先核对私有源和环境变量。
           {data.env.length > 0 && <p>检测到：{data.env.join(" · ")}</p>}
@@ -742,6 +765,7 @@ function App() {
             )}
             {page === "sources" && (
               <SourceHub
+                edit={(key) => open({ tool: "npm", key })}
                 data={data}
                 testing={testing}
                 settings={(t) => {

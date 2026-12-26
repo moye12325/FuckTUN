@@ -535,7 +535,12 @@ impl Scan {
         let val = r.value.as_deref();
         let src = match r.tool.as_str() {
             "git" if domain(key) => &self.git,
-            "npm" if NPM.contains(&key.as_str()) => &self.npm,
+            "npm"
+                if NPM.contains(&key.as_str())
+                    || matches!(key.as_str(), "mirror-bypass" | "registry") =>
+            {
+                &self.npm
+            }
             "pip" if tools::allowed("pip", key) => &self.pip,
             "conda" if tools::allowed("conda", key) => &self.conda,
             "yarn" if tools::allowed("yarn", key) => &self.yarn,
@@ -550,6 +555,27 @@ impl Scan {
             return Err("来源已变化，请重新扫描".into());
         }
         tools::guard(&r.tool, &src.path)?;
+        if r.tool == "npm" && !NPM.contains(&key.as_str()) {
+            if val.is_some() {
+                return Err("不接受自定义源地址".into());
+            }
+            let p = crate::sources::npm_plan(src.base.as_deref().unwrap_or_default(), key)?;
+            let label = format!("npm · {}", p.key);
+            return Ok((
+                Change {
+                    file: src.path.clone(),
+                    before: src.base.clone(),
+                    after: p.after,
+                    label: label.clone(),
+                },
+                Preview {
+                    label,
+                    from: p.from,
+                    to: Some(p.to),
+                    file: ".npmrc".into(),
+                },
+            ));
+        }
         if let Some(v) = val {
             if r.tool == "clash" {
                 if !self.info.groups.contains(&v.to_owned())
