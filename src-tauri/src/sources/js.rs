@@ -1,8 +1,8 @@
-use super::{entry, npm, public, Entry, Source, Vars, MIRROR, NPM};
+use super::{entry, local_dir, npm, public, Entry, Source, Vars, MIRROR, NPM};
 use crate::config::read;
 use std::{
     env,
-    path::{Component, Path, PathBuf, Prefix},
+    path::{Path, PathBuf},
 };
 
 // A missing declaration may inherit; a protected or unreadable one must not.
@@ -103,10 +103,6 @@ fn file(path: PathBuf, parse: impl FnOnce(&str) -> Evidence) -> Evidence {
         Ok(_) => Evidence::Missing,
         Err(_) => Evidence::Protected,
     }
-}
-fn local_dir(path: &Path) -> bool {
-    path.is_absolute()
-        && matches!(path.components().next(),Some(Component::Prefix(p)) if matches!(p.kind(),Prefix::Disk(_)))
 }
 fn rows(old: Evidence, modern: Evidence, bun: Evidence) -> [Entry; 3] {
     [

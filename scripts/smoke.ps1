@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
 $env:GIT_CONFIG_GLOBAL=$null
-foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(PIP_|CONDA_|PNPM_CONFIG_|BUN_CONFIG_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { [Environment]::SetEnvironmentVariable($key.Name,$null,'Process') }
+foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(PIP_|UV_|PDM_|POETRY_|WIN_PD_OVERRIDE_|CONDA_|PNPM_CONFIG_|BUN_CONFIG_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { [Environment]::SetEnvironmentVariable($key.Name,$null,'Process') }
 $env:PIP_CONFIG_FILE=$null
 $env:CONDARC=$null
 $env:VIRTUAL_ENV=$null
@@ -63,9 +63,20 @@ try {
  $bunFile=Join-Path $env:XDG_CONFIG_HOME '.bunfig.toml'
  'registry: https://registry.npmmirror.com/' |Set-Content $pnFile
  '[install]', 'registry = "https://registry.npmjs.org/"' |Set-Content $bunFile
+ $uvFile=Join-Path $env:APPDATA 'uv/uv.toml'
+ $pdmFile=Join-Path $env:LOCALAPPDATA 'pdm/pdm/config.toml'
+ $poetryFile=Join-Path $env:APPDATA 'pypoetry/config.toml'
+ $pythonFiles=@($uvFile,$pdmFile,$poetryFile)
+ foreach($file in $pythonFiles){ New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null }
+ '[[index]]','url="https://pypi.tuna.tsinghua.edu.cn/simple/"','default=true' |Set-Content $uvFile
+ '[pypi]','url="https://pypi.org/simple/"' |Set-Content $pdmFile
+ '[repositories.ftprivate]','url="https://ftprivate.invalid/"' |Set-Content $poetryFile
+ $beforePython=(Get-FileHash -LiteralPath $pythonFiles).Hash -join ','
  Click '软件源中心'; Click '重新扫描'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  foreach($label in @('config.yaml','.bunfig.toml','pnpm 10 · 源候选','pnpm 11 / 12 · 源候选','Bun 1.5 · 源候选','与 npm 默认源不同。')){if($labels -notcontains $label){throw "Missing JS source: $label"}}
+ foreach($label in @('用户 uv.toml','PDM 用户 config.toml','仅检测到发布配置','Poetry 项目安装源')){if($labels -notcontains $label){throw "Missing Python source: $label"}}
+ if($labels -match 'ftprivate'){throw 'Publication repository exposed'}
  if(@($labels|Where-Object {$_ -eq '切换默认源'}).Count -ne 1){throw 'Duplicate registry writer'}
  if(!(AllElements|Where-Object {$_.Current.Name -match 'registry.npmjs.org'})){throw 'Source Hub default npm'}
  $original=Get-Content "$fixture/.npmrc" -Raw
@@ -103,6 +114,7 @@ try {
  if((Get-Content $condaFile -Raw) -cne $condaBefore.Replace('repo.anaconda.com','mirrors.tuna.tsinghua.edu.cn/anaconda')){throw 'Conda main switch'}
  Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
  if((Get-Content $condaFile -Raw) -cne $condaBefore -or (Get-Content $pipFile -Raw) -cne $pipBefore){throw 'Python source undo'}
+ if(((Get-FileHash -LiteralPath $pythonFiles).Hash -join ',') -ne $beforePython){throw 'Independent Python settings changed'}
  Click '临时终端'
  if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
  Click '网络实验室'; Click 'Claude Code'; Click '双源对照'

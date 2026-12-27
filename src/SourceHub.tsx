@@ -35,15 +35,32 @@ export function SourceHub({
       <div className="hubList">
         {data.sources.map((row, i) => {
           const { tool, endpoint } = row;
-          if (tool === "pnpm" || tool === "bun") {
+          const javascript = tool === "pnpm" || tool === "bun";
+          if (
+            javascript ||
+            tool === "uv" ||
+            tool === "pdm" ||
+            tool === "poetry"
+          ) {
             const npm = data.sources.find((item) => item.tool === "npm");
             const differs =
-              endpoint && npm?.endpoint && endpoint !== npm.endpoint;
+              javascript &&
+              endpoint &&
+              npm?.endpoint &&
+              endpoint !== npm.endpoint;
             return (
               <section key={i} className="hubItem">
                 <div className="hubTop">
                   <h2>
-                    {tool === "bun" ? "Bun" : "pnpm"}{" "}
+                    {
+                      {
+                        pnpm: "pnpm",
+                        bun: "Bun",
+                        uv: "uv",
+                        pdm: "PDM",
+                        poetry: "Poetry",
+                      }[tool]
+                    }{" "}
                     <small>{row.purpose}</small>
                   </h2>
                   <small>{row.layer}</small>

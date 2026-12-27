@@ -18,3 +18,10 @@
 - 共享 `.npmrc` 只作为证据提示，不新增第二个写入者。缺失配置不推断为官方源，存在冲突也不选择“看起来更像”的一份。
 
 本地 E1 探针（2026-12-27）已覆盖 pnpm 10.30.3、11.29.1、12.31.0 和 Bun 1.5.0；四项隔离测试通过。pnpm 10 对独立现代配置的行为与 11/12 不同，因此版本候选必须分开展示。Bun 的共享 `.npmrc`、XDG `.npmrc` 和 `.bunfig.toml` 通过本机回环 registry 顺序命中验证。这个探针不等于所有项目层配置都已支持。
+
+复测需本机 `%APPDATA%/npm/node_modules/pnpm` 已有 pnpm 10.30.3，另在隔离目录准备指定的 Windows x64 工具（准备依赖需网络）：
+
+```powershell
+npm.cmd install --prefix src-tauri/target/js-check --ignore-scripts --bin-links=false --no-audit --no-fund pnpm@11.29.1 @pnpm/exe.win32-x64@12.31.0 @oven/bun-windows-x64@1.5.0
+node --test scripts/js-compat.probe.mjs
+```

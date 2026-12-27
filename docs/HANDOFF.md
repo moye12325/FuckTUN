@@ -6,13 +6,15 @@
 
 S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护逻辑。S8 候选包构建、离线回归和解压后桌面冒烟通过，[验证](VERIFICATION.md)和[公开单轮](BENCHMARK.md)记录了 3 个失败样本。`1b3e578` 已发布 [v0.3.0 Windows 预览](https://github.com/moye12325/FuckTUN/releases/tag/v0.3.0)，[CI](https://github.com/moye12325/FuckTUN/actions/runs/52061498541) 通过，GitHub 两份附件 SHA-256 与本地一致，不重复发布。
 
+`feat/v04-js` 包含 [E1](V04-JS.md) 和 [E2](V04-PYTHON.md) 第一段：pnpm/Bun 版本候选、uv/PDM 单一公共索引和 Poetry 发布配置提示。Windows 本地开发包 `portable/v0.4-dev/` 与 v0.3.0 分开放置，开发版还未发布，版本字段留到 E5 更新。
+
 ## 下一步
 
-`feat/v04-js` 已完成 E1 第一段：pnpm/Bun 版本差异和只读候选识别，见 [E1](V04-JS.md)。未做原生写入、完整项目扫描、持久历史、Bun 实际测速和实际 Clash 出站验证。
+E3 先做 Go：区分 GOPROXY 模块来源与 HTTP 代理，保护 GOPRIVATE 等私有范围，先记录方案、用临时 GOENV 做 CLI 验证，再写反例和只读适配。之后处理 Maven、Gradle。E1/E2 未做原生写入、完整项目扫描、专属测速；持久历史和 Clash 实际出站也未验证。
 
 ## 换窗口或网络中断时
 
-1. 在仓库执行 `git worktree list`、`git status -sb`、`git log -6 --oneline --all`、`git diff --stat`。若主目录只有旧提交，先看 `feat/source-hub` 所在工作树。保留未提交修改，不自动 reset/clean。核对已勾选任务与真实代码、测试。
+1. 在仓库执行 `git worktree list`、`git status -sb`、`git log -6 --oneline --all`、`git diff --stat`。若主目录只有旧提交，先看 `feat/v04-js` 所在工作树。保留未提交修改，不自动 reset/clean。核对已勾选任务与真实代码、测试。
 2. 在含 node_modules 和 Rust 缓存的工作树执行以下 PowerShell 命令。缺依赖时记录阻塞，联网后再装；不要为了通过检查关闭 TLS。GNU 环境如需要先把本机 MinGW bin 放在进程 PATH 前面。测试版本固定以 lock 文件为准。
 
 ```powershell
@@ -20,6 +22,9 @@ npm.cmd run build
 node --experimental-strip-types --test scripts/stats.test.mjs scripts/npm-route.test.mjs
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo test --offline --locked --manifest-path src-tauri/Cargo.toml
+# 版本兼容探针需先按 V04-JS.md / V04-PYTHON.md 准备隔离依赖：
+node --test scripts/js-compat.probe.mjs
+python scripts/python-compat.probe.py -v
 # 桌面验收时另执行：
 cargo build --locked --release --manifest-path src-tauri/Cargo.toml
 pwsh -NoProfile -File scripts/smoke.ps1

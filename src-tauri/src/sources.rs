@@ -1,4 +1,5 @@
 mod js;
+mod python;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -49,6 +50,11 @@ mod tests {
 use crate::config::{domain, Source};
 use serde::Serialize;
 use std::collections::BTreeMap;
+use std::path::{Component, Path, Prefix};
+fn local_dir(path: &Path) -> bool {
+    path.is_absolute()
+        && matches!(path.components().next(),Some(Component::Prefix(p)) if matches!(p.kind(),Prefix::Disk(_)))
+}
 type Vars = BTreeMap<String, String>;
 pub const NPM: &str = "https://registry.npmjs.org/";
 pub const MIRROR: &str = "https://registry.npmmirror.com/";
@@ -64,6 +70,10 @@ fn vars() -> Vars {
                     "PNPM_CONFIG_",
                     "BUN_CONFIG_",
                     "PIP_",
+                    "UV_",
+                    "PDM_",
+                    "POETRY_",
+                    "WIN_PD_OVERRIDE_",
                     "CONDA_",
                     "YARN_",
                     "CARGO_",
@@ -436,6 +446,7 @@ pub fn scan(n: &Source, p: &Source, c: &Source, rust: &Source, js: &Source) -> V
         unknown("yarn")
     });
     rows.extend(js::scan(n, &env));
+    rows.extend(python::scan(&env));
     rows
 }
 #[cfg(test)]

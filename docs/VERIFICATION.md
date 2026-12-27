@@ -62,3 +62,9 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 - `pwsh -NoProfile -File scripts/smoke.ps1`：通过。桌面隔离夹具验证 pnpm 现代 `config.yaml`、Bun `.bunfig.toml` 的只读卡片、私有源降级和没有重复“切换默认源”按钮；并复测 v0.3 的变更冲突、撤销、Clash 联动和测速取消。
 - `cargo test --offline --locked`：34 通过、4 忽略；`npm.cmd run build`：通过。
 - 尚未做：pnpm / Bun 原生写入、项目级配置、scope 的可编辑映射、Bun 实际安装测速和不同发行版的最终出站验证。
+
+## 2026-12-27 · v0.4 E2 Python 来源候选
+
+- `cargo fmt --check`、`npm.cmd run build`、离线 Rust release 构建通过。Rust 离线测试 37 通过、4 忽略；Node 统计、回环和 JS 版本探针共 8 通过；[Python CLI 配置探针](V04-PYTHON.md) 3 通过。
+- `pwsh -NoProfile -File scripts/smoke.ps1 -Executable <开发包内的 FuckTUN.exe>` 通过。独立用户目录验证 uv、PDM 读取各自的候选，Poetry 发布仓库标签不泄露模拟私服；npm、pip、Conda 换源及撤销后对比三个独立文件的哈希，均未变化。未在用户配置上做实验。
+- 此为开发检查点，不是 v0.4 发布验收；未验证 uv、PDM、Poetry 的真实下载或项目级优先级。
