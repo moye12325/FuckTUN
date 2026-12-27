@@ -70,7 +70,9 @@ try {
  if((Get-Content "$fixture/.npmrc" -Raw) -cne $original){throw 'npm source undo'}
  Click '临时终端'
  if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
- Click '网络实验室'; Click 'Claude Code'; Click 'pip';Click 'Conda'; Click 'Git 对照';Click '开始对照测速';Click '停止测速'
+ Click '网络实验室'; Click 'Claude Code'; Click '双源对照'
+ if(!(AllElements|Where-Object {$_.Current.Name -match 'npmmirror 镜像'})){throw 'Missing npm mirror comparison'}
+ Click '官方基准'; Click 'pip';Click 'Conda'; Click 'Git 对照';Click '开始对照测速';Click '停止测速'
  Start-Sleep 1
  if(!(AllElements |Where-Object {$_.Current.Name -eq '已取消'})){throw 'Cancel'}
  'Windows smoke passed'

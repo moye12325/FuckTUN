@@ -229,19 +229,62 @@ fn execute(mut c: Command, log: &Path, limit: Duration, name: &str) -> Result<u6
 }
 #[derive(Clone, Copy)]
 enum Package {
-    Npm(&'static str),
+    Npm(&'static str, &'static str),
     Pip,
     Conda,
 }
 fn package(id: &str) -> Result<Package> {
     match id {
-        "claude" => Ok(Package::Npm("@anthropic-ai/claude-code")),
-        "codex" => Ok(Package::Npm("@openai/codex")),
-        "gemini" => Ok(Package::Npm("@google/gemini-cli")),
+        "claude" => Ok(Package::Npm(
+            "@anthropic-ai/claude-code",
+            crate::sources::NPM,
+        )),
+        "claude-mirror" => Ok(Package::Npm(
+            "@anthropic-ai/claude-code",
+            crate::sources::MIRROR,
+        )),
+        "codex" => Ok(Package::Npm("@openai/codex", crate::sources::NPM)),
+        "codex-mirror" => Ok(Package::Npm("@openai/codex", crate::sources::MIRROR)),
+        "gemini" => Ok(Package::Npm("@google/gemini-cli", crate::sources::NPM)),
+        "gemini-mirror" => Ok(Package::Npm("@google/gemini-cli", crate::sources::MIRROR)),
         "pip" => Ok(Package::Pip),
         "conda" => Ok(Package::Conda),
         _ => Err("仅支持预设公开目标".into()),
     }
+}
+// Mirrors rewrite tarball URLs. Compare installed paths, versions and npm integrity
+// metadata in deterministic order, never including a URL in the result.
+fn npm_identity(lock: &[u8], package: &str, version: &str) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    let lock: serde_json::Value = serde_json::from_slice(lock).map_err(|_| "安装清单无效")?;
+    let packages = lock["packages"].as_object().ok_or("安装清单不完整")?;
+    let mut installed = std::collections::BTreeMap::new();
+    for (path, meta) in packages {
+        if path.is_empty() {
+            continue;
+        }
+        let v = meta["version"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or("缺少依赖版本")?;
+        let integrity = meta["integrity"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or("缺少依赖完整性信息")?;
+        installed.insert(path, (v, integrity));
+    }
+    if installed
+        .get(&format!("node_modules/{package}"))
+        .map(|i| i.0)
+        != Some(version)
+    {
+        return Err("目标包与安装清单不一致".into());
+    }
+    let canonical = serde_json::to_vec(&installed).map_err(|_| "无法核对安装清单")?;
+    Ok(Sha256::digest(canonical)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
 }
 fn fingerprint(data: &[u8]) -> String {
     use std::hash::{DefaultHasher, Hasher};
@@ -258,7 +301,7 @@ fn download(
 ) -> Result<Sample> {
     let log = path.join("request.log");
     let (exe, name) = match pkg {
-        Package::Npm(_) => ("node.exe", "Node.js / npm"),
+        Package::Npm(..) => ("node.exe", "Node.js / npm"),
         Package::Pip => ("python.exe", "Python / pip"),
         Package::Conda => ("curl.exe", "Windows curl"),
     };
@@ -272,7 +315,7 @@ fn download(
         c.env("NO_PROXY", "*");
     }
     match pkg {
-        Package::Npm(package) => {
+        Package::Npm(package, registry) => {
             let cli = program
                 .parent()
                 .ok_or("Node 路径无效")?
@@ -297,7 +340,7 @@ fn download(
                     "--no-fund",
                     "--no-audit",
                     "--fetch-retries=0",
-                    "--registry=https://registry.npmjs.org/",
+                    &format!("--registry={registry}"),
                     "--package-lock=true",
                     "--bin-links=false",
                     "--no-update-notifier",
@@ -348,7 +391,7 @@ fn download(
     let ms = execute(c, &log, limit, name)?;
     let mut verified = false;
     let (commit, bytes) = match pkg {
-        Package::Npm(package) => {
+        Package::Npm(package, _) => {
             let root = path.join("node_modules");
             let meta =
                 fs::read(root.join(package).join("package.json")).map_err(|_| "未安装目标包")?;
@@ -376,8 +419,12 @@ fn download(
             {
                 return Err("平台包下载不完整，不纳入对比".into());
             }
-            let lock = fs::read(path.join("package-lock.json")).map_err(|_| "缺少锁文件")?;
-            (format!("{version} · {}", &fingerprint(&lock)[..8]), 0)
+            // Use npm's installed tree, not the project lock with uninstalled optional packages.
+            let lock = fs::read(root.join(".package-lock.json")).map_err(|_| "缺少实际安装清单")?;
+            (
+                format!("{version} · {}", npm_identity(&lock, package, version)?),
+                0,
+            )
         }
         Package::Pip | Package::Conda => {
             let f = if matches!(pkg, Package::Pip) {
@@ -429,4 +476,43 @@ fn lab_network() {
         }
     }
     assert!(!failed);
+}
+
+#[test]
+fn npm_identity_is_independent_of_registry_but_not_payload() {
+    let lock = br#"{"packages":{"node_modules/a":{"version":"1.2.3","resolved":"https://registry.npmjs.org/a.tgz","integrity":"sha512-example"},"node_modules/a-win32":{"version":"1.2.3","integrity":"sha512-platform"}}}"#;
+    let raw = std::str::from_utf8(lock).unwrap();
+    let sig = npm_identity(lock, "a", "1.2.3").unwrap();
+    assert_eq!(
+        sig,
+        npm_identity(
+            raw.replace("npmjs.org", "npmmirror.com").as_bytes(),
+            "a",
+            "1.2.3"
+        )
+        .unwrap()
+    );
+    for change in [
+        raw.replace("platform", "other"),
+        raw.replace("a-win32", "a-linux"),
+        raw.replace("1.2.3\",\"integrity", "1.2.2\",\"integrity"),
+    ] {
+        assert_ne!(sig, npm_identity(change.as_bytes(), "a", "1.2.3").unwrap());
+    }
+    assert!(npm_identity(lock, "b", "1.2.3").is_err());
+    assert!(npm_identity(lock, "a", "1.2.4").is_err());
+    assert!(npm_identity(raw.replace("sha512-platform", "").as_bytes(), "a", "1.2.3").is_err());
+}
+#[test]
+fn only_fixed_mirrors_are_selectable() {
+    for id in ["codex", "claude", "gemini"] {
+        assert!(package(&format!("{id}-mirror")).is_ok());
+    }
+    for id in [
+        "pip-mirror",
+        "claude-mirror-mirror",
+        "claude-https://example.org",
+    ] {
+        assert!(package(id).is_err());
+    }
 }

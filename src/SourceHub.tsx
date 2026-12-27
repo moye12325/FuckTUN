@@ -57,7 +57,7 @@ export function SourceHub({
                     onClick={() => lab(tool === "npm" ? "claude" : tool)}
                   >
                     <FlaskConical />
-                    官方基准
+                    {tool === "npm" ? "双源实验" : "官方基准"}
                   </button>
                 )}
                 {host && (

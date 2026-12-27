@@ -364,6 +364,7 @@ function App() {
   const [data, set] = useState<Snapshot>();
   const [page, go] = useState<Page>("rules");
   const [tool, tab] = useState<Native>("git");
+  const [dual, setDual] = useState(false);
   const [target, choose] = useState("all");
   const [q, search] = useState("");
   const [edit, open] = useState<Edit>();
@@ -453,7 +454,7 @@ function App() {
           </div>
           <p>{info?.port ? `127.0.0.1:${info.port}` : "未检测到端口"}</p>
         </div>
-        <small>v0.2.0 &nbsp; / &nbsp; Windows</small>
+        <small>v0.3 dev &nbsp; / &nbsp; Windows</small>
       </aside>
       <main>
         <header>
@@ -773,6 +774,7 @@ function App() {
                   nav("rules");
                 }}
                 lab={(id) => {
+                  setDual(id === "claude");
                   choose(id);
                   nav("bench");
                 }}
@@ -788,6 +790,9 @@ function App() {
             )}
             <div hidden={page !== "bench"}>
               <Bench
+                dual={dual}
+                setDual={setDual}
+                npmSource={data.sources.find((s) => s.tool === "npm")?.endpoint}
                 target={target}
                 choose={choose}
                 settings={(t) => {

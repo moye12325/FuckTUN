@@ -814,3 +814,16 @@ footer {
     margin-bottom: 3px;
   }
 }
+.labEvidence {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px;
+  font-size: 13px;
+  gap: 6px;
+  border-left: 3px solid var(--lime);
+  background: var(--panel);
+  color: var(--muted);
+}
+.labEvidence b {
+  color: var(--lime);
+}

@@ -8,7 +8,7 @@ import {
   FlaskConical,
   Trash2,
 } from "lucide-react";
-import { stats, compare, type Attempt } from "./stats";
+import { stats, compare, matrix, type Attempt } from "./stats";
 
 export type Native = Exclude<Tool, "clash">;
 const targets = [
@@ -41,6 +41,9 @@ export function Bench({
   testing,
   busy,
   target,
+  dual,
+  setDual,
+  npmSource,
   choose,
   settings,
 }: {
@@ -49,6 +52,9 @@ export function Bench({
   testing: boolean;
   busy: (b: boolean) => void;
   target: string;
+  dual: boolean;
+  setDual: (on: boolean) => void;
+  npmSource?: string | null;
   choose: (s: string) => void;
   settings: (tool: Native) => void;
 }) {
@@ -59,21 +65,46 @@ export function Bench({
   const visible = targets.filter(([id, tool]) =>
     target === "all" ? tool === "git" : target === id,
   );
+  const npm = visible[0][1] === "npm";
+  const paired = npm && dual;
+  const cases = visible.flatMap(([id, tool, name, detail]) => {
+    const base = {
+      id,
+      tool,
+      name,
+      detail,
+      key: paired ? `dual:${id}` : id,
+      registry: tool === "npm" ? "https://registry.npmjs.org/" : "",
+    };
+    return paired
+      ? [
+          base,
+          {
+            ...base,
+            id: `${id}-mirror`,
+            key: `dual:${id}-mirror`,
+            registry: "https://registry.npmmirror.com/",
+          },
+        ]
+      : [base];
+  });
+  const series = cases.flatMap(({ key }) => [
+    stats(results[key]?.direct ?? []),
+    stats(results[key]?.proxy ?? []),
+  ]);
+  const scale = Math.max(1, ...series.map((s) => s.ms ?? 0));
+  const batch = results[cases[0].key];
   async function run() {
     cancel.current = false;
     busy(true);
+    const stamp = new Date().toLocaleTimeString();
+    const fresh: Record<string, Pair> = {};
+    for (const { key } of cases)
+      fresh[key] = { direct: [], proxy: [], stamp, port, rounds };
+    update((r) => ({ ...r, ...fresh }));
     try {
-      for (const [id] of visible) {
-        if (cancel.current) return;
-        const pair: Pair = {
-          direct: [],
-          proxy: [],
-          stamp: new Date().toLocaleTimeString(),
-          port,
-          rounds,
-        };
-        update((r) => ({ ...r, [id]: pair }));
-        for (let round = 0; round < rounds; round++) {
+      for (let round = 0; round < rounds; round++) {
+        for (const { id, key } of round % 2 ? [...cases].reverse() : cases) {
           const order: ("direct" | "proxy")[] =
             round % 2 ? ["proxy", "direct"] : ["direct", "proxy"];
           for (const mode of order) {
@@ -90,7 +121,7 @@ export function Bench({
             }
             update((r) => ({
               ...r,
-              [id]: { ...r[id], [mode]: [...r[id][mode], sample] },
+              [key]: { ...r[key], [mode]: [...r[key][mode], sample] },
             }));
           }
         }
@@ -117,6 +148,24 @@ export function Bench({
           </button>
         ))}
       </div>
+      {npm && (
+        <div className="tabs labTabs">
+          <button
+            disabled={testing}
+            className={!dual ? "active" : ""}
+            onClick={() => setDual(false)}
+          >
+            官方基准
+          </button>
+          <button
+            disabled={testing}
+            className={dual ? "active" : ""}
+            onClick={() => setDual(true)}
+          >
+            双源对照
+          </button>
+        </div>
+      )}
       <div className="controls">
         <select
           aria-label="轮数"
@@ -155,21 +204,51 @@ export function Bench({
           </button>
         )}
       </div>
-      <p>{desc[visible[0][1]]}</p>
-      {visible.map(([id, tool, name, detail]) => {
-        const pair = results[id];
-        const a = stats(pair?.direct ?? []),
-          b = stats(pair?.proxy ?? []);
-        const max = Math.max(1, a.ms ?? 0, b.ms ?? 0);
-        const active = current.startsWith(id);
+      <p>
+        {paired
+          ? `npm 隔离冷安装 · 每轮下载四份依赖，${rounds} 轮共 ${rounds * 4} 次，可能超过 1 GB。禁用脚本，不更新本机 CLI。`
+          : desc[visible[0][1]]}
+      </p>
+      {npm && (
+        <div className="labEvidence">
+          <span>
+            识别的默认源：{npmSource ? new URL(npmSource).hostname : "未确认"} ·
+            不复现项目配置，未核实首跳或 Clash 出站。
+          </span>
+          {paired && (
+            <b role="status">
+              {testing
+                ? "正在对照…"
+                : batch
+                  ? matrix(series, batch.rounds)
+                  : "单轮仅供参考，3 轮均成功且产物一致才排名。"}
+            </b>
+          )}
+        </div>
+      )}
+      {cases.map(({ id, tool, name, detail, key, registry }, index) => {
+        const pair = results[key];
+        const a = series[index * 2],
+          b = series[index * 2 + 1];
+        const max = paired ? scale : Math.max(1, a.ms ?? 0, b.ms ?? 0);
+        const active = current === id + "direct" || current === id + "proxy";
         const checked = tool === "git" || tool === "conda";
-        const verdict = pair && !active ? compare(a, b, pair.rounds) : "";
+        const verdict =
+          pair && !active && !paired ? compare(a, b, pair.rounds) : "";
         return (
           <section className="sample" key={id}>
             <h2>
               <FlaskConical />
               {name}
               <small>{detail}</small>
+              {registry && (
+                <small>
+                  {registry.includes("npmmirror")
+                    ? "npmmirror 镜像"
+                    : "npm 官方源"}
+                  {npmSource === registry ? " · 与识别源一致" : ""}
+                </small>
+              )}
               <strong>
                 {active
                   ? "测试中"
@@ -235,7 +314,7 @@ export function Bench({
                       {i + 1} · {mode === "proxy" ? "代理" : "直连"} ·{" "}
                       {typeof x === "string"
                         ? x
-                        : `${seconds(x.ms)} · ${x.commit} ${x.bytes ? ` · ${(x.bytes / 1048576).toFixed(2)} MiB · ${(((x.bytes / 1048576) * 1000) / x.ms).toFixed(2)} MiB/s` : ""}`}
+                        : `${seconds(x.ms)} · ${x.commit.length > 44 ? x.commit.slice(0, -52) + "…" : x.commit} ${x.bytes ? ` · ${(x.bytes / 1048576).toFixed(2)} MiB · ${(((x.bytes / 1048576) * 1000) / x.ms).toFixed(2)} MiB/s` : ""}`}
                     </p>
                   )),
                 )}
