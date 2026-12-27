@@ -1,6 +1,6 @@
 # 接手页 · 本地可离线恢复
 
-2026-12-27 · 先读[设计](SOURCE-HUB.md)和[任务](superpowers/plans/2026-12-26-source-hub.md)。
+2026-12-28 · [夜间执行与断点](overnight/2026-12-28/MISSION.md) · 先读[设计](SOURCE-HUB.md)和[任务](superpowers/plans/2026-12-26-source-hub.md)。
 
 ## 当前断点
 
