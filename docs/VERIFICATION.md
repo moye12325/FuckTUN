@@ -55,3 +55,10 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 - 功能基线 `b9f8947` 的 [Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52054478144) 通过。更新版本后本地 `npm.cmd run build`、Node 4 项、`cargo fmt --check`、`cargo test --offline --locked`（30 通过，4 忽略）和离线 release 编译通过。
 - ZIP 校验后完整解压，`pwsh -NoProfile -File scripts/smoke.ps1 -Executable <解压目录>/FuckTUN.exe` 通过。临时用户目录验证六工具写入、Clash 联动、外部改动阻断、源与路径独立变更、撤销及测速取消。不改本机真实配置。
 - 另设 `FT_TARGETS=claude,claude-mirror,codex,codex-mirror,gemini,gemini-mirror` 执行 `cargo test --locked --offline lab_network -- --ignored --nocapture`。**联网断言失败（9/12）**，见[完整结果](BENCHMARK.md)。保留失败，不把联网成功率当成本地软件测试通过率，也不将缺包安装算作有效样本。预览版不保证公共服务可用。
+
+## 2026-12-27 · v0.4 E1 JS 来源候选
+
+- `node --test scripts/js-compat.probe.mjs`：pnpm 10.30.3、11.29.1、12.31.0 和 Bun 1.5.0 共 4 项通过。测试只使用临时 HOME / XDG 目录和回环 HTTP registry，不访问真实软件源，不执行项目脚本。
+- `pwsh -NoProfile -File scripts/smoke.ps1`：通过。桌面隔离夹具验证 pnpm 现代 `config.yaml`、Bun `.bunfig.toml` 的只读卡片、私有源降级和没有重复“切换默认源”按钮；并复测 v0.3 的变更冲突、撤销、Clash 联动和测速取消。
+- `cargo test --offline --locked`：34 通过、4 忽略；`npm.cmd run build`：通过。
+- 尚未做：pnpm / Bun 原生写入、项目级配置、scope 的可编辑映射、Bun 实际安装测速和不同发行版的最终出站验证。

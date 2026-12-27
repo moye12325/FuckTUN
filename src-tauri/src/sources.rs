@@ -1,3 +1,4 @@
+mod js;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -58,9 +59,17 @@ fn vars() -> Vars {
             let key = k.to_string_lossy().to_ascii_uppercase();
             (PROXY_KEYS.contains(&key.as_str())
                 || key == "VIRTUAL_ENV"
-                || ["NPM_CONFIG_", "PIP_", "CONDA_", "YARN_", "CARGO_"]
-                    .iter()
-                    .any(|p| key.starts_with(p)))
+                || [
+                    "NPM_CONFIG_",
+                    "PNPM_CONFIG_",
+                    "BUN_CONFIG_",
+                    "PIP_",
+                    "CONDA_",
+                    "YARN_",
+                    "CARGO_",
+                ]
+                .iter()
+                .any(|p| key.starts_with(p)))
             .then(|| {
                 let value = if matches!(key.as_str(), "NPM_CONFIG_REGISTRY" | "PIP_INDEX_URL") {
                     v.to_string_lossy().into_owned()
@@ -426,6 +435,7 @@ pub fn scan(n: &Source, p: &Source, c: &Source, rust: &Source, js: &Source) -> V
     } else {
         unknown("yarn")
     });
+    rows.extend(js::scan(n, &env));
     rows
 }
 #[cfg(test)]

@@ -35,6 +35,36 @@ export function SourceHub({
       <div className="hubList">
         {data.sources.map((row, i) => {
           const { tool, endpoint } = row;
+          if (tool === "pnpm" || tool === "bun") {
+            const npm = data.sources.find((item) => item.tool === "npm");
+            const differs =
+              endpoint && npm?.endpoint && endpoint !== npm.endpoint;
+            return (
+              <section key={i} className="hubItem">
+                <div className="hubTop">
+                  <h2>
+                    {tool === "bun" ? "Bun" : "pnpm"}{" "}
+                    <small>{row.purpose}</small>
+                  </h2>
+                  <small>{row.layer}</small>
+                </div>
+                <div className={endpoint ? "hubUrl" : "hubUrl muted"}>
+                  {endpoint ?? "未确认单一公共地址"}
+                </div>
+                <p className={differs ? "warn" : ""}>
+                  {differs && "与 npm 默认源不同。"}
+                  {row.note}
+                </p>
+                <small>
+                  只读 ·{" "}
+                  {data.installed.includes(tool)
+                    ? "PATH 中已发现"
+                    : "PATH 中未发现"}{" "}
+                  · 未核实本机版本和实际路径
+                </small>
+              </section>
+            );
+          }
           const canTest = tool !== "cargo" && tool !== "yarn";
           const host = endpoint && new URL(endpoint).hostname;
           return (

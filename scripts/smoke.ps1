@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
 $env:GIT_CONFIG_GLOBAL=$null
-foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(PIP_|CONDA_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { [Environment]::SetEnvironmentVariable($key.Name,$null,'Process') }
+foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(PIP_|CONDA_|PNPM_CONFIG_|BUN_CONFIG_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { [Environment]::SetEnvironmentVariable($key.Name,$null,'Process') }
 $env:PIP_CONFIG_FILE=$null
 $env:CONDARC=$null
 $env:VIRTUAL_ENV=$null
@@ -57,7 +57,16 @@ try {
     if(Test-Path $pair[1]){throw "undo: $($pair[0])"}
     Click '代理规则'
  }
- Click '软件源中心'
+ $pnDir=Join-Path $env:XDG_CONFIG_HOME 'pnpm'
+ New-Item -ItemType Directory -Force -Path $pnDir | Out-Null
+ $pnFile=Join-Path $pnDir 'config.yaml'
+ $bunFile=Join-Path $env:XDG_CONFIG_HOME '.bunfig.toml'
+ 'registry: https://registry.npmmirror.com/' |Set-Content $pnFile
+ '[install]', 'registry = "https://registry.npmjs.org/"' |Set-Content $bunFile
+ Click '软件源中心'; Click '重新扫描'
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ foreach($label in @('config.yaml','.bunfig.toml','pnpm 10 · 源候选','pnpm 11 / 12 · 源候选','Bun 1.5 · 源候选','与 npm 默认源不同。')){if($labels -notcontains $label){throw "Missing JS source: $label"}}
+ if(@($labels|Where-Object {$_ -eq '切换默认源'}).Count -ne 1){throw 'Duplicate registry writer'}
  if(!(AllElements|Where-Object {$_.Current.Name -match 'registry.npmjs.org'})){throw 'Source Hub default npm'}
  $original=Get-Content "$fixture/.npmrc" -Raw
  Click '切换默认源';Click '预览变更'
@@ -75,6 +84,12 @@ try {
  if(!$bypass.Contains($mirror) -or !$bypass.Contains('noproxy=registry.npmmirror.com')){throw 'npm bypass'}
  Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
  if((Get-Content "$fixture/.npmrc" -Raw) -cne $original){throw 'npm source undo'}
+ if((Get-Content $pnFile) -ne 'registry: https://registry.npmmirror.com/' -or (Get-Content $bunFile -Raw) -notmatch 'registry.npmjs.org'){throw 'JS files changed'}
+ '[install.scopes]', 'ftprivate="https://ftprivate.invalid/"' |Set-Content $bunFile
+ 'registry: https://ftprivate.invalid/'|Set-Content $pnFile
+ Click '软件源中心'; Click '重新扫描'
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ if(($labels -match 'ftprivate') -or @($labels|Where-Object {$_ -eq '待核对'}).Count -lt 2){throw 'JS private source protection'}
  $pipFile=Join-Path $env:APPDATA 'pip/pip.ini'
  $condaFile=Join-Path $fixture '.condarc'
  $pipBefore="[global]`r`nindex-url = https://pypi.org/simple/`r`nproxy=http://127.0.0.1:7897`r`n"

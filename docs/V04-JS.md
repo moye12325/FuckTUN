@@ -8,3 +8,13 @@
 4. 合成测试先覆盖共享与独立来源、冲突、敏感数据、环境及缺失文件；再做隔离桌面验收。后续再规划原生写入、代理键优先级及工具专属测速。
 
 参考：[pnpm 配置](https://pnpm.io/configuring)、[pnpm config](https://pnpm.io/cli/config)、[Bun npmrc](https://bun.com/docs/pm/npmrc)、[bunfig](https://bun.com/docs/runtime/bunfig)。本轮不跟随任意用户指定的配置路径。
+
+## E1 当前实现（开发中）
+
+当前桌面版已增加只读的 pnpm / Bun 候选卡片：
+
+- pnpm 以 `10 · 源候选` 和 `11 / 12 · 源候选` 分开显示；检查用户 `.npmrc`、Windows `%LOCALAPPDATA%/pnpm/config/config.yaml`、`auth.ini`，并把 `PNPM_CONFIG_*` 环境覆盖降级为待核对。它不会执行 pnpm shim，也不会写 `config.yaml` 或 `auth.ini`。
+- Bun 检查用户 `.bunfig.toml` 和 XDG `.npmrc` 的默认 `install.registry`。scope、token、URL 对象、复杂 TOML 和非内置公共地址只读且脱敏；它不会把 npm 的写入按钮复制给 Bun。
+- 共享 `.npmrc` 只作为证据提示，不新增第二个写入者。缺失配置不推断为官方源，存在冲突也不选择“看起来更像”的一份。
+
+本地 E1 探针（2026-12-27）已覆盖 pnpm 10.30.3、11.29.1、12.31.0 和 Bun 1.5.0；四项隔离测试通过。pnpm 10 对独立现代配置的行为与 11/12 不同，因此版本候选必须分开展示。Bun 的共享 `.npmrc`、XDG `.npmrc` 和 `.bunfig.toml` 通过本机回环 registry 顺序命中验证。这个探针不等于所有项目层配置都已支持。

@@ -229,7 +229,7 @@ function Editor({
             : tool === "conda"
               ? "只替换 .condarc 中唯一的 main 地址，不展开 defaults，不改代理或排序。请确认镜像可信度和同步状态。"
               : key === "registry"
-                ? "只改用户 .npmrc 默认 registry，其他工具可能共用这个文件。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。"
+                ? "只改用户 .npmrc 默认 registry，pnpm、Bun 等工具可能共用这个文件，也可能有独立配置。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。"
                 : "只追加 noproxy，镜像域名及其子域可绕过本地代理，不改变 registry。"}
         </div>
       )}
@@ -473,7 +473,7 @@ function App() {
           </div>
           <p>{info?.port ? `127.0.0.1:${info.port}` : "未检测到端口"}</p>
         </div>
-        <small>v0.3.0 &nbsp; / &nbsp; Windows</small>
+        <small>v0.4 dev &nbsp; / &nbsp; Windows</small>
       </aside>
       <main>
         <header>

@@ -29,7 +29,7 @@ P1 独立排期：Clash 实际出站的只读验证（不可用时保持未知�
 
 每批使用 `src-tauri/src/tools.rs`/独立 adapter、`sources.rs` 与 `src/api.ts` 的共同模型。先核对对应版本官方配置、合成正反例、只读识别，再按能力增加原生写入；仅 PATH 命中或临时终端不算原生支持。
 
-- [ ] E1 JS：pnpm、Bun。验证 .npmrc 共用及版本差异、独立配置、作用域、避免对同一文件重复写入。
+- [x] E1 JS 第一段：pnpm、Bun 版本差异、共享/独立配置只读识别、作用域和敏感项保护；原生写入与测速留待后续 E1。
 - [ ] E2 Python：uv、Poetry、PDM。验证索引优先级、虚拟环境、私有索引不泄露；不把 pip 配置当通用设置。
 - [ ] E3 Go 与 JVM：Go 的模块代理与 HTTP 代理分离；Maven、Gradle 验证仓库、镜像、排除域及含认证只读。不要运行项目脚本来扫描。
 - [ ] E4 .NET 与 Conda 家族：NuGet、.NET CLI、Mamba、Micromamba。验证共享配置、来源映射与活动环境差异；缺 CLI 需标注未实测。
