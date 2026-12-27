@@ -21,7 +21,7 @@
 - [x] S5 · `bench.rs` + `Bench.tsx` + `stats.ts`：保留官方基准，新增 npm 双源四路径矩阵；后端限定公共任务，验证版本及依赖完整性，隔离、交替、取消、缺样不推荐；标明当前源与基准差异。先离线测试，再按需受控联网。
 - [x] S6 · `config.rs` + `SourceHub.tsx`：npm 公共默认源单独切换，告知 .npmrc 共享范围，拒绝私服/认证/不确定覆盖；验证不触碰 proxy、scope 或锁文件，冲突和撤销回归。
 - [x] S7 · `sources.rs` + `tools.rs`：补 Cargo/Yarn 和复杂覆盖提示，扩展 pip/Conda 公共候选与可安全表达的独立预览，无法安全表达保持只读。为各工具保存合成配置样本和回归。
-- [ ] S8 · `scripts/smoke.ps1`、README、BENCHMARK、VERIFICATION：隔离目录 Windows UI 测试、真实公开目标验证、整理未覆盖能力，全部 P0 复核后才改版本、打包并发布。不能以“可编译”替代验收。
+- [x] S8 · `scripts/smoke.ps1`、README、BENCHMARK、VERIFICATION：隔离目录 Windows UI 测试、真实公开目标验证、整理未覆盖能力，全部 P0 复核后才改版本、打包并发布。不能以“可编译”替代验收。已发布 [v0.3.0](https://github.com/moye12325/FuckTUN/releases/tag/v0.3.0)，公开联网单轮有三次失败，详见验证记录。
 
 P1 独立排期：Clash 实际出站的只读验证（不可用时保持未知），本地可清除历史及建议有效期。未落地不得在发布页声称支持。
 

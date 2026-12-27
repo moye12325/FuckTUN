@@ -4,11 +4,11 @@
 
 ## 当前断点
 
-S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护逻辑。S8 候选包构建、离线回归和解压后桌面冒烟通过，[验证](VERIFICATION.md)和[公开单轮](BENCHMARK.md)记录了 3 个失败样本。版本 v0.3.0，发布前核对 [说明](releases/v0.3.0.md)、远端标签与附件，不重复发布。
+S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护逻辑。S8 候选包构建、离线回归和解压后桌面冒烟通过，[验证](VERIFICATION.md)和[公开单轮](BENCHMARK.md)记录了 3 个失败样本。`1b3e578` 已发布 [v0.3.0 Windows 预览](https://github.com/moye12325/FuckTUN/releases/tag/v0.3.0)，[CI](https://github.com/moye12325/FuckTUN/actions/runs/52061498541) 通过，GitHub 两份附件 SHA-256 与本地一致，不重复发布。
 
 ## 下一步
 
-发布核验后从 E1 开始，先核对 pnpm / Bun 的配置共享和版本差异。未做完整项目扫描、持久历史、实际 Clash 出站验证。
+`feat/v04-js` 从 [E1](V04-JS.md) 开始，先核对 pnpm / Bun 的配置共享和版本差异。未做完整项目扫描、持久历史、实际 Clash 出站验证。
 
 ## 换窗口或网络中断时
 
