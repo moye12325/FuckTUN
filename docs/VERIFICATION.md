@@ -49,3 +49,9 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 ```
 
 `bench::network` 固定测试端口 7897，按样本输出 `Ok` 或 `Err`；测试进程成功不代表每次网络请求成功。端口不同请在桌面版指定。`bench::timeout` 验证超时退出，`local_scan` 仅做本机只读探测，要求已存在可读的 Clash Verge Rev 运行配置。
+
+## 2026-12-27 · Windows x64 v0.3.0 候选包
+
+- 功能基线 `b9f8947` 的 [Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52054478144) 通过。更新版本后本地 `npm.cmd run build`、Node 4 项、`cargo fmt --check`、`cargo test --offline --locked`（30 通过，4 忽略）和离线 release 编译通过。
+- ZIP 校验后完整解压，`pwsh -NoProfile -File scripts/smoke.ps1 -Executable <解压目录>/FuckTUN.exe` 通过。临时用户目录验证六工具写入、Clash 联动、外部改动阻断、源与路径独立变更、撤销及测速取消。不改本机真实配置。
+- 另设 `FT_TARGETS=claude,claude-mirror,codex,codex-mirror,gemini,gemini-mirror` 执行 `cargo test --locked --offline lab_network -- --ignored --nocapture`。**联网断言失败（9/12）**，见[完整结果](BENCHMARK.md)。保留失败，不把联网成功率当成本地软件测试通过率，也不将缺包安装算作有效样本。预览版不保证公共服务可用。

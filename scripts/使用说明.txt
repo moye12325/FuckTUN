@@ -1,4 +1,4 @@
-﻿FuckTUN v0.3 开发版 · Windows x64 · MIT
+﻿FuckTUN v0.3.0 预览版 · Windows x64 · MIT
 
 请完整解压，保留 WebView2Loader.dll。需要 Git for Windows 与 WebView2 运行时。
 双击 FuckTUN.exe。启动仅扫描；不需要管理员权限，不开 TUN。

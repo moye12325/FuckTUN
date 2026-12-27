@@ -1,18 +1,14 @@
 # 接手页 · 本地可离线恢复
 
-2026-12-26 · 最新正式交付基线是 v0.2.0 Windows 预览 `3396730`。v0.3/v0.4 为开发计划，不是发布声明。产品已确认方向，不需要从聊天重新推导。先读 [设计](SOURCE-HUB.md) 和 [任务](superpowers/plans/2026-12-26-source-hub.md)。
+2026-12-27 · 先读[设计](SOURCE-HUB.md)和[任务](superpowers/plans/2026-12-26-source-hub.md)。
 
 ## 当前断点
 
-2026-12-27 · `feat/source-hub`。S1（`e419f31`）、S2/S3（`fe1adeb`）已接通 npm、pip、Conda 用户层识别。S4 与 S6 共用同一个只允许固定动作的预览入口，因此提前一起实现并分开测试。npm 追加镜像直连不换源，切换默认源不改代理；作用域、非公开地址、复杂配置和环境覆盖禁止快捷操作。Windows 隔离 smoke 已跑通切换、追加和连续两次撤销；Rust 离线 26 通过、4 忽略。未改真实用户配置。
+S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护逻辑。S8 候选包构建、离线回归和解压后桌面冒烟通过，[验证](VERIFICATION.md)和[公开单轮](BENCHMARK.md)记录了 3 个失败样本。版本 v0.3.0，发布前核对 [说明](releases/v0.3.0.md)、远端标签与附件，不重复发布。
 
-S5 双源对照已接入。前端构建、统计 3 例、bench 模块 5 例、Windows 隔离 smoke 通过。公开 Claude 单轮成功 3/4，官方代理超时，不能排名，见 [实测记录](BENCHMARK.md)。S7 已接入 Cargo 和 Yarn 只读来源、pip 单 global 索引及 Conda 单 main 渠道切换。S8 本地回归见 [验证](VERIFICATION.md)。保留版本号，未发布；v0.4 未开始。
+## 下一步
 
-## 下一步：S8 仍待验收
-
-- 代码断点 `60f537e`（独立写入）、`9629763`（矩阵）、`d50f998`（S7 和桌面冲突用例）。已复核前端构建、离线 Rust 30 项、Node 4 项、Windows smoke。验证时保留旧发布版，开发版可从 release 目录复制 `fucktun.exe`、`WebView2Loader.dll` 和仓库 LICENSE 到单独目录使用。界面标注 v0.3 dev；包版本未升级。
-- 单独评估公开样本超时和镜像同步差异。若确认可以消耗流量，PowerShell 设置 `$env:FT_TARGETS='claude,claude-mirror'`，从仓库执行 `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml lab_network -- --ignored --nocapture`。这里的 offline **仅限制 Cargo**，npm 仍联网，固定使用端口 7897。每次运行都独立记录全部结果，不要求代理比直连快，不以超时作为自动换源依据。检查 Windows CI，复核其余预设、发布说明及版本后再决定是否打包发布。
-- v0.4 从 E1 开始，先核对 pnpm / Bun 的配置共享和版本差异。未做完整项目扫描、持久历史、实际 Clash 出站验证。
+发布核验后从 E1 开始，先核对 pnpm / Bun 的配置共享和版本差异。未做完整项目扫描、持久历史、实际 Clash 出站验证。
 
 ## 换窗口或网络中断时
 

@@ -473,7 +473,7 @@ function App() {
           </div>
           <p>{info?.port ? `127.0.0.1:${info.port}` : "未检测到端口"}</p>
         </div>
-        <small>v0.3 dev &nbsp; / &nbsp; Windows</small>
+        <small>v0.3.0 &nbsp; / &nbsp; Windows</small>
       </aside>
       <main>
         <header>

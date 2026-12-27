@@ -4,7 +4,7 @@
 
 不用 TUN，也不改 Windows 系统代理。把 GitHub 交给 Clash，让 GitLab 直连；集中查看、预览、修改和撤销 Git、npm、pip、Conda、Cargo、Yarn 的用户代理。网络实验室对比直连和代理；临时终端给其他读取环境变量的开发工具使用。
 
-**[下载 Windows x64 便携预览版 v0.2.0](https://github.com/moye12325/FuckTUN/releases/tag/v0.2.0)** · [使用与排查](#使用与排查) · [设计](docs/DESIGN.md) · [测速协议](docs/BENCHMARK.md) · [路线图](docs/ROADMAP.md) · [任务板](https://github.com/moye12325/FuckTUN/issues)
+**[下载 Windows x64 便携预览版 v0.3.0](https://github.com/moye12325/FuckTUN/releases/tag/v0.3.0)** · [使用与排查](#使用与排查) · [设计](docs/DESIGN.md) · [测速协议](docs/BENCHMARK.md) · [路线图](docs/ROADMAP.md) · [任务板](https://github.com/moye12325/FuckTUN/issues)
 
 ![网络实验室 · pip 对照](docs/images/lab.png)
 
@@ -12,7 +12,7 @@
 
 *界面使用示例配置。GitHub、GitLab、Gitee 是快捷入口，不是出厂写入的规则。*
 
-## 源码开发版：v0.3 软件源中心（不包含在 v0.2.0 下载包内）
+## v0.3.0 软件源中心
 
 打开「软件源中心」，先看默认源、证据来源及代理线索。**换源和改路径是两个独立操作**，默认不改。识别范围只含用户层与部分环境变量，并不代表项目、IDE 或全局安装的全部请求。即使已排除镜像域名，包文件、Git 依赖或脚本仍可能走其他路径。
 
@@ -25,7 +25,7 @@
 
 ## 使用与排查
 
-1. 安装 **WebView2 Runtime**；Git 功能需在 PATH 中有 Git for Windows。完整解压发布页的 Windows ZIP，保留 `WebView2Loader.dll` 在同一目录，运行 `FuckTUN.exe`。无需管理员权限。预览版未签名；可用 `Get-FileHash .\FuckTUN-v0.2.0-windows-x64.zip` 对照发布页 SHA-256。
+1. 安装 **WebView2 Runtime**；Git 功能需在 PATH 中有 Git for Windows。完整解压发布页的 Windows ZIP，保留 `WebView2Loader.dll` 在同一目录，运行 `FuckTUN.exe`。无需管理员权限。预览版未签名；可用 `Get-FileHash .\FuckTUN-v0.3.0-windows-x64.zip` 对照发布页 SHA-256。
 2. **配置检查**：启动只读。检查已有代理、引用或重写提示、进程环境变量。左侧展示从 Clash Verge Rev 的运行文件读到的混合端口；“已监听”只代表本地 TCP 可连接。检测不到时可手填本机 HTTP 代理端口，不要填控制器端口。
 3. **网络实验室**：选 GitHub / GitLab 浅克隆、npm 三款 AI CLI 隔离冷安装、pip 下载 NumPy 或 Conda 官方索引下载，执行 1 或 3 轮。仅验证预设的访问路径，不验证当前项目实际走向，不更改用户已安装包。可能产生数百 MB 流量，请看[测速协议](docs/BENCHMARK.md)。
 4. **代理规则 → Git HTTPS**：`github.com` 选“使用本地代理”；`gitlab.com` 选“直连”。每项分别预览、确认。“继承”删除域名级设置，可能仍会走默认代理。自建 GitLab 请添加实际域名。`git@github.com:…` 属于 SSH，不受此设置控制。
@@ -35,14 +35,14 @@
 8. **Clash 联动（可选）**：可把常用包源或 Git 域名加入当前订阅的前置规则，或把可识别的精确 `DOMAIN` 转为 Git 建议。需要先在 Clash 绑定独立的规则扩展。建议先完全退出 Clash，再重新扫描、预览、确认写入，最后重启 Clash 核对。不会改下载文件、强制热重载或替你选节点。规则影响其他进入 Clash 的应用；Git 直连则根本不进入 Clash。
 9. **变更记录**：本次运行内最近 20 次写入可按逆序撤销。退出后内存备份消失，原生配置仍然生效。重要配置请事先自行备份。外部修改后点“重新扫描”；不要同时用多个程序编辑同一文件。
 
-### v0.2.0 便携版用户配置支持范围
+### v0.3.0 便携版用户配置支持范围
 
 | 工具 | 文件 | 写入范围 | 注意 |
 |---|---|---|---|
 | Git | `~/.gitconfig` | HTTPS 精确主机 | 不是 SSH |
-| npm | `~/.npmrc` | proxy、https-proxy、noproxy | pnpm 可能共用，未承诺所有版本 |
-| pip | `%APPDATA%/pip/pip.ini` | `[global]`、`[install]`、`[download]` 的 proxy | 子命令可覆盖 global；不改镜像和证书 |
-| Conda | `~/.condarc` | `proxy_servers` 的 https / http | 目标协议分开；只支持简单块映射 |
+| npm | `~/.npmrc` | proxy、https-proxy、noproxy、公共默认 registry | pnpm 可能共用，未承诺所有版本 |
+| pip | `%APPDATA%/pip/pip.ini` | `[global]`、`[install]`、`[download]` 的 proxy | 子命令可覆盖 global；仅简单 global 索引可换源，不改证书 |
+| Conda | `~/.condarc` | `proxy_servers` 的 https / http | 目标协议分开；只支持简单块映射，单一 main 可换源 |
 | Cargo | `~/.cargo/config.toml` 或 CARGO_HOME 下同名文件 | `[http]` 的 proxy | 遇旧版 config 或 include 不写入 |
 | Yarn 2+ | `~/.yarnrc.yml` | httpsProxy、httpProxy | 跳过 networkSettings 和自定义路径，不适用 Yarn Classic |
 
