@@ -483,15 +483,17 @@ impl Scan {
         let npm = load("npm");
         let pip = load("pip");
         let conda = load("conda");
+        let cargo = load("cargo");
+        let yarn = load("yarn");
         Self {
-            sources: crate::sources::scan(&npm, &pip, &conda),
+            sources: crate::sources::scan(&npm, &pip, &conda, &cargo, &yarn),
             installed: crate::session::installed(),
             git: load("git"),
             npm,
             pip,
             conda,
-            cargo: load("cargo"),
-            yarn: load("yarn"),
+            cargo,
+            yarn,
             clash: load("clash"),
             info: clash::info(),
             env: [
@@ -541,8 +543,8 @@ impl Scan {
             {
                 &self.npm
             }
-            "pip" if tools::allowed("pip", key) => &self.pip,
-            "conda" if tools::allowed("conda", key) => &self.conda,
+            "pip" if key == "public-source" || tools::allowed("pip", key) => &self.pip,
+            "conda" if key == "public-source" || tools::allowed("conda", key) => &self.conda,
             "yarn" if tools::allowed("yarn", key) => &self.yarn,
             "cargo" if tools::allowed("cargo", key) => &self.cargo,
             "clash" if domain(key) => &self.clash,
@@ -555,12 +557,14 @@ impl Scan {
             return Err("来源已变化，请重新扫描".into());
         }
         tools::guard(&r.tool, &src.path)?;
-        if r.tool == "npm" && !NPM.contains(&key.as_str()) {
+        if (r.tool == "npm" && !NPM.contains(&key.as_str()))
+            || (matches!(r.tool.as_str(), "conda" | "pip") && key == "public-source")
+        {
             if val.is_some() {
                 return Err("不接受自定义源地址".into());
             }
-            let p = crate::sources::npm_plan(src.base.as_deref().unwrap_or_default(), key)?;
-            let label = format!("npm · {}", p.key);
+            let p = crate::sources::change(&r.tool, src, key)?;
+            let label = format!("{} · {}", r.tool, p.key);
             return Ok((
                 Change {
                     file: src.path.clone(),
@@ -572,7 +576,12 @@ impl Scan {
                     label,
                     from: p.from,
                     to: Some(p.to),
-                    file: ".npmrc".into(),
+                    file: match r.tool.as_str() {
+                        "pip" => "pip.ini",
+                        "conda" => ".condarc",
+                        _ => ".npmrc",
+                    }
+                    .into(),
                 },
             ));
         }

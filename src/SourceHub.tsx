@@ -14,7 +14,10 @@ export function SourceHub({
   lab: (s: string) => void;
   clash: (host: string) => void;
   testing: boolean;
-  edit: (key: "registry" | "mirror-bypass") => void;
+  edit: (
+    tool: Native,
+    key: "registry" | "mirror-bypass" | "public-source",
+  ) => void;
 }) {
   return (
     <div className="sourceHub">
@@ -32,12 +35,21 @@ export function SourceHub({
       <div className="hubList">
         {data.sources.map((row, i) => {
           const { tool, endpoint } = row;
+          const canTest = tool !== "cargo" && tool !== "yarn";
           const host = endpoint && new URL(endpoint).hostname;
           return (
             <section key={i} className="hubItem">
               <div className="hubTop">
                 <h2>
-                  {tool === "conda" ? "Conda" : tool}{" "}
+                  {
+                    {
+                      conda: "Conda",
+                      cargo: "Cargo",
+                      yarn: "Yarn",
+                      pip: "pip",
+                      npm: "npm",
+                    }[tool]
+                  }{" "}
                   <small>{row.purpose}</small>
                 </h2>
                 <small>{row.layer}</small>
@@ -46,12 +58,19 @@ export function SourceHub({
                 {endpoint ?? "未确认单一公共地址"}
               </div>
               <p className={row.bypass ? "warn" : ""}>{row.note}</p>
+              {data[tool].rows.length > 0 && (
+                <small>
+                  用户代理相关项：{data[tool].rows.map((r) => r.key).join("、")}{" "}
+                  · 未核实实际路径
+                </small>
+              )}
+              {data[tool].error && <small>{data[tool].error}</small>}
               <div className="hubButtons">
                 <button onClick={() => settings(tool)}>
                   <Route />
                   代理规则
                 </button>
-                {endpoint && (
+                {canTest && (endpoint || row.purpose === "defaults") && (
                   <button
                     disabled={testing}
                     onClick={() => lab(tool === "npm" ? "claude" : tool)}
@@ -74,14 +93,23 @@ export function SourceHub({
                   <button
                     disabled={testing}
                     className="primary"
-                    onClick={() => edit("mirror-bypass")}
+                    onClick={() => edit(tool, "mirror-bypass")}
                   >
                     追加镜像直连
                   </button>
                 )}
                 {row.switchable && (
-                  <button disabled={testing} onClick={() => edit("registry")}>
-                    切换默认源
+                  <button
+                    disabled={testing}
+                    onClick={() =>
+                      edit(tool, tool === "npm" ? "registry" : "public-source")
+                    }
+                  >
+                    {tool === "pip"
+                      ? "切换全局索引"
+                      : tool === "conda"
+                        ? "切换 main 渠道"
+                        : "切换默认源"}
                   </button>
                 )}
               </div>

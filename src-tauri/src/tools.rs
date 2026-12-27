@@ -117,7 +117,7 @@ pub fn path(tool: &str) -> Result<PathBuf> {
 pub fn guard(tool: &str, file: &std::path::Path) -> Result<()> {
     if matches!(tool, "pip" | "conda") {
         let user = PathBuf::from(env::var_os("USERPROFILE").ok_or("用户目录不可用")?);
-        guard_extra(tool, &user, file)?;
+        guard_extra(tool, &user, file, false)?;
     }
     Ok(())
 }
@@ -431,8 +431,24 @@ fn other_proxy(tool: &str, file: &std::path::Path) -> bool {
         Err(_) => true,
     }
 }
-fn guard_extra(tool: &str, user: &std::path::Path, file: &std::path::Path) -> Result<()> {
-    let check = |path: PathBuf| path != file && other_proxy(tool, &path);
+pub fn guard_sources(tool: &str, file: &std::path::Path) -> Result<()> {
+    let user = PathBuf::from(env::var_os("USERPROFILE").ok_or("用户目录不可用")?);
+    guard_extra(tool, &user, file, true)
+}
+fn guard_extra(
+    tool: &str,
+    user: &std::path::Path,
+    file: &std::path::Path,
+    sources: bool,
+) -> Result<()> {
+    let check = |path: PathBuf| {
+        path != file
+            && if sources {
+                path.try_exists().unwrap_or(true)
+            } else {
+                other_proxy(tool, &path)
+            }
+    };
     let env_file = |key: &str, suffix: &str| {
         env::var_os(key)
             .map(PathBuf::from)
@@ -461,9 +477,7 @@ fn guard_extra(tool: &str, user: &std::path::Path, file: &std::path::Path) -> Re
         _ => false,
     };
     if conflict {
-        return Err(
-            "其他系统、用户或环境配置含代理或无法安全解析，已暂停写入。请先核对来源。".into(),
-        );
+        return Err("检测到其他配置来源或无法安全解析，已暂停写入。请先核对来源。".into());
     }
     Ok(())
 }

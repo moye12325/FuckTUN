@@ -57,10 +57,18 @@ fn vars() -> Vars {
         .filter_map(|(k, v)| {
             let key = k.to_string_lossy().to_ascii_uppercase();
             (PROXY_KEYS.contains(&key.as_str())
+                || key == "VIRTUAL_ENV"
                 || ["NPM_CONFIG_", "PIP_", "CONDA_", "YARN_", "CARGO_"]
                     .iter()
                     .any(|p| key.starts_with(p)))
-            .then(|| (key, v.to_string_lossy().into_owned()))
+            .then(|| {
+                let value = if matches!(key.as_str(), "NPM_CONFIG_REGISTRY" | "PIP_INDEX_URL") {
+                    v.to_string_lossy().into_owned()
+                } else {
+                    String::new()
+                };
+                (key, value)
+            })
         })
         .collect()
 }
@@ -372,23 +380,14 @@ fn conda(s: &str, env: &Vars) -> Vec<Entry> {
             raw => entry(
                 "conda",
                 "channel",
-                raw.and_then(|v| {
-                    public(
-                        v,
-                        &[
-                            FORGE,
-                            "https://repo.anaconda.com/pkgs/main/",
-                            "https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main/",
-                        ],
-                    )
-                }),
+                raw.and_then(|v| public(v, &[FORGE, MAIN, MAIN_MIRROR])),
                 "用户 .condarc",
                 "按文件顺序展示，未识别的渠道已隐藏。",
             ),
         })
         .collect()
 }
-pub fn scan(n: &Source, p: &Source, c: &Source) -> Vec<Entry> {
+pub fn scan(n: &Source, p: &Source, c: &Source, rust: &Source, js: &Source) -> Vec<Entry> {
     let env = vars();
     let mut rows = vec![if n.error.is_empty() {
         npm(n.base.as_deref().unwrap_or_default(), &env)
@@ -407,6 +406,26 @@ pub fn scan(n: &Source, p: &Source, c: &Source) -> Vec<Entry> {
     } else {
         rows.push(unknown("conda"));
     }
+    for (tool, src) in [("pip", p), ("conda", c)] {
+        if src.error.is_empty()
+            && crate::tools::guard_sources(tool, &src.path).is_ok()
+            && source_swap(tool, src.base.as_deref().unwrap_or_default(), &env).is_ok()
+        {
+            if let Some(first) = rows.iter_mut().find(|r| r.tool == tool) {
+                first.switchable = true;
+            }
+        }
+    }
+    rows.push(if rust.error.is_empty() {
+        cargo(rust.base.as_deref().unwrap_or_default(), &env)
+    } else {
+        unknown("cargo")
+    });
+    rows.push(if js.error.is_empty() {
+        yarn(js.base.as_deref().unwrap_or_default(), &env)
+    } else {
+        unknown("yarn")
+    });
     rows
 }
 #[cfg(test)]
@@ -454,8 +473,16 @@ pub struct Plan {
     pub to: String,
     pub after: String,
 }
-pub fn npm_plan(s: &str, action: &str) -> crate::Result<Plan> {
-    plan(s, action, &vars())
+pub fn change(tool: &str, src: &Source, action: &str) -> crate::Result<Plan> {
+    let s = src.base.as_deref().unwrap_or_default();
+    if tool == "npm" {
+        return plan(s, action, &vars());
+    }
+    if action != "public-source" {
+        return Err("未知操作".into());
+    }
+    crate::tools::guard_sources(tool, &src.path)?;
+    source_swap(tool, s, &vars())
 }
 fn plan(s: &str, action: &str, env: &Vars) -> crate::Result<Plan> {
     let evidence = npm(s, env);
@@ -501,6 +528,233 @@ fn plan(s: &str, action: &str, env: &Vars) -> crate::Result<Plan> {
     Ok(Plan {
         key,
         from,
+        to,
+        after,
+    })
+}
+
+#[cfg(test)]
+mod more_tools {
+    use super::*;
+    #[test]
+    fn protect_private_registries_and_scopes() {
+        let env = Vars::new();
+        assert_eq!(cargo("", &env).endpoint, Some("https://index.crates.io/"));
+        assert_eq!(
+            yarn("npmRegistryServer: https://registry.npmmirror.com", &env).endpoint,
+            Some(MIRROR)
+        );
+        for row in [cargo("[source.crates-io]\nreplace-with='private'\n[source.private]\nregistry='https://secret.invalid/'",&env),cargo("[registries.office]\nindex='https://secret.invalid/'",&env), yarn("npmScopes: {office: {npmRegistryServer: 'https://secret.invalid/'}}",&env),yarn("npmAuthToken: secret",&env),yarn("",&Vars::from([("YARN_NPM_REGISTRY_SERVER".into(),"secret".into())]))] {
+            assert!(row.endpoint.is_none());
+            let encoded = serde_json::to_string(&row).unwrap();
+            assert!(!encoded.contains("secret") && !encoded.contains("office"));
+        }
+    }
+    #[test]
+    fn public_swaps_preserve_proxy_and_comments() {
+        let env = Vars::new();
+        let pip = format!(
+            "# {PYPI}\r\n[global]\r\nindex-url = {PYPI}\r\nproxy=http://127.0.0.1:7897\r\n"
+        );
+        let conda = format!(
+            "# {MAIN}\nchannels:\n  - {MAIN}\nproxy_servers:\n  https: http://127.0.0.1:7897\n"
+        );
+        for (tool, old, from, to) in [
+            ("pip", pip, PYPI, TUNA),
+            ("conda", conda, MAIN, MAIN_MIRROR),
+        ] {
+            let swapped = source_swap(tool, &old, &env).unwrap();
+            assert_eq!(
+                swapped.after,
+                old.replace(from, to)
+                    .replacen(&format!("# {to}"), &format!("# {from}"), 1)
+            );
+            assert_eq!(source_swap(tool, &swapped.after, &env).unwrap().after, old);
+            assert!(
+                source_swap(tool, &old.replace(from, "https://secret.example/"), &env).is_err()
+            );
+        }
+        for bad in ["[install]\nindex-url=https://pypi.org/simple/", "[global]\nindex-url=https://pypi.org/simple/\nextra-index-url=https://example.org", "[global]\nindex-url=https://pypi.org/simple/\n[install]\nindex-url=https://other.example/", "[global]\nindex-url=https://pypi.org/simple/\nproxy=http://user:pass@localhost:7897"] {
+            assert!(source_swap("pip",bad,&env).is_err());
+        }
+        for bad in [
+            "channels: [defaults]",
+            "channels:\n  - https://repo.anaconda.com/pkgs/main/\n  - defaults",
+            "channels:\n  - https://repo.anaconda.com/pkgs/main/\nchannel_alias: custom",
+        ] {
+            assert!(source_swap("conda", bad, &env).is_err());
+        }
+        assert!(source_swap(
+            "pip",
+            "[global]\nindex-url=https://pypi.org/simple/",
+            &Vars::from([("PIP_INDEX_URL".into(), "another".into())])
+        )
+        .is_err());
+    }
+}
+
+fn cargo(s: &str, env: &Vars) -> Entry {
+    let Ok(doc) = s.parse::<toml_edit::DocumentMut>() else {
+        return unknown("cargo");
+    };
+    if ["source", "registry", "registries", "include", "env"]
+        .iter()
+        .any(|key| doc.contains_key(key))
+        || env
+            .keys()
+            .any(|k| k.starts_with("CARGO_REGISTR") || k.starts_with("CARGO_SOURCE_"))
+    {
+        return entry(
+            "cargo",
+            "registry / source",
+            None,
+            "自定义配置",
+            "存在自定义注册表、源替换或覆盖线索。地址与凭据已保护，请核对原配置。",
+        );
+    }
+    entry(
+        "cargo",
+        "crates.io 索引",
+        Some("https://index.crates.io/"),
+        "默认推测",
+        "仅列出稀疏索引候选。项目配置、Git 索引及包文件下载可能使用不同主机。",
+    )
+}
+fn yarn(s: &str, env: &Vars) -> Entry {
+    let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(s) else {
+        return unknown("yarn");
+    };
+    if doc.as_mapping().is_some_and(|m| {
+        m.keys().any(|k| {
+            k.as_str().is_none_or(|name| {
+                name.starts_with("npm") && name != "npmRegistryServer"
+                    || matches!(name, "networkSettings" | "<<")
+            })
+        })
+    }) || env
+        .keys()
+        .any(|k| k.starts_with("YARN_NPM_") || k == "YARN_NETWORK_SETTINGS")
+    {
+        return entry(
+            "yarn",
+            "npmRegistryServer",
+            None,
+            "自定义配置",
+            "存在作用域、认证、域名规则或环境覆盖，地址已保护。",
+        );
+    }
+    const YARN: &str = "https://registry.yarnpkg.com/";
+    match doc.get("npmRegistryServer") {
+        None => entry(
+            "yarn",
+            "现代 Yarn",
+            Some(YARN),
+            "默认推测",
+            "仅识别 .yarnrc.yml，不推断 Yarn Classic 或项目设置。",
+        ),
+        Some(v) => entry(
+            "yarn",
+            "npmRegistryServer",
+            v.as_str().and_then(|s| public(s, &[YARN, NPM, MIRROR])),
+            "用户 .yarnrc.yml",
+            "仅显示内置公共地址。未识别的地址已保护，不与 npm 联动换源。",
+        ),
+    }
+}
+const MAIN: &str = "https://repo.anaconda.com/pkgs/main/";
+const MAIN_MIRROR: &str = "https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main/";
+
+// Only replace an existing public single source. No insertion, expansion or reordering.
+fn source_swap(tool: &str, s: &str, env: &Vars) -> crate::Result<Plan> {
+    const BLOCK: &str = "仅支持单一、明确的内置公共源。请核对其他配置及环境覆盖。";
+    let (prefix, key, official, mirror) = match tool {
+        "pip" => ("PIP_", "global.index-url", PYPI, TUNA),
+        "conda" => ("CONDA_", "channels[0]", MAIN, MAIN_MIRROR),
+        _ => return Err(BLOCK.into()),
+    };
+    if env.keys().any(|k| {
+        k.starts_with(prefix)
+            || PROXY_KEYS.contains(&k.as_str())
+            || k == "VIRTUAL_ENV"
+            || k == "CONDA_PREFIX"
+    }) {
+        return Err(BLOCK.into());
+    }
+    let proxies = crate::tools::rows(tool, s)?;
+    if proxies.iter().any(|p| !p.editable || !local(&p.value)) {
+        return Err(BLOCK.into());
+    }
+    let mut lines = s
+        .split_inclusive('\n')
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    let mut source = None;
+    let mut section = "";
+    for (i, line) in lines.iter().enumerate() {
+        let text = line.trim();
+        if text.is_empty() || text.starts_with('#') || tool == "pip" && text.starts_with(';') {
+            continue;
+        }
+        let raw = if tool == "pip" {
+            if text == "[global]" {
+                section = "global";
+                continue;
+            }
+            let (k, v) = text.split_once(['=', ':']).ok_or(BLOCK)?;
+            if section != "global" {
+                return Err(BLOCK.into());
+            }
+            match k.trim() {
+                "proxy" if local(v.trim()) => continue,
+                "index-url" => v.trim(),
+                _ => return Err(BLOCK.into()),
+            }
+        } else {
+            if matches!(text, "channels:" | "proxy_servers:") {
+                section = text;
+                continue;
+            }
+            if section == "proxy_servers:" {
+                continue;
+            }
+            if section != "channels:" {
+                return Err(BLOCK.into());
+            }
+            text.strip_prefix("- ").ok_or(BLOCK)?.trim()
+        };
+        if source.is_some() {
+            return Err(BLOCK.into());
+        }
+        let to = match public(raw, &[official, mirror]) {
+            Some(url) if url == official => mirror,
+            Some(_) => official,
+            None => return Err(BLOCK.into()),
+        };
+        source = Some((i, raw.to_owned(), to.to_owned()));
+    }
+    let (i, from, to) = source.ok_or(BLOCK)?;
+    lines[i] = lines[i].replacen(&from, &to, 1);
+    let after = lines.concat();
+    if tool == "conda" {
+        let mut doc: serde_yaml::Value = serde_yaml::from_str(s).map_err(|_| BLOCK)?;
+        let root = doc.as_mapping().ok_or(BLOCK)?;
+        if root
+            .keys()
+            .any(|k| !matches!(k.as_str(), Some("channels" | "proxy_servers")))
+            || doc["channels"]
+                .as_sequence()
+                .is_none_or(|v| v.len() != 1 || v[0].as_str() != Some(from.as_str()))
+        {
+            return Err(BLOCK.into());
+        }
+        doc["channels"][0] = serde_yaml::Value::from(to.clone());
+        if serde_yaml::from_str::<serde_yaml::Value>(&after).map_err(|_| BLOCK)? != doc {
+            return Err(BLOCK.into());
+        }
+    }
+    Ok(Plan {
+        key,
+        from: Some(from),
         to,
         after,
     })

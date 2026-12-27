@@ -4,7 +4,7 @@ export type Source = { rows: Row[]; error: string };
 export type Tool = "git" | "npm" | "pip" | "conda" | "cargo" | "yarn" | "clash";
 export type Snapshot = Record<Tool, Source> & {
   sources: {
-    tool: "npm" | "pip" | "conda";
+    tool: Exclude<Tool, "git" | "clash">;
     purpose: string;
     endpoint: string | null;
     layer: string;

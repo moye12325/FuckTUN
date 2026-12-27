@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
 $env:GIT_CONFIG_GLOBAL=$null
-foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { [Environment]::SetEnvironmentVariable($key.Name,$null,'Process') }
+foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(PIP_|CONDA_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { [Environment]::SetEnvironmentVariable($key.Name,$null,'Process') }
 $env:PIP_CONFIG_FILE=$null
 $env:CONDARC=$null
 $env:VIRTUAL_ENV=$null
@@ -60,7 +60,14 @@ try {
  Click '软件源中心'
  if(!(AllElements|Where-Object {$_.Current.Name -match 'registry.npmjs.org'})){throw 'Source Hub default npm'}
  $original=Get-Content "$fixture/.npmrc" -Raw
- Click '切换默认源'; Save
+ Click '切换默认源';Click '预览变更'
+ $external=$original+"`n# changed outside of FuckTUN`n"
+ Set-Content -LiteralPath "$fixture/.npmrc" -Value $external -NoNewline
+ Click '确认写入'
+ if((Get-Content "$fixture/.npmrc" -Raw) -cne $external -or !(AllElements|Where-Object {$_.Current.Name -match '来源已变化'})){throw 'External changes must block npm source write'}
+ Click '取消'
+ Set-Content -LiteralPath "$fixture/.npmrc" -Value $original -NoNewline
+ Click '重新扫描'; Click '切换默认源'; Save
  $mirror=Get-Content "$fixture/.npmrc" -Raw
  if(!$mirror.Contains($original) -or !$mirror.Contains('registry=https://registry.npmmirror.com/')){throw 'npm source switch'}
  Click '追加镜像直连'; Save
@@ -68,6 +75,19 @@ try {
  if(!$bypass.Contains($mirror) -or !$bypass.Contains('noproxy=registry.npmmirror.com')){throw 'npm bypass'}
  Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
  if((Get-Content "$fixture/.npmrc" -Raw) -cne $original){throw 'npm source undo'}
+ $pipFile=Join-Path $env:APPDATA 'pip/pip.ini'
+ $condaFile=Join-Path $fixture '.condarc'
+ $pipBefore="[global]`r`nindex-url = https://pypi.org/simple/`r`nproxy=http://127.0.0.1:7897`r`n"
+ $condaBefore="channels:`n  - https://repo.anaconda.com/pkgs/main/`n"
+ Set-Content -LiteralPath $pipFile -Value $pipBefore -NoNewline
+ Set-Content -LiteralPath $condaFile -Value $condaBefore -NoNewline
+ Click '软件源中心';Click '重新扫描'
+ Click '切换全局索引';Save
+ if((Get-Content $pipFile -Raw) -cne $pipBefore.Replace('pypi.org','pypi.tuna.tsinghua.edu.cn')){throw 'pip source switch'}
+ Click '切换 main 渠道';Save
+ if((Get-Content $condaFile -Raw) -cne $condaBefore.Replace('repo.anaconda.com','mirrors.tuna.tsinghua.edu.cn/anaconda')){throw 'Conda main switch'}
+ Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
+ if((Get-Content $condaFile -Raw) -cne $condaBefore -or (Get-Content $pipFile -Raw) -cne $pipBefore){throw 'Python source undo'}
  Click '临时终端'
  if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
  Click '网络实验室'; Click 'Claude Code'; Click '双源对照'

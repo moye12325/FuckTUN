@@ -170,7 +170,8 @@ function Editor({
     };
   }, [key, clash]);
   const sourceAction =
-    tool === "npm" && (key === "registry" || key === "mirror-bypass");
+    (tool === "npm" && (key === "registry" || key === "mirror-bypass")) ||
+    ((tool === "pip" || tool === "conda") && key === "public-source");
   const value = sourceAction
     ? null
     : clash
@@ -223,9 +224,13 @@ function Editor({
       <p>{modes[tool]}</p>
       {sourceAction && (
         <div className="callout">
-          {key === "registry"
-            ? "只改用户默认 registry，影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。"
-            : "只追加 noproxy，镜像域名及其子域可绕过本地代理，不改变 registry。"}
+          {tool === "pip"
+            ? "只改用户 pip.ini 的 global.index-url，可能影响 install、download 等命令。不会更改证书或代理。"
+            : tool === "conda"
+              ? "只替换 .condarc 中唯一的 main 地址，不展开 defaults，不改代理或排序。请确认镜像可信度和同步状态。"
+              : key === "registry"
+                ? "只改用户 .npmrc 默认 registry，其他工具可能共用这个文件。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。"
+                : "只追加 noproxy，镜像域名及其子域可绕过本地代理，不改变 registry。"}
         </div>
       )}
       {diff ? (
@@ -247,16 +252,30 @@ function Editor({
             {tool === "git" || clash ? "精确域名" : "配置项"}
             <input
               placeholder="example.com"
-              value={host}
+              value={
+                sourceAction
+                  ? tool === "pip"
+                    ? "global.index-url"
+                    : tool === "conda"
+                      ? "channels[0]"
+                      : key === "mirror-bypass"
+                        ? "noproxy"
+                        : "registry"
+                  : host
+              }
               readOnly={!!edit.key}
               onChange={(e) => setHost(e.target.value)}
             />
           </label>
           {sourceAction ? (
             <p>
-              {key === "registry"
-                ? "在 npm 官方源与 npmmirror 之间切换。预览会显示具体地址。"
-                : "保留既有排除项，追加 registry.npmmirror.com。"}
+              {tool === "pip"
+                ? "在 PyPI 与清华镜像之间切换。请先确认团队允许使用该索引。"
+                : tool === "conda"
+                  ? "在官方 main 与清华镜像之间切换。仅修改用户文件。"
+                  : key === "registry"
+                    ? "在 npm 官方源与 npmmirror 之间切换。预览会显示具体地址。"
+                    : "保留既有排除项，追加 registry.npmmirror.com。"}
             </p>
           ) : clash ? (
             <>
@@ -766,7 +785,7 @@ function App() {
             )}
             {page === "sources" && (
               <SourceHub
-                edit={(key) => open({ tool: "npm", key })}
+                edit={(tool, key) => open({ tool, key })}
                 data={data}
                 testing={testing}
                 settings={(t) => {
