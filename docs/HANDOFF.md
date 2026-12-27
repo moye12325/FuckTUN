@@ -8,6 +8,12 @@
 
 S5 双源对照已接入。前端构建、统计 3 例、bench 模块 5 例、Windows 隔离 smoke 通过。公开 Claude 单轮成功 3/4，官方代理超时，不能排名，见 [实测记录](BENCHMARK.md)。S7 已接入 Cargo 和 Yarn 只读来源、pip 单 global 索引及 Conda 单 main 渠道切换。S8 本地回归见 [验证](VERIFICATION.md)。保留版本号，未发布；v0.4 未开始。
 
+## 下一步：S8 仍待验收
+
+- 代码断点 `60f537e`（独立写入）、`9629763`（矩阵）、`d50f998`（S7 和桌面冲突用例）。已复核前端构建、离线 Rust 30 项、Node 4 项、Windows smoke。验证时保留旧发布版，开发版可从 release 目录复制 `fucktun.exe`、`WebView2Loader.dll` 和仓库 LICENSE 到单独目录使用。界面标注 v0.3 dev；包版本未升级。
+- 单独评估公开样本超时和镜像同步差异。若确认可以消耗流量，PowerShell 设置 `$env:FT_TARGETS='claude,claude-mirror'`，从仓库执行 `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml lab_network -- --ignored --nocapture`。这里的 offline **仅限制 Cargo**，npm 仍联网，固定使用端口 7897。每次运行都独立记录全部结果，不要求代理比直连快，不以超时作为自动换源依据。检查 Windows CI，复核其余预设、发布说明及版本后再决定是否打包发布。
+- v0.4 从 E1 开始，先核对 pnpm / Bun 的配置共享和版本差异。未做完整项目扫描、持久历史、实际 Clash 出站验证。
+
 ## 换窗口或网络中断时
 
 1. 在仓库执行 `git worktree list`、`git status -sb`、`git log -6 --oneline --all`、`git diff --stat`。若主目录只有旧提交，先看 `feat/source-hub` 所在工作树。保留未提交修改，不自动 reset/clean。核对已勾选任务与真实代码、测试。

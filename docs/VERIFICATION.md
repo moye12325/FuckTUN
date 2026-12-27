@@ -1,3 +1,10 @@
+# v0.3 开发版 · 2026-12-27
+
+- 本机 Windows x64，代码断点 `d50f998`；`cargo fmt --check`、`cargo test --offline --locked`（30 通过，4 个需网络或本机环境的测试默认跳过）、`npm.cmd run build`、`cargo build --offline --locked --release` 均通过。复现命令见[接手页](HANDOFF.md)。没有替换 v0.2.0 已发布文件。
+- Node 22.22.3 / npm 10.9.8：统计 3 项及 loopback 1 项通过。两个 HTTP 回环端点分别扮演源与不转发的代理；真实 `npm ping` 在追加排除项前命中代理端，追加后命中源端。此测试不涉及公网、HTTPS、真实域名或 Clash。
+- 隔离 WebView2 桌面 `scripts/smoke.ps1` 通过：Git、模拟 Clash 与六工具代理流程；npm 换源预览后外部修改阻断、单独换源、追加镜像排除、按相反顺序恢复；pip 与 Conda 独立换源和撤销；切换双源/官方基准、Git 任务取消。使用临时 HOME 和 AppData，未改真实订阅或用户代理。只测试配置文件语义，不等于验证 pip / Conda / Cargo / Yarn 的真实下载路径。
+- [公开 Claude Code 单轮对照](BENCHMARK.md)：3/4 成功，完整联网测试失败（官方源本地代理组超时）。未核实 npm 首跳或 Clash 最终出站，未验证 Codex / Gemini 镜像。下次复测应新开完整批次，不拼接旧数据。未满足正式交付门槛。
+
 # v0.2.0 验证记录 · 2026-12-26
 
 - Windows x64，21 项 Rust 离线测试、2 项统计测试。真实 WebView2 界面在临时用户目录验证 Git、npm、模拟订阅、pip、Conda、Cargo、Yarn 的写入；新增四种工具逐项验证撤销。另测临时 PowerShell 子进程变量及测速取消。未在真实用户文件保存配置，未验证所有工具、运行环境和 Clash 出站。

@@ -18,6 +18,8 @@ Windows 手动核验（2026-12-27）：`FT_TARGETS=claude,claude-mirror` 的 `la
 | npm 官方源 | 44.894 s | 120 s 超时 |
 | npmmirror | 7.538 s | 8.231 s |
 
+![Claude Code 冷安装单轮实测，官方源代理超时，不排名](images/claude-matrix.png)
+
 ## Git Clone 测速协议
 
 要回答的问题是「同一仓库在这台机器上哪条路径更快」，而不是 GitHub 和 GitLab 哪家公司带宽更大。
