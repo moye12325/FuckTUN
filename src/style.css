@@ -758,6 +758,22 @@ footer {
     width: 125px;
   }
 }
+.hubGroups {
+  width: fit-content;
+  margin-top: 20px;
+}
+.hubEvidence {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.hubEvidence svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--lime);
+}
 .hubList {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));

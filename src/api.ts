@@ -5,11 +5,20 @@ export type Tool = "git" | "npm" | "pip" | "conda" | "cargo" | "yarn" | "clash";
 export type Snapshot = Record<Tool, Source> & {
   sources: {
     tool:
-      Exclude<Tool, "git" | "clash"> | "pnpm" | "bun" | "uv" | "pdm" | "poetry";
+      | Exclude<Tool, "git" | "clash">
+      | "pnpm"
+      | "bun"
+      | "uv"
+      | "pdm"
+      | "poetry"
+      | "go"
+      | "mvn"
+      | "gradle";
     purpose: string;
     endpoint: string | null;
     layer: string;
     note: string;
+    route?: string;
     bypass: boolean;
     switchable: boolean;
   }[];

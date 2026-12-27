@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
 $env:GIT_CONFIG_GLOBAL=$null
-foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(PIP_|UV_|PDM_|POETRY_|WIN_PD_OVERRIDE_|CONDA_|PNPM_CONFIG_|BUN_CONFIG_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { [Environment]::SetEnvironmentVariable($key.Name,$null,'Process') }
+foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(GO(ENV|PROXY|PRIVATE|NOPROXY|NOSUMDB|INSECURE|AUTH|SUMDB|FLAGS|VCS|111MODULE)$|MAVEN_|GRADLE_|JAVA_OPTS$|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$|_JAVA_OPTIONS$|PIP_|UV_|PDM_|POETRY_|WIN_PD_OVERRIDE_|CONDA_|PNPM_CONFIG_|BUN_CONFIG_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { [Environment]::SetEnvironmentVariable($key.Name,$null,'Process') }
 $env:PIP_CONFIG_FILE=$null
 $env:CONDARC=$null
 $env:VIRTUAL_ENV=$null
@@ -34,7 +34,12 @@ try {
  function Click([string]$title){
   $el=AllElements|Where-Object {$_.Current.Name -eq $title -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button}|Select-Object -First 1
   if(!$el){throw "Button not found: $title"}
-  $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+  # WebView2 exposes aria-pressed filter buttons as Toggle, not Invoke.
+  if($el.GetCurrentPropertyValue([System.Windows.Automation.AutomationElement]::IsTogglePatternAvailableProperty)){
+   $el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+  } else {
+   $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+  }
   Start-Sleep -Milliseconds 650
  }
  function Save {Click '预览变更'; Click '确认写入'}
@@ -71,14 +76,28 @@ try {
  '[[index]]','url="https://pypi.tuna.tsinghua.edu.cn/simple/"','default=true' |Set-Content $uvFile
  '[pypi]','url="https://pypi.org/simple/"' |Set-Content $pdmFile
  '[repositories.ftprivate]','url="https://ftprivate.invalid/"' |Set-Content $poetryFile
+ $goFile=Join-Path $env:APPDATA 'go/env'
+ $mvnFile=Join-Path $fixture '.m2/settings.xml'
+ $gradleFile=Join-Path $fixture '.gradle/gradle.properties'
+ $e3Files=@($goFile,$mvnFile,$gradleFile)
+ foreach($file in $e3Files){ New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null }
+ 'GOPROXY=https://goproxy.cn,direct' |Set-Content $goFile
+ '<settings><mirrors><mirror><id>ftprivate</id><url>https://maven.aliyun.com/repository/public</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>' |Set-Content $mvnFile
+ 'systemProp.https.proxyHost=127.0.0.1','systemProp.https.proxyPort=7897','systemProp.http.nonProxyHosts=*.ftprivate|localhost' |Set-Content $gradleFile
+ $beforeE3=(Get-FileHash -LiteralPath $e3Files).Hash -join ','
  $beforePython=(Get-FileHash -LiteralPath $pythonFiles).Hash -join ','
  Click '软件源中心'; Click '重新扫描'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  foreach($label in @('config.yaml','.bunfig.toml','pnpm 10 · 源候选','pnpm 11 / 12 · 源候选','Bun 1.5 · 源候选','与 npm 默认源不同。')){if($labels -notcontains $label){throw "Missing JS source: $label"}}
  foreach($label in @('用户 uv.toml','PDM 用户 config.toml','仅检测到发布配置','Poetry 项目安装源')){if($labels -notcontains $label){throw "Missing Python source: $label"}}
- if($labels -match 'ftprivate'){throw 'Publication repository exposed'}
+ foreach($label in @('用户 go/env','用户 settings.xml','用户 gradle.properties','https://goproxy.cn/','https://maven.aliyun.com/repository/public/','HTTPS 声明了本机代理及排除列表。')){if($labels -notcontains $label){throw "Missing E3 evidence: $label"}}
+ if($labels -match 'ftprivate'){throw 'Private repository or exclusion exposed'}
  if(@($labels|Where-Object {$_ -eq '切换默认源'}).Count -ne 1){throw 'Duplicate registry writer'}
  if(!(AllElements|Where-Object {$_.Current.Name -match 'registry.npmjs.org'})){throw 'Source Hub default npm'}
+ Click 'Go / JVM'
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ if($labels -notcontains '用户 go/env' -or $labels -contains '切换默认源' -or $labels -contains '用户 uv.toml'){throw 'Source group filter'}
+ Click '全部工具'
  $original=Get-Content "$fixture/.npmrc" -Raw
  Click '切换默认源';Click '预览变更'
  $external=$original+"`n# changed outside of FuckTUN`n"
@@ -115,6 +134,13 @@ try {
  Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
  if((Get-Content $condaFile -Raw) -cne $condaBefore -or (Get-Content $pipFile -Raw) -cne $pipBefore){throw 'Python source undo'}
  if(((Get-FileHash -LiteralPath $pythonFiles).Hash -join ',') -ne $beforePython){throw 'Independent Python settings changed'}
+ if(((Get-FileHash -LiteralPath $e3Files).Hash -join ',') -ne $beforeE3){throw 'Go or JVM files changed'}
+ 'GOPRIVATE=ftprivate.invalid' |Add-Content $goFile
+ 'systemProp.https.proxyPassword=ftprivate' |Add-Content $gradleFile
+ '<settings><servers><server><password>ftprivate</password></server></servers></settings>' |Set-Content $mvnFile
+ Click '软件源中心'; Click '重新扫描'
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ if($labels -match 'ftprivate|goproxy.cn|maven.aliyun.com|HTTPS 声明了本机代理及排除列表'){throw 'E3 private data or stale evidence'}
  Click '临时终端'
  if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
  Click '网络实验室'; Click 'Claude Code'; Click '双源对照'

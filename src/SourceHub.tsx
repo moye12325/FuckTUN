@@ -1,6 +1,15 @@
+import { useState } from "react";
 import { Database, FlaskConical, Route, CloudCog } from "lucide-react";
 import type { Snapshot } from "./api";
 import type { Native } from "./Bench";
+const groups = {
+  全部工具: [],
+  JavaScript: ["npm", "pnpm", "bun", "yarn"],
+  "Python / Conda": ["pip", "conda", "uv", "pdm", "poetry"],
+  "Go / JVM": ["go", "mvn", "gradle"],
+  Rust: ["cargo"],
+} satisfies Record<string, Snapshot["sources"][number]["tool"][]>;
+
 export function SourceHub({
   data,
   settings,
@@ -19,6 +28,11 @@ export function SourceHub({
     key: "registry" | "mirror-bypass" | "public-source",
   ) => void;
 }) {
+  const [group, setGroup] = useState("全部工具");
+  const members: string[] = groups[group as keyof typeof groups];
+  const rows = data.sources.filter(
+    ({ tool }) => !members.length || members.includes(tool),
+  );
   return (
     <div className="sourceHub">
       <div className="band">
@@ -32,15 +46,31 @@ export function SourceHub({
           </p>
         </div>
       </div>
+      <div className="tabs hubGroups" role="group" aria-label="按工具生态筛选">
+        {Object.keys(groups).map((name) => (
+          <button
+            type="button"
+            key={name}
+            aria-pressed={group === name}
+            className={group === name ? "active" : ""}
+            onClick={() => setGroup(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       <div className="hubList">
-        {data.sources.map((row, i) => {
+        {rows.map((row, i) => {
           const { tool, endpoint } = row;
           const javascript = tool === "pnpm" || tool === "bun";
           if (
             javascript ||
             tool === "uv" ||
             tool === "pdm" ||
-            tool === "poetry"
+            tool === "poetry" ||
+            tool === "go" ||
+            tool === "mvn" ||
+            tool === "gradle"
           ) {
             const npm = data.sources.find((item) => item.tool === "npm");
             const differs =
@@ -59,6 +89,9 @@ export function SourceHub({
                         uv: "uv",
                         pdm: "PDM",
                         poetry: "Poetry",
+                        go: "Go",
+                        mvn: "Maven",
+                        gradle: "Gradle",
                       }[tool]
                     }{" "}
                     <small>{row.purpose}</small>
@@ -66,12 +99,21 @@ export function SourceHub({
                   <small>{row.layer}</small>
                 </div>
                 <div className={endpoint ? "hubUrl" : "hubUrl muted"}>
-                  {endpoint ?? "未确认单一公共地址"}
+                  {endpoint ??
+                    (tool === "gradle"
+                      ? "未扫描项目仓库"
+                      : "未确认单一公共地址")}
                 </div>
                 <p className={differs ? "warn" : ""}>
                   {differs && "与 npm 默认源不同。"}
                   {row.note}
                 </p>
+                {row.route && (
+                  <div className="hubEvidence">
+                    <Route size={15} aria-hidden="true" />
+                    <span>{row.route}</span>
+                  </div>
+                )}
                 <small>
                   只读 ·{" "}
                   {data.installed.includes(tool)

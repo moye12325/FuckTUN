@@ -17,8 +17,9 @@ pub fn find(name: &str) -> Option<PathBuf> {
 pub fn installed() -> Vec<&'static str> {
     [
         "git", "npm", "node", "python", "pip", "conda", "cargo", "uv", "poetry", "pdm", "pipx",
-        "mamba", "pnpm", "yarn", "bun", "deno", "go", "dotnet", "nuget", "composer", "curl",
-        "wget", "gh", "rustup", "flutter", "dart", "gem", "bundle", "claude", "codex", "gemini",
+        "mamba", "pnpm", "yarn", "bun", "deno", "go", "mvn", "gradle", "dotnet", "nuget",
+        "composer", "curl", "wget", "gh", "rustup", "flutter", "dart", "gem", "bundle", "claude",
+        "codex", "gemini",
     ]
     .into_iter()
     .filter(|name| {

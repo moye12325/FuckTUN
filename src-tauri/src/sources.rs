@@ -1,3 +1,4 @@
+mod ecosystem;
 mod js;
 mod python;
 #[cfg(test)]
@@ -65,6 +66,7 @@ fn vars() -> Vars {
             let key = k.to_string_lossy().to_ascii_uppercase();
             (PROXY_KEYS.contains(&key.as_str())
                 || key == "VIRTUAL_ENV"
+                || ecosystem::relevant(&key)
                 || [
                     "NPM_CONFIG_",
                     "PNPM_CONFIG_",
@@ -81,7 +83,10 @@ fn vars() -> Vars {
                 .iter()
                 .any(|p| key.starts_with(p)))
             .then(|| {
-                let value = if matches!(key.as_str(), "NPM_CONFIG_REGISTRY" | "PIP_INDEX_URL") {
+                let value = if matches!(
+                    key.as_str(),
+                    "NPM_CONFIG_REGISTRY" | "PIP_INDEX_URL" | "GOPROXY" | "GOENV"
+                ) {
                     v.to_string_lossy().into_owned()
                 } else {
                     String::new()
@@ -99,6 +104,8 @@ pub struct Entry {
     pub endpoint: Option<&'static str>,
     layer: &'static str,
     pub note: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    route: Option<&'static str>,
     pub bypass: bool,
     pub switchable: bool,
 }
@@ -115,6 +122,7 @@ fn entry(
         endpoint,
         layer,
         note,
+        route: None,
         bypass: false,
         switchable: false,
     }
@@ -447,6 +455,7 @@ pub fn scan(n: &Source, p: &Source, c: &Source, rust: &Source, js: &Source) -> V
     });
     rows.extend(js::scan(n, &env));
     rows.extend(python::scan(&env));
+    rows.extend(ecosystem::scan(&env));
     rows
 }
 #[cfg(test)]

@@ -68,3 +68,8 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 - `cargo fmt --check`、`npm.cmd run build`、离线 Rust release 构建通过。Rust 离线测试 37 通过、4 忽略；Node 统计、回环和 JS 版本探针共 8 通过；[Python CLI 配置探针](V04-PYTHON.md) 3 通过。
 - `pwsh -NoProfile -File scripts/smoke.ps1 -Executable <开发包内的 FuckTUN.exe>` 通过。独立用户目录验证 uv、PDM 读取各自的候选，Poetry 发布仓库标签不泄露模拟私服；npm、pip、Conda 换源及撤销后对比三个独立文件的哈希，均未变化。未在用户配置上做实验。
 - 此为开发检查点，不是 v0.4 发布验收；未验证 uv、PDM、Poetry 的真实下载或项目级优先级。
+
+## 2026-12-27 · v0.4 E3 Go 与 JVM
+
+- `cargo fmt --check`、`npm.cmd run build`、离线 release 构建通过。Rust 离线 44 通过、4 忽略；Node 8 通过，Python 3 通过；[Go 配置探针](V04-GO-JVM.md) 6 项检查通过。没有可用的 Maven、Gradle 命令，未验证真实 JVM 下载。
+- `pwsh -NoProfile -File scripts/smoke.ps1 -Executable <开发包内的 FuckTUN.exe>` 通过。初次自动化不支持按下态按钮，按 WebView2 暴露的 Toggle 模式调整后重跑通过。验证 Go / JVM 筛选和恢复全部工具、代理与来源分列、旧功能写入撤销不改 E3 文件、加入私有域及认证后重扫不留旧公共地址，不显示模拟私有标识。截图只捕获使用临时配置的应用窗口。
