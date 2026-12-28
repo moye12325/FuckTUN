@@ -83,8 +83,13 @@ if([ProjectDialog]::GetLastActivePopup($proc.MainWindowHandle) -ne $proc.MainWin
 Expect '无法读取有效的 package.json。请检查目录、权限及 64 KiB 大小限制。'
 Expect '清除结果' 0
 $box=AllElements |Where-Object {$_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox} |Select-Object -First 1
-$expand=$box.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern);$expand.Expand();Start-Sleep -Milliseconds 500
-$en=AllElements|Where-Object {$_.Current.Name -eq 'English' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem}|Select-Object -First 1
+$expand=$box.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern);$expand.Expand()
+$until=(Get-Date).AddSeconds(8)
+do {
+ Start-Sleep -Milliseconds 250
+ $en=$box.FindAll('Descendants',[System.Windows.Automation.Condition]::TrueCondition)|Where-Object {$_.Current.Name -eq 'English' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem}|Select-Object -First 1
+} until($en -or (Get-Date) -gt $until)
+if(!$en){throw 'Language menu did not expose the English item'}
 $en.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select();Start-Sleep 1
 if($expand.Current.ExpandCollapseState -eq 'Expanded'){$expand.Collapse()}
 PickFixture 'Choose project' $b
