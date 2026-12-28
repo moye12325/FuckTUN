@@ -27,3 +27,5 @@ E4 双家族只读解析已集成。E5 补充独立评审发现的遗漏，待�
 15:14：[#16 PR CI](https://github.com/moye12325/FuckTUN/actions/runs/52244500102) 通过后按原 SHA 合入 `f5f604d`。共享源批次的本机回归和实拍已完成，等待交叉复核。
 
 15:50：[共享影响 PR CI](https://github.com/moye12325/FuckTUN/actions/runs/52248525749) 通过后合入 `5c7e33c`，[主线 CI](https://github.com/moye12325/FuckTUN/actions/runs/52249598443) 通过。0.4.2 历史批次离线回归和独立复审通过，ZIP 四文件独立解压摘要核对、常规桌面和三项专项再验通过。下一步核对 PR 和 CI，不覆盖已有发布。
+
+16:07：网络间歇中断后，先查远端避免重复提交。[历史 PR CI](https://github.com/moye12325/FuckTUN/actions/runs/52252077652) 对应 `8f6c4ce`，通过且基线未变才合入 [#18](https://github.com/moye12325/FuckTUN/pull/18)。`8ec8926` 与候选的 Git tree 相同，主工作树已快进。[主线 CI 状态](https://github.com/moye12325/FuckTUN/actions/runs/52253553508)。独立只读核对候选、ZIP、校验文件和图册一致，图册改为内嵌后再次逐图核对，并用隔离 Edge 渲染检查。0.4.2 保留本地候选，未发布标签或重新做公网实验。交付入口和限制见[验收报告](MORNING-REPORT.md)。

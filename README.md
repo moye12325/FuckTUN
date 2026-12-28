@@ -16,6 +16,8 @@
 
 ## 0.4.2 源码中的新功能（不在 v0.4.1 附件中）
 
+[验收报告、实拍和未测范围](docs/overnight/2026-12-28/MORNING-REPORT.md)
+
 - [配置检查 → 工具复核](docs/EVIDENCE.md)：离线核对用户层 Git HTTPS 和 npm 白名单子集，区分文件回读与工具读取；[实际请求路径](docs/LAB-PATHS.md)没有证据就显示未知。
 - npm 换源预览明确[对 pnpm / Bun 可能的影响](docs/V04-JS.md)；[uv 单一默认索引](docs/V04-PYTHON.md)仅提示声明，不增加写入入口。
 - [本地测速历史](docs/LAB-HISTORY.md)：默认关闭，可清除。仅保留三轮汇总，最多 100 条、7 天。按环境与源分别查看，不跨批次推荐。

@@ -4,11 +4,15 @@
 
 ## 当前断点
 
+先看[验收报告](overnight/2026-12-28/MORNING-REPORT.md)。截至 [#18](https://github.com/moye12325/FuckTUN/pull/18)，`8ec8926` 已包含 0.4.2 本地便携候选的全部代码，GitHub 发布包仍为 v0.4.1。夜间清单已按证据范围核对，**不要为补速度结论重跑下载**。下一轮建议优先做手选项目只读对照（#6，尚未开始），其次再评估 pnpm / uv 的生产写入门槛；未获得唯一归因前不读取全局 Clash 流量。
+
+## 历史交付
+
 S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护逻辑。S8 候选包构建、离线回归和解压后桌面冒烟通过，[验证](VERIFICATION.md)和[公开单轮](BENCHMARK.md)记录了 3 个失败样本。`1b3e578` 已发布 [v0.3.0 Windows 预览](https://github.com/moye12325/FuckTUN/releases/tag/v0.3.0)，[CI](https://github.com/moye12325/FuckTUN/actions/runs/52061498541) 通过，GitHub 两份附件 SHA-256 与本地一致，不重复发布。
 
 `feat/v04-js` 包含 [E1](V04-JS.md) 和 [E2](V04-PYTHON.md) 第一段：pnpm/Bun 版本候选、uv/PDM 单一公共索引和 Poetry 发布配置提示。[E3](V04-GO-JVM.md) 增加 Go、Maven、Gradle；[E4a](V04-DOTNET.md) 和 [E4b](V04-MAMBA.md) 增加 NuGet / dotnet、Mamba / Micromamba。E5 补齐 18 工具矩阵和分组筛选，版本字段为 0.4.0。无独立 NuGet、Maven、Gradle、Mamba、Micromamba CLI 实测；新增 12 工具没有原生写入和专属测速。
 
-## 下一步
+## 分批进度
 
 [主线 Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52202375518) 通过；[v0.4.0 Windows 预览版](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.0) 已发布。标签指向 `c08c0de`，ZIP 和校验文件的 GitHub SHA-256 均与本地一致。
 
@@ -26,7 +30,7 @@ S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护
 
 ## 换窗口或网络中断时
 
-1. 在仓库执行 `git worktree list`、`git status -sb`、`git log -6 --oneline --all`、`git diff --stat`。若主目录只有旧提交，先看 `feat/bench-history` 所在工作树。保留未提交修改，不自动 reset/clean。核对已勾选任务与真实代码、测试。
+1. 在仓库执行 `git worktree list`、`git status -sb`、`git log -6 --oneline --all`、`git diff --stat`。若主目录只有旧提交，先检查远端主线和开发工作树。保留未提交修改，不自动 reset/clean。核对已勾选任务与真实代码、测试。
 2. 在含 node_modules 和 Rust 缓存的工作树执行以下 PowerShell 命令。缺依赖时记录阻塞，联网后再装；不要为了通过检查关闭 TLS。GNU 环境如需要先把本机 MinGW bin 放在进程 PATH 前面。测试版本固定以 lock 文件为准。
 
 ```powershell
