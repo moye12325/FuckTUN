@@ -6,6 +6,8 @@
 
 - [x] [路线图](ROADMAP.md)已更新。先看 [v0.4.2 发布门槛](superpowers/plans/2026-12-28-v042-release.md)，再看 [v0.5 清单](superpowers/plans/2026-12-28-v050-project.md)、[边界](V05-PROJECT-DIAGNOSTICS.md)和[矩阵](V05-TEST-MATRIX.md)。旧的夜间断点是历史记录，不能用于推断新包已上线。
 
+- [x] `release/042-readiness`：[新候选验证与未测项](releases/v0.4.2.md)。等待试用反馈和发布门槛，不要从 v0.5 分支发布旧版本。
+
 ## 前期断点
 
 先看[验收报告](overnight/2026-12-28/MORNING-REPORT.md)。截至 [#18](https://github.com/moye12325/FuckTUN/pull/18)，`8ec8926` 已包含 0.4.2 本地便携候选的全部代码，GitHub 发布包仍为 v0.4.1。夜间清单已按证据范围核对，**不要为补速度结论重跑下载**。下一轮建议优先做手选项目只读对照（#6，尚未开始），其次再评估 pnpm / uv 的生产写入门槛；未获得唯一归因前不读取全局 Clash 流量。
