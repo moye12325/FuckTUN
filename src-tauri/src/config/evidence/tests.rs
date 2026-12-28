@@ -108,3 +108,13 @@ fn bare_proxy_is_not_interpreted_as_direct() {
     std::fs::write(&path, "[http]\nproxy\n").unwrap();
     assert!(crate::config::git_list(&path).is_err());
 }
+
+#[test]
+fn one_failed_query_cannot_erase_another_result() {
+    assert_eq!(
+        git_outcomes(Ok([Some(false), None])),
+        ["mismatch", "unknown"]
+    );
+    assert_eq!(git_outcomes(Ok([None, Some(true)])), ["unknown", "match"]);
+    assert_eq!(git_outcomes(Err(())), ["unknown"; 2]);
+}

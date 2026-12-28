@@ -8,17 +8,17 @@ const LIST: &str = "registry.npmjs.org,registry.npmmirror.com";
 #[test]
 #[ignore = "requires verified CLI installation; synthetic snapshots only"]
 fn git_cli_missing_and_empty() {
-    assert_eq!(git(None, None, None), Ok([true, true]));
-    assert_eq!(git(Some(""), None, None), Ok([true, true]));
-    assert_eq!(git(None, Some(""), None), Ok([true, true]));
+    assert_eq!(git(None, None, None), Ok([Some(true); 2]));
+    assert_eq!(git(Some(""), None, None), Ok([Some(true); 2]));
+    assert_eq!(git(None, Some(""), None), Ok([Some(true); 2]));
 }
 
 #[test]
 #[ignore = "requires verified CLI installation; synthetic snapshots only"]
 fn git_cli_site_precedence_and_fallback() {
-    assert_eq!(git(Some(A), Some(B), None), Ok([true, true]));
-    assert_eq!(git(Some(B), None, Some("")), Ok([true, true]));
-    assert_eq!(git(None, Some(A), Some(B)), Ok([true, true]));
+    assert_eq!(git(Some(A), Some(B), None), Ok([Some(true); 2]));
+    assert_eq!(git(Some(B), None, Some("")), Ok([Some(true); 2]));
+    assert_eq!(git(None, Some(A), Some(B)), Ok([Some(true); 2]));
 }
 
 #[test]

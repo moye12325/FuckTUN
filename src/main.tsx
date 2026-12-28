@@ -1,3 +1,4 @@
+import { refreshResult, type WriteReport } from "./evidence";
 import { version } from "../package.json";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -102,7 +103,7 @@ function text(v: string | null, tool: Tool) {
     ? "未设置 · 继承"
     : v === ""
       ? tool === "git"
-        ? "直连（空值）"
+        ? "禁用 Git 代理（空值）"
         : "空值"
       : v;
 }
@@ -143,7 +144,7 @@ function Editor({
   edit: Edit;
   port: string;
   close: () => void;
-  done: (s: string) => void;
+  done: (s: WriteReport) => void;
 }) {
   const { tool } = edit;
   const [host, setHost] = useState(edit.key);
@@ -197,14 +198,15 @@ function Editor({
     error("");
     try {
       if (diff) {
-        const matched = await api.apply(data.rev);
-        done(
-          !matched
+        const matched = await api.apply(data.rev, diff.token);
+        done({
+          matched,
+          message: !matched
             ? "已执行写入，但文件回读未确认。请检查外部修改后再操作。"
             : clash
               ? "扩展文件已写入，文件回读一致。请在 Clash 重新加载并核对规则。"
               : "已写入，文件回读一致。请在对应工具中核对生效范围。",
-        );
+        });
       } else {
         if (
           !sourceAction &&
@@ -267,6 +269,12 @@ function Editor({
             − {text(diff.from, tool)}
             <br />
             <strong>+ {text(diff.to, tool)}</strong>
+            {exclude && diff.to?.startsWith("自定义排除列表") && (
+              <>
+                <br />
+                {list.trim()}
+              </>
+            )}
           </pre>
           <p>
             本次会修改原配置文件。可在本次运行期间撤销，关闭软件后不保留备份。
@@ -274,100 +282,109 @@ function Editor({
         </>
       ) : (
         <>
-          <label>
-            {tool === "git" || clash ? "精确域名" : "配置项"}
-            <input
-              placeholder="example.com"
-              value={
-                sourceAction
-                  ? tool === "pip"
-                    ? "global.index-url"
-                    : tool === "conda"
-                      ? "channels[0]"
-                      : key === "mirror-bypass"
-                        ? "noproxy"
-                        : "registry"
-                  : host
-              }
-              readOnly={!!edit.key}
-              onChange={(e) => setHost(e.target.value)}
-            />
-          </label>
-          {sourceAction ? (
-            <p>
-              {tool === "pip"
-                ? "在 PyPI 与清华镜像之间切换。请先确认团队允许使用该索引。"
-                : tool === "conda"
-                  ? "在官方 main 与清华镜像之间切换。仅修改用户文件。"
-                  : key === "registry"
-                    ? "在 npm 官方源与 npmmirror 之间切换。预览会显示具体地址。"
-                    : "保留既有排除项，追加 registry.npmmirror.com。"}
-            </p>
-          ) : clash ? (
-            <>
-              <label>
-                出站策略
-                <select
-                  value={group}
-                  onChange={(e) => setGroup(e.target.value)}
-                >
-                  <option value="">选择当前订阅中的策略组</option>
-                  {data.info.groups.map((g) => (
-                    <option key={g}>{g}</option>
+          <fieldset disabled={busy} style={{ display: "contents" }}>
+            <label>
+              {tool === "git" || clash ? "精确域名" : "配置项"}
+              <input
+                placeholder="example.com"
+                value={
+                  sourceAction
+                    ? tool === "pip"
+                      ? "global.index-url"
+                      : tool === "conda"
+                        ? "channels[0]"
+                        : key === "mirror-bypass"
+                          ? "noproxy"
+                          : "registry"
+                    : host
+                }
+                readOnly={!!edit.key}
+                onChange={(e) => setHost(e.target.value)}
+              />
+            </label>
+            {sourceAction ? (
+              <p>
+                {tool === "pip"
+                  ? "在 PyPI 与清华镜像之间切换。请先确认团队允许使用该索引。"
+                  : tool === "conda"
+                    ? "在官方 main 与清华镜像之间切换。仅修改用户文件。"
+                    : key === "registry"
+                      ? "在 npm 官方源与 npmmirror 之间切换。预览会显示具体地址。"
+                      : "保留既有排除项，追加 registry.npmmirror.com。"}
+              </p>
+            ) : clash ? (
+              <>
+                <label>
+                  出站策略
+                  <select
+                    value={group}
+                    onChange={(e) => setGroup(e.target.value)}
+                  >
+                    <option value="">选择当前订阅中的策略组</option>
+                    {data.info.groups.map((g) => (
+                      <option key={g}>{g}</option>
+                    ))}
+                  </select>
+                </label>
+                <p>
+                  快选：
+                  {data.info.groups.slice(0, 3).map((g) => (
+                    <button
+                      key={g}
+                      className="quick"
+                      onClick={() => setGroup(g)}
+                    >
+                      {g}
+                    </button>
                   ))}
-                </select>
-              </label>
-              <p>
-                快选：
-                {data.info.groups.slice(0, 3).map((g) => (
-                  <button key={g} className="quick" onClick={() => setGroup(g)}>
-                    {g}
-                  </button>
-                ))}
-              </p>
-              <p>
-                运行配置中首条相关域名规则：{hit || "未找到"}
-                。不包含规则集、进程、IP 等动态匹配。
-              </p>
-              <code>
-                DOMAIN,{key},{group || "…"}
-              </code>
-            </>
-          ) : (
-            <>
-              <label>
-                应用策略
-                <select value={mode} onChange={(e) => setMode(e.target.value)}>
-                  <option value="proxy">
-                    {exclude ? "排除列表" : "使用本地代理"}
-                  </option>
-                  {tool === "git" && (
-                    <option value="direct">直连 · 绕过 Clash</option>
-                  )}
-                  <option value="inherit">继承 · 移除此项</option>
-                </select>
-              </label>
-              {mode === "proxy" &&
-                (exclude ? (
-                  <label>
-                    域名或地址，用逗号隔开
-                    <input
-                      value={list}
-                      onChange={(e) => setList(e.target.value)}
-                    />
-                  </label>
-                ) : (
-                  <label>
-                    HTTP 代理端口 · 127.0.0.1
-                    <input
-                      value={p}
-                      inputMode="numeric"
-                      onChange={(e) => setP(e.target.value)}
-                    />
-                  </label>
-                ))}
-            </>
-          )}
+                </p>
+                <p>
+                  运行配置中首条相关域名规则：{hit || "未找到"}
+                  。不包含规则集、进程、IP 等动态匹配。
+                </p>
+                <code>
+                  DOMAIN,{key},{group || "…"}
+                </code>
+              </>
+            ) : (
+              <>
+                <label>
+                  应用策略
+                  <select
+                    value={mode}
+                    onChange={(e) => setMode(e.target.value)}
+                  >
+                    <option value="proxy">
+                      {exclude ? "排除列表" : "使用本地代理"}
+                    </option>
+                    {tool === "git" && (
+                      <option value="direct">禁用 Git 代理（空值）</option>
+                    )}
+                    <option value="inherit">继承 · 移除此项</option>
+                  </select>
+                </label>
+                {mode === "proxy" &&
+                  (exclude ? (
+                    <label>
+                      域名或地址，用逗号隔开
+                      <input
+                        value={list}
+                        onChange={(e) => setList(e.target.value)}
+                      />
+                    </label>
+                  ) : (
+                    <label>
+                      HTTP 代理端口 · 127.0.0.1
+                      <input
+                        value={p}
+                        inputMode="numeric"
+                        onChange={(e) => setP(e.target.value)}
+                      />
+                    </label>
+                  ))}
+              </>
+            )}
+          </fieldset>
         </>
       )}
       {clash && (
@@ -378,8 +395,8 @@ function Editor({
       )}
       {tool === "git" && (
         <div className="callout">
-          只核对用户文件与当前可解析的同域名引用。仓库、条件引用、环境变量和 URL
-          重写仍可能影响结果。
+          含条件引用时不写入。仓库、环境变量和 URL
+          重写仍可能影响结果；空值不证明实际直连。
         </div>
       )}
       {tool !== "git" && !clash && !sourceAction && (
@@ -416,6 +433,7 @@ function App() {
   const [target, choose] = useState("all");
   const [q, search] = useState("");
   const [edit, setEdit] = useState<Edit>();
+  const [warning, warn] = useState("");
   const [message, notice] = useState("");
   const [undo, confirm] = useState(false);
   const [port, changePort] = useState("");
@@ -431,7 +449,9 @@ function App() {
     try {
       setCheck({ rev, values: await api.verify(rev) });
     } catch (e) {
-      notice(String(e));
+      set(undefined);
+      notice("");
+      warn(String(e));
     } finally {
       activity.end("verify");
       setChecking(false);
@@ -451,21 +471,29 @@ function App() {
     if (item) setCheck(undefined);
     setEdit(item);
   }
-  async function scan(msg = "", undoRev?: number) {
+  async function scan(report?: WriteReport, undoRev?: number) {
     if (!activity.begin("scan")) return;
     setCheck(undefined);
     load(true);
     try {
-      if (undoRev !== undefined)
-        msg = (await api.undo(undoRev))
-          ? "已撤销，文件回读一致。如涉及 Clash 请重载。"
-          : "已执行撤销，但文件回读未确认。请检查外部修改。";
-      let d = await api.scan();
-      set(d);
-      changePort(String(d.info.port || ""));
-      notice(msg);
+      if (undoRev !== undefined) {
+        const matched = await api.undo(undoRev);
+        report = {
+          matched,
+          message: matched
+            ? "已撤销，文件回读一致。如涉及 Clash 请重载。"
+            : "已执行撤销，但文件回读未确认。请检查外部修改。",
+        };
+      }
+      const result = await refreshResult(api.scan, report);
+      set(result.data);
+      if (result.data) changePort(String(result.data.info.port || ""));
+      notice(result.message);
+      warn(result.warning);
     } catch (e) {
-      notice(String(e));
+      set(undefined);
+      notice("");
+      warn(String(e));
     } finally {
       activity.end("scan");
       load(false);
@@ -547,7 +575,7 @@ function App() {
           <div className="actions">
             <button
               disabled={loading || testing || checking}
-              onClick={() => scan("已重新读取配置")}
+              onClick={() => scan()}
             >
               <RefreshCw className={loading ? "rotate" : ""} />
               重新扫描
@@ -564,6 +592,11 @@ function App() {
             )}
           </div>
         </header>
+        {warning && (
+          <p className="warn" role="alert">
+            {warning}
+          </p>
+        )}
         {message && (
           <div className="toast" role="status">
             {message}
@@ -574,9 +607,7 @@ function App() {
         )}
         {!data ? (
           <p>
-            {loading
-              ? "读取本机配置中…"
-              : "请在 Windows 桌面应用中使用本工具。"}
+            {loading ? "读取本机配置中…" : "请点击右上角的“重新扫描”后再操作。"}
           </p>
         ) : (
           <>
@@ -705,7 +736,7 @@ function App() {
                             ? "继承默认"
                             : value === ""
                               ? selected === "git"
-                                ? "直连"
+                                ? "禁用 Git 代理"
                                 : "空值"
                               : value}
                         </span>
@@ -988,7 +1019,7 @@ function App() {
                     className="primary"
                     onClick={async () => {
                       confirm(false);
-                      await scan("", data.rev);
+                      await scan(undefined, data.rev);
                     }}
                   >
                     确认撤销

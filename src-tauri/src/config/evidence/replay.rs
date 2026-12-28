@@ -215,7 +215,7 @@ pub fn git(
     global: Option<&str>,
     github: Option<&str>,
     gitlab: Option<&str>,
-) -> Result<[bool; 2], ()> {
+) -> Result<[Option<bool>; 2], ()> {
     let mut snapshot = String::new();
     for (section, value) in [
         ("[http]", global),
@@ -251,11 +251,12 @@ pub fn git(
             git_matches(code, &text, expected)
         };
         Ok([
-            query("https://github.com/cli/cli.git", github.or(global))?,
+            query("https://github.com/cli/cli.git", github.or(global)).ok(),
             query(
                 "https://gitlab.com/gitlab-org/gitlab-runner.git",
                 gitlab.or(global),
-            )?,
+            )
+            .ok(),
         ])
     })
 }

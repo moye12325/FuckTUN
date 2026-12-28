@@ -112,7 +112,7 @@ pub(super) fn layers() -> [bool; 2] {
         .filter_map(|(k, _)| k.into_string().ok())
         .collect();
     let mut flags = overrides(keys.iter().map(String::as_str));
-    flags[0] |= super::home().map_or(true, |home| {
+    flags[0] = flags[0] || super::home().map_or(true, |home| {
         let path = super::xdg_file(&home);
         !matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
     });
@@ -195,10 +195,9 @@ impl Plan {
         }
     }
     pub fn check(&self) -> [&'static str; 3] {
-        let outcome = |yes| if yes { "match" } else { "mismatch" };
         let [hub, lab] = self.git.as_ref().map_or(["blocked"; 2], |v| {
             let [a, b, c] = v.each_ref().map(Option::as_deref);
-            replay::git(a, b, c).map_or(["unknown"; 2], |v| v.map(outcome))
+            git_outcomes(replay::git(a, b, c))
         });
         let registry = self.npm.as_ref().map_or("blocked", |v| {
             let [a, b, c, d] = v.each_ref().map(Option::as_deref);
@@ -206,4 +205,17 @@ impl Plan {
         });
         [hub, lab, registry]
     }
+}
+
+fn outcome(yes: bool) -> &'static str {
+    if yes {
+        "match"
+    } else {
+        "mismatch"
+    }
+}
+fn git_outcomes(result: Result<[Option<bool>; 2], ()>) -> [&'static str; 2] {
+    result
+        .unwrap_or([None; 2])
+        .map(|v| v.map_or("unknown", outcome))
 }

@@ -34,3 +34,9 @@ PR CI `52233446434` 和合并后 Windows CI `52234434106` 成功，合并提交 
 - 固定 Git 2.55.0.windows.3 / Node 22.22.3 / npm 10.9.8 的合成配置实验共 98 次查询，见 [研究记录](../../../scripts/evidence-research/RESULTS.txt)。TDD 先暴露管理器接口缺失、并发状态、异常回放及非白名单排除项获准等失败；独立 CLI 夹具最初因缺运行库失败，已仅在测试进程为夹具补加载目录。回放层与前置判定现共用排除域白名单。
 - `cargo test --offline --locked --manifest-path src-tauri/Cargo.toml` 94 过，9 忽略；仅追加 `config::evidence::replay -- --ignored` 5 过（本机固定版本，合成输入）。CI 同组 Node 离线 45 过。`npm.cmd run build`、Rust 锁定离线 release 构建通过。仓库无 `npm test` 脚本，按 CI 明列六个文件运行。
 - Windows UIA：`pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic` 常规回归通过；分别加 `-VerifyGit`、`-VerifyTools` 验收两类用户目录，检查手动复核、写入和撤销后清空旧结果及再次复核。附[实拍与边界](../../EVIDENCE.md)。外部改动用 Rust 临时文件覆盖；没有实测异进程竞争窗口、条件包含、用户项目、SSH、真实请求首跳或 Clash 出站。本批公开实验流量为零。
+
+### #15 首轮独立复核后
+
+- 先复现 `includeIf` 未命中的子配置、写出超过回读上限、重复确认/撤销、全量快照携带私有标识、部分失败抹除另一站点结果、旧 UI 保留失效结果（`-VerifyTools` 外部插入注释后仍有一个未复核）等问题。改后普通 Rust 99 过 / 9 忽略；另运行本地固定 CLI 子集 5 过。六组 Node 46 过。前端与离线锁定 release 构建通过。
+- 隔离用户目录的 Git、npm 专项 UIA 分别通过，新增外改后手动复核失效、重新扫描恢复用例。完整 `Scan` + 两种预览 + 撤销标签做合成私域断言。未测试外部进程精确卡在检查与替换之间；不声称消除了该竞态。没有增加公开流量。
+- 复审覆盖原 8 项问题，无新增阻断；完整 `-SkipPublic` 桌面回归再次通过。撤销只核对目标文件，不保证还原其他文件或实际生效语义。
