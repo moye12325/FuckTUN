@@ -1,84 +1,140 @@
+<h1 align="center">
+  <img src="src-tauri/icons/icon.png" alt="" width="48" height="48" align="absmiddle">
+  FuckTUN
+</h1>
+
 <p align="center">
-  <img src="src-tauri/icons/icon.png" width="72" height="72" alt="FuckTUN">
+  <strong>Windows 开发工具代理与软件源管理器</strong><br>
+  只让 GitHub 走代理，或测一测 npm 镜像直连是否更快。无需 TUN，不改系统代理。
 </p>
-<h1 align="center">FuckTUN</h1>
-<p align="center"><strong>给开发工具配代理，不必接管整台电脑。</strong><br>Proxy your tools, not your entire machine.</p>
+
 <p align="center">
-  <a href="https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1"><strong>下载 Windows x64 便携预览版 v0.4.1</strong></a> ·
+  <a href="https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1"><img alt="预览版 v0.4.1" src="https://img.shields.io/badge/preview-v0.4.1-befa65"></a>
+  <a href="https://github.com/moye12325/FuckTUN/actions/workflows/windows.yml"><img alt="Windows CI" src="https://github.com/moye12325/FuckTUN/actions/workflows/windows.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
+
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
+  <a href="#安装"><strong>下载与安装 · Windows x64</strong></a> ·
+  <a href="#快速开始">快速开始</a> ·
   <a href="docs/USAGE.md">使用手册</a> ·
   <a href="docs/ROADMAP.md">路线图</a> ·
-  <a href="README.en.md">English</a>
+  <a href="CONTRIBUTING.md">贡献指南</a>
 </p>
+
+![FuckTUN v0.4.1 代理规则：GitHub 使用本地代理，GitLab 禁用 Git 代理，Gitee 继承默认设置](docs/images/rules-v0.4.1.png)
+
 <p align="center">
-  <a href="https://github.com/moye12325/FuckTUN/actions/workflows/windows.yml"><img src="https://github.com/moye12325/FuckTUN/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-befa65" alt="MIT License"></a>
+  <sub>v0.4.1 · 示例配置　|　<a href="docs/images/sources-v0.4.1.png">软件源中心</a>　·　<a href="docs/images/lab-v0.4.1.png">网络实验室</a></sub>
 </p>
 
-**GitHub 想走代理，GitLab 想直连，npm 已经用了国内镜像，还要不要走代理？**
+## 功能特性
 
-FuckTUN 是一个 Windows 桌面应用。它读取开发工具已有的配置，让你按域名设置 Git HTTPS 代理，或保持 npm 源不变，先对比两条路径的耗时。**不用 TUN，不改系统代理，也不常驻转发流量。**
+- **按主机配置 Git**：为 `github.com` 指定代理，其他 HTTPS 仓库可以沿用原配置。SSH 不受影响。
+- **独立管理源与代理**：保留 npm 的 `registry`，单独调整 `noproxy`；也可以只换源，不动代理。
+- **对比实际任务耗时**：用同一仓库或软件包对比直连与本地代理。Claude Code 升级在临时目录中模拟，不更新本机 CLI。
+- **预览配置变更**：读取已有用户配置，写入前展示差异。遇到冲突或不支持的配置时停止写入。
+- **临时终端**：只给新 PowerShell 及其子进程设置代理环境变量，不影响已打开的 IDE。
+- **Clash Verge Rev 联动**：手动预览并添加当前订阅的域名规则，不自动切换节点。规则也会影响其他经过 Clash 的应用。
 
-![Git HTTPS 规则示例：GitHub 使用本地代理，GitLab 禁用 Git 代理，Gitee 继承默认值](docs/images/git-routing.png)
+## 安装
 
-*早期版本实拍，展示的是用户设置，不是默认规则。这里的「直连」指禁用该主机的 Git 代理，不代表已验证网络出站。*
+**Windows x64** · 便携版 · 需要 WebView2 Runtime · 无需管理员权限
+
+[下载 v0.4.1 ZIP][zip] · [SHA-256 校验文件][checksum] · [发布说明][release] · [所有版本][releases]
+
+预览版未签名。将 ZIP 和 `.sha256` 下载到同一目录，在该目录打开 PowerShell：
+
+```powershell
+$zip = 'FuckTUN-v0.4.1-windows-x64.zip'
+$expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
+(Get-FileHash $zip -Algorithm SHA256).Hash -eq $expected
+```
+
+仅在结果为 `True` 时继续。完整解压 ZIP，进入 `v0.4.1` 目录，保留 `WebView2Loader.dll` 并运行 `FuckTUN.exe`。
+
+> [!WARNING]
+> v0.4.0 对临时工作区和跨站下载的限制不足。请先升级至 v0.4.1，再运行 npm 冷安装实验。
 
 ## 快速开始
 
-1. **解压运行。** 从 [Releases](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1) 下载 ZIP 和 `.sha256`，核对摘要后完整解压。保留同目录的 `WebView2Loader.dll`，双击 `FuckTUN.exe`。需要 WebView2 Runtime，使用 Git 功能需安装 Git for Windows。无需管理员权限。预览版未签名。
-2. **先看，不改。** 打开「配置检查」，查看已有代理和冲突提示。使用 Clash Verge Rev 时可检查自动识别的混合端口；也可以手填本机 HTTP 代理端口。FuckTUN 本身不提供代理服务。
-3. **试一次预览。** 在「代理规则 → Git HTTPS」选择 `github.com` →「使用本地代理」，查看准备改动的内容。可以直接取消；确认写入后，在「变更记录」中可逆序撤销本次运行最近 20 次写入。
+FuckTUN 不提供代理服务。使用代理前，请先启动本机 HTTP 代理，或使用 Clash Verge Rev 的混合端口。
 
-> **退出软件不会还原配置。** 退出后撤销记录会丢失，重要配置请提前备份。仍在使用 v0.4.0 的用户请先升级至 v0.4.1，再运行 npm 冷安装实验，旧版的临时目录与跨站下载限制不够严格。
+### 为 GitHub 单独设置代理
 
-## 什么时候用它？
+1. 确保 Git for Windows 已加入 `PATH`。打开 **配置检查** 查看已有配置，再到 **代理规则** 核对本地代理端口。
+2. 进入 **代理规则 → Git HTTPS**，在 `github.com` 行点击 **编辑**。
+3. 选择 **使用本地代理**，点击 **预览变更**。核对域名和端口，有变更时点击 **确认写入**，也可取消。
 
-| 遇到的问题 | 在 FuckTUN 里怎么做 |
-| --- | --- |
-| GitHub 很慢，但不想让所有 Git 仓库都走代理 | 在「代理规则」按 HTTPS 主机分别设置。只改 `github.com`，其他主机可以继承原配置。SSH 地址不受影响。 |
-| npm 已经用 npmmirror，不想为了测试换回官方源 | 配置符合条件时，选择「软件源中心 → npm → 保持当前源测速」。如果决定绕过代理，可单独预览向 `noproxy` 追加镜像域名，保留原有排除项和 `registry`。 |
-| 只想让这次命令用代理 | 打开「临时终端」。代理环境变量只传给新 PowerShell 及其子进程，不改变已打开的 IDE。工具需要支持这些变量。 |
-| 想把域名规则交给 Clash Verge Rev | 在「Clash 联动」手动预览当前订阅的前置规则。规则会影响其他经过 Clash 的应用，不会自动切换节点。 |
+要保留其他主机的设置，不必编辑对应行。**继承**会移除主机级设置，仍可能使用默认代理；**直连**会为该主机写入空代理值。
 
-### 网络实验室：固定目标，再比较耗时
+> [!IMPORTANT]
+> **变更记录**可逆序撤销本次运行最近 20 次写入。退出后配置仍然生效，但撤销记录会清空。请提前备份重要配置。
 
-以 Claude Code 为例，选择同一个受支持的公共 npm 源，对比直连和本地代理参数下的**隔离冷安装**或**固定版本升级模拟**。不会升级本机 CLI。单轮只供参考，超时或产物不一致时不推荐路线。
+### 不换 npm 源，对比两条路径
 
-npm 实验目前仅支持 Node.js `22.22.3` + npm `10.9.8`。私有、带认证或无法确认的源不能用于当前源测速。实验需手动启动，可能消耗数百 MB 流量。[测速方法](docs/BENCHMARK.md) · [一次超时的实测记录](docs/LAB-V041.md)
+在 **软件源中心 → npm** 选择 **保持当前源测速**，在 **网络实验室** 选择任务，点击 **开始对照测速**。此入口要求明确配置了受支持的公共默认源，且没有认证或覆盖冲突。
 
-<details>
-<summary>查看网络实验室实拍：同一个 NumPy 包，两组下载参数</summary>
+如果 npmmirror 直连更快，可单独预览向 `noproxy` 追加 `registry.npmmirror.com`，保留现有排除项和 `registry`。
 
-![网络实验室：pip 只下载 NumPy wheel，不安装到当前环境](docs/images/lab.png)
+npm 实验仅支持 Node.js `22.22.3` 与 npm `10.9.8`，可能下载数百 MB。单轮仅供参考，超时或产物不一致时不排名。配置和耗时都不能证明 Clash 的实际出站。[测速方法](docs/BENCHMARK.md) · [实验限制](docs/LAB-V041.md)
 
-这是一次单轮样本，不代表其他网络、包或时段的表现。耗时不是 Clash 实际出站的证据。
+## 支持的工具
 
-</details>
+v0.4.1 可检查 **18** 种工具的配置线索，其中 **6** 种可编辑用户配置，**4** 种提供内置实验。
 
-## 支持范围
-
-**覆盖 18 种工具，其中 6 种可编辑用户配置，4 种有内置实验。** [查看完整矩阵与逐项限制](docs/USAGE.md) · [界面实拍](docs/images/matrix.png)
-
-| 工具 | 可修改的用户配置 | 内置实验 |
+| 工具 | 可编辑的用户配置 | 网络实验室 |
 | --- | --- | --- |
 | Git | HTTPS 主机代理 | GitHub / GitLab 浅克隆 |
-| npm | 代理、排除列表、公共默认源 | Claude Code、Codex、Gemini CLI 冷安装；Claude Code 升级模拟 |
+| npm | 代理、排除列表、公共默认源 | Claude Code、Codex、Gemini CLI 冷安装；Claude Code 模拟升级 |
 | pip | 代理、单一全局索引 | 下载 NumPy wheel |
-| Conda | 代理、单一 `pkgs/main` 渠道 | 下载索引，不做依赖求解 |
-| Cargo、Yarn 2+ | 代理 | — |
-| pnpm、Bun、uv、PDM、Poetry、Go、Maven、Gradle、NuGet、.NET CLI、Mamba、Micromamba | 只读，识别范围因工具而异 | — |
+| Conda | 代理、单一 `pkgs/main` 渠道 | 下载索引，不求解依赖 |
+| Cargo | HTTP 代理 | — |
+| Yarn 2+ | HTTP / HTTPS 代理 | — |
 
-**配置与流量是两回事。** 项目文件、环境变量和命令行参数都可能覆盖用户配置。即使默认源绕过了代理，包文件、Git 依赖和安装脚本仍可能访问其他地址。[排查 IDE 中的 Git](docs/USAGE.md#git-in-ide) · [路径验证的边界](docs/LAB-PATHS.md)
+**只读识别：** pnpm、Bun、uv、PDM、Poetry、Go、Maven、Gradle、NuGet、.NET CLI、Mamba、Micromamba。不同工具可识别的配置项不同。
 
-## 路线图
+项目配置、环境变量和命令行参数可能覆盖用户设置。[配置文件与支持范围](docs/USAGE.md) · [排查 IDE 中的 Git](docs/USAGE.md#git-in-ide)
 
-- **可下载 · [v0.4.1](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1)**：同一 npm 源对照、Claude Code 隔离升级模拟。
-- **已合入，未发布 · [v0.4.2 候选](docs/overnight/2026-12-28/MORNING-REPORT.md)**：Git/npm 用户配置离线复核、npm 换源对 pnpm/Bun 的影响提示、uv 单一索引提示、可选本地测速历史。
-- **接下来 · [v0.5 → v0.6](docs/ROADMAP.md)**：先解释同一台机器上不同项目的配置差异，再提供手动体检与逐项修复建议。
+## 构建与开发
 
-## 参与开发
+项目基于 Tauri 2、Rust、React 和 TypeScript。除运行环境外，还需 Git for Windows、Node.js（CI 使用 `22.22.3`）、npm、Rust stable 和 Windows C++ 构建工具。
 
-欢迎带着具体场景来：[反馈问题](https://github.com/moye12325/FuckTUN/issues/new?template=bug.md)、[讨论工具适配](https://github.com/moye12325/FuckTUN/issues/8)，或阅读[贡献指南](CONTRIBUTING.md)在 Windows 上运行 Tauri 2 / Rust / React / TypeScript 项目。
+以下命令检出 `main`，包含尚未发布的 v0.4.2 候选功能。如需构建 v0.4.1，请在 `cd FuckTUN` 后先运行 `git switch --detach v0.4.1`。
 
-请用虚构域名和最小示例复现问题，**不要上传完整配置、令牌、订阅链接或内网地址**。
+```powershell
+git clone https://github.com/moye12325/FuckTUN.git
+cd FuckTUN
+npm.cmd ci
+npm.cmd run tauri dev
+```
 
-[MIT License](LICENSE) © 2026 moye12325
+构建便携版可执行文件：
+
+```powershell
+npm.cmd run build
+cargo build --locked --release --manifest-path src-tauri/Cargo.toml
+```
+
+输出目录为 `src-tauri/target/release/`。开发窗口也会读取用户配置，测试写入请使用隔离环境。
+
+## 参与贡献
+
+欢迎[报告问题][bug]、[提出功能建议][issues]或提交 Pull Request。开发环境、测试命令及提交流程见[贡献指南](CONTRIBUTING.md)。
+
+请使用最小化的虚构配置复现问题，不要公开完整配置、令牌、订阅链接、内网域名或私人路径。
+
+## 许可证
+
+本项目采用 [MIT 许可证](LICENSE)。
+
+[zip]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip
+[checksum]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip.sha256
+[release]: https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1
+[releases]: https://github.com/moye12325/FuckTUN/releases
+[bug]: https://github.com/moye12325/FuckTUN/issues/new?template=bug.md
+[issues]: https://github.com/moye12325/FuckTUN/issues

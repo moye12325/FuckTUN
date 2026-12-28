@@ -8,8 +8,10 @@
 
 ## 文档维护 · 2026-12-28
 
-- [x] 整理[中文首页](../README.md)、[英文简介](../README.en.md)、[使用与排查](USAGE.md)、[贡献指南](../CONTRIBUTING.md)和[公开路线图](ROADMAP.md)。首页规则图裁自 `images/rules.png`，不是新版本实拍。下一次发布需同步上述入口的版本、附件和能力边界。
+- [x] 整理[中文首页](../README.md)、[英文简介](../README.en.md)、[使用与排查](USAGE.md)、[贡献指南](../CONTRIBUTING.md)和[公开路线图](ROADMAP.md)。初版见 [#20](https://github.com/moye12325/FuckTUN/pull/20)。
 - 核对 `gh release list --limit 5`、`gh api repos/moye12325/FuckTUN/releases/tags/v0.4.1` 和 `gh issue list --state open`。`ConvertFrom-Markdown` 检查表格与仓库内链接，Pillow 核对截图裁剪，Node 读取 `src/capabilities.ts` 核对 18 / 6 / 4。`node --experimental-strip-types --test scripts/*.test.mjs` 96 项通过，`git diff --cached --check` 通过。未在本地重跑 Rust、桌面、打包或联网测速。未修改产品代码，下一步仍为 #6。
+
+- [x] 统一中英文 README 的安装、快速开始、工具范围与构建说明，换用已校验的 v0.4.1 便携包实拍（`images/*-v0.4.1.png`）。`gh api repos/moye12325/FuckTUN/git/ref/tags/v0.4.1` 核对标签；两版 PowerShell 摘要代码均通过原包和错误样本验证。临时用户目录下用 UI Automation 走到 Git 预览确认页和 npm 保持当前源测速入口，未确认写入或启动测速，两份配置哈希未变。`ConvertFrom-Markdown` + Python 检查两版标题、表格、链接和图片；Node 核对工具名称及 18 / 6 / 4，`node --experimental-strip-types --test scripts/*.test.mjs` 再次通过 96 项。未在本机重编译、打包或验证联网性能。下一次发版同步两版徽章、附件、校验命令和能力范围；产品下一步仍为 #6。
 
 ## 历史交付
 

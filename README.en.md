@@ -1,55 +1,141 @@
+<h1 align="center">
+  <img src="src-tauri/icons/icon.png" alt="" width="48" height="48" align="absmiddle">
+  FuckTUN
+</h1>
+
 <p align="center">
-  <img src="src-tauri/icons/icon.png" width="72" height="72" alt="FuckTUN">
+  <strong>Proxy and registry manager for Windows developer tools</strong><br>
+  Set a proxy just for GitHub, or check if your npm mirror is faster without one.<br>
+  No TUN required. No changes to the Windows system proxy.
 </p>
-<h1 align="center">FuckTUN</h1>
-<p align="center"><strong>Proxy your tools, not your entire machine.</strong></p>
+
 <p align="center">
-  <a href="https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1"><strong>Download v0.4.1 · Windows x64 preview</strong></a> ·
-  <a href="README.md">简体中文</a> ·
-  <a href="https://github.com/moye12325/FuckTUN/actions/workflows/windows.yml">Windows CI</a> ·
-  <a href="LICENSE">MIT</a>
+  <a href="https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1"><img alt="Preview v0.4.1" src="https://img.shields.io/badge/preview-v0.4.1-befa65"></a>
+  <a href="https://github.com/moye12325/FuckTUN/actions/workflows/windows.yml"><img alt="Windows CI" src="https://github.com/moye12325/FuckTUN/actions/workflows/windows.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
-Want to use a local proxy for GitHub, keep GitLab off that proxy, and find out whether your npm mirror is faster without it?
+<p align="center">
+  <a href="README.md">简体中文</a> · <strong>English</strong>
+</p>
 
-FuckTUN is a portable Windows app for inspecting and editing developer tools’ own proxy settings. It does not require TUN, change the Windows system proxy, or run a background proxy. **The desktop UI is currently in Simplified Chinese.**
+<p align="center">
+  <a href="#installation"><strong>Download &amp; install · Windows x64</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/USAGE.md">User guide</a> ·
+  <a href="docs/ROADMAP.md">Roadmap</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-![Git HTTPS settings: GitHub uses the local proxy, GitLab disables the Git proxy, and Gitee inherits the default](docs/images/git-routing.png)
+![FuckTUN v0.4.1: GitHub uses a local proxy, GitLab disables the Git proxy, and Gitee inherits the default](docs/images/rules-v0.4.1.png)
 
-*Example from an earlier build, not a set of default rules. Disabling the Git proxy does not prove which route a connection took.*
+<p align="center">
+  <sub>v0.4.1 · Sample settings &nbsp;|&nbsp; <a href="docs/images/sources-v0.4.1.png">Registry settings</a> · <a href="docs/images/lab-v0.4.1.png">Network Lab</a></sub>
+</p>
+
+## Features
+
+- **Per-host Git rules.** Set a proxy for `github.com` without changing other HTTPS hosts. SSH remotes are unaffected.
+- **Independent registry and proxy settings.** Edit npm’s `noproxy` without switching registries, or change the registry without touching proxy settings.
+- **Real workloads.** Compare direct and proxied runs against the same repository or package. Simulate a Claude Code upgrade in a temporary directory without updating your CLI.
+- **Preview before writing.** Inspect existing user settings and review the diff. Detected conflicts and unsupported configurations block edits.
+- **Temporary terminal.** Set proxy environment variables for a new PowerShell session and its children without affecting your open IDE.
+- **Optional Clash Verge Rev integration.** Preview and add domain rules to the active profile without automatically switching nodes. These rules also affect other apps using Clash.
+
+## Installation
+
+**Windows x64** · Portable · Requires WebView2 Runtime · No administrator privileges needed
+
+[Download v0.4.1 ZIP][zip] · [SHA-256 checksum][checksum] · [Release notes][release] · [All releases][releases]
+
+The preview is unsigned. Save both files in the same directory, then open PowerShell there:
+
+```powershell
+$zip = 'FuckTUN-v0.4.1-windows-x64.zip'
+$expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
+(Get-FileHash $zip -Algorithm SHA256).Hash -eq $expected
+```
+
+Continue only if the result is `True`. Extract the entire ZIP. In the `v0.4.1` folder, launch `FuckTUN.exe` with `WebView2Loader.dll` beside it.
+
+> [!WARNING]
+> Upgrade from v0.4.0 to v0.4.1 before running npm cold installs. The older version has insufficient safeguards for temporary workspaces and cross-site downloads.
 
 ## Quick start
 
-1. Download the ZIP and `.sha256` file from the [v0.4.1 release](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1). The preview is unsigned. In PowerShell, compare `Get-FileHash .\FuckTUN-v0.4.1-windows-x64.zip` with the published SHA-256.
-2. Extract the whole archive and launch `FuckTUN.exe` alongside `WebView2Loader.dll`. You need the WebView2 Runtime, but no administrator privileges. For Git features, install Git for Windows on `PATH`. Use an existing local HTTP proxy or the mixed port detected from Clash Verge Rev.
-3. Start with **配置检查** (configuration check). Under **代理规则 → Git HTTPS**, select `github.com` and **使用本地代理** (use local proxy). Inspect the proposed change, then cancel or confirm. These rules do not affect SSH remotes.
+The desktop UI and linked guides are in Simplified Chinese. FuckTUN does not provide a proxy server. To use a proxy, start a local HTTP proxy or use the mixed port in Clash Verge Rev.
 
-**Closing the app does not revert edits.** You can undo the last 20 writes in reverse order under **变更记录** during the same session only. Back up important files first. If you're on v0.4.0, upgrade to v0.4.1 before running an npm cold install experiment due to isolation and redirect limitations in the older build.
+### Set a Git proxy for GitHub only
 
-## What can I change or measure?
+1. Make sure Git for Windows is on `PATH`. Inspect existing settings in **配置检查** (configuration check), then verify the local port in **代理规则** (proxy rules).
+2. Under **代理规则 → Git HTTPS**, click **编辑** (edit) next to `github.com`.
+3. Select **使用本地代理** (use local proxy), then **预览变更** (preview). Check the hostname and port. If there are changes, choose **确认写入** (confirm) or cancel.
 
-| Tool | User configuration | Network Lab |
+Leave other hosts untouched to preserve their settings. **继承** (inherit) removes the host override, so a default proxy may still apply. **直连** (direct) sets an empty Git proxy for that host.
+
+> [!IMPORTANT]
+> **变更记录** (change history) lets you undo the last 20 writes in reverse order during the current session. Closing the app clears undo history but keeps your edits. Back up important files first.
+
+### Compare routes without switching npm registries
+
+Under **软件源中心 → npm**, choose **保持当前源测速** (test the current registry). In **网络实验室** (Network Lab), select a task and click **开始对照测速** (start comparison). This shortcut requires an explicitly configured, supported public registry with no authentication or conflicting overrides.
+
+If npmmirror is faster without the proxy, preview adding `registry.npmmirror.com` to `noproxy` while keeping your existing exclusions and `registry`.
+
+npm experiments require Node.js `22.22.3` and npm `10.9.8` and may download hundreds of MB. A single run is indicative only. Timeouts or mismatched artifacts preclude ranking. Neither settings nor timings prove which outbound route Clash used. [Methodology](docs/BENCHMARK.md) · [Limitations](docs/LAB-V041.md)
+
+## Supported tools
+
+v0.4.1 inspects configuration for **18** tools, edits user settings for **6**, and offers built-in experiments for **4**.
+
+| Tool | Editable user settings | Network Lab |
 | --- | --- | --- |
-| Git | Proxy per HTTPS host | Shallow clone from GitHub or GitLab |
-| npm | Proxies, exclusions and public default registry | Cold installs of Claude Code, Codex or Gemini CLI; isolated Claude Code upgrade simulation |
+| Git | Per-host HTTPS proxy | GitHub / GitLab shallow clone |
+| npm | Proxies, exclusions and public default registry | Claude Code, Codex and Gemini CLI cold installs; simulated Claude Code upgrade |
 | pip | Proxy and a single global index | NumPy wheel download |
-| Conda | Proxies and a single `pkgs/main` channel | Index download, not a dependency solve |
-| Cargo, Yarn 2+ | Proxy only | — |
-| pnpm, Bun, uv, PDM, Poetry, Go, Maven, Gradle, NuGet, .NET CLI, Mamba, Micromamba | Read-only hints, varying by tool | — |
+| Conda | Proxies and a single `pkgs/main` channel | Index download, no dependency solving |
+| Cargo | HTTP proxy | — |
+| Yarn 2+ | HTTP / HTTPS proxies | — |
 
-For a one-off command, **临时终端** opens a new PowerShell session with proxy environment variables. This only affects the new process and its children, and only if the tool honors those variables.
+**Read-only:** pnpm, Bun, uv, PDM, Poetry, Go, Maven, Gradle, NuGet, .NET CLI, Mamba and Micromamba. The settings detected vary by tool.
 
-### Test a route without changing the registry
+Project files, environment variables and CLI flags may override user settings. [Configuration files and limitations](docs/USAGE.md) · [Troubleshooting Git in an IDE](docs/USAGE.md#git-in-ide)
 
-Under **软件源中心 → npm**, choose **保持当前源测速** to compare direct and local proxy settings against the same supported public registry. For npmmirror, you can separately preview adding the mirror to `noproxy` without switching registries or deleting existing exclusions.
+## Build and development
 
-- npm experiments require Node.js `22.22.3` with npm `10.9.8`. Private, authenticated or ambiguous registries are not eligible. Downloads are opt-in and may use hundreds of MB. The upgrade simulation never updates your installed CLI.
-- A timeout is not a completion time. [One public trial](docs/LAB-V041.md) produced no winner. Configuration, timing and actual Clash egress are different kinds of evidence. Project settings, environment variables or CLI flags may override user settings.
+FuckTUN uses Tauri 2, Rust, React and TypeScript. In addition to the runtime requirements, install Git for Windows, Node.js (CI uses `22.22.3`), npm, stable Rust and the Windows C++ build tools.
 
-## What's next?
+The following commands use `main`, which includes unreleased v0.4.2 changes. To build v0.4.1 instead, run `git switch --detach v0.4.1` immediately after `cd FuckTUN`.
 
-The [v0.4.2 candidate](docs/overnight/2026-12-28/MORNING-REPORT.md) is on `main`, **not in the v0.4.1 download**. It adds limited offline Git/npm configuration checks, npm registry impact hints for pnpm/Bun, uv index hints and opt-in local benchmark history. Next up: read-only project comparisons, then a manual health check.
+```powershell
+git clone https://github.com/moye12325/FuckTUN.git
+cd FuckTUN
+npm.cmd ci
+npm.cmd run tauri dev
+```
 
-[User guide](docs/USAGE.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) (in Chinese) · [Report a bug](https://github.com/moye12325/FuckTUN/issues/new?template=bug.md)
+To build the portable executable:
 
-Use synthetic examples. Never post full configuration files, tokens, subscription URLs or internal hostnames.
+```powershell
+npm.cmd run build
+cargo build --locked --release --manifest-path src-tauri/Cargo.toml
+```
+
+Look in `src-tauri/target/release/` for the output. Development builds can read your real settings. Test writes in an isolated environment.
+
+## Contributing
+
+[Report a bug][bug], [suggest a feature][issues] or open a pull request. See the [contributing guide](CONTRIBUTING.md) for setup, tests and submission guidelines.
+
+Use minimal, synthetic examples. Never post full configurations, tokens, subscription URLs, internal hostnames or personal paths.
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+[zip]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip
+[checksum]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip.sha256
+[release]: https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1
+[releases]: https://github.com/moye12325/FuckTUN/releases
+[bug]: https://github.com/moye12325/FuckTUN/issues/new?template=bug.md
+[issues]: https://github.com/moye12325/FuckTUN/issues
