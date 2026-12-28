@@ -1,4 +1,83 @@
 export const english = {
+  "Git 网络设置": "Git network settings",
+  "GitLab 保持不变。此设置适用于当前用户的所有项目。":
+    "GitLab stays unchanged. This setting applies across projects for this user.",
+  退出后不能撤销: "Undo expires on exit",
+  返回调整: "Back to settings",
+  显式禁用代理: "Proxy explicitly disabled",
+  继承通用规则: "Inherits global rule",
+  需手动核对: "Review manually",
+  默认源待核对: "Check registry",
+  有代理声明: "Proxy declared",
+  未见代理声明: "No proxy declared",
+  "只让 GitHub 走代理？": "Proxy just GitHub?",
+  "单独设置 Git HTTPS，不改 GitLab，也不用开启 TUN。":
+    "Configure Git HTTPS without changing GitLab or enabling TUN.",
+  常用工具: "Common tools",
+  访问目标: "Target",
+  用户配置: "User settings",
+  连接测试: "Connectivity",
+  未在此页测试: "Not tested here",
+  查看设置: "View settings",
+  "仅展示扫描结果，不代表实际网络路径。":
+    "Scanned settings only, not the actual route.",
+  检查项目覆盖: "Check project overrides",
+  隔离复核一致: "Isolated check matched",
+  等待手动复核: "Awaiting manual check",
+  复核受阻: "Check blocked",
+  复核不一致: "Check did not match",
+  无法确认: "Not confirmed",
+  结果已过期: "Result expired",
+  设置已保存: "Settings saved",
+  保存结果待核对: "Save not confirmed",
+  用户文件: "User file",
+  写入与重新扫描一致: "Write matched the rescan",
+  "请检查外部修改，勿重复写入。":
+    "Check for outside edits before writing again.",
+  "正在复核…": "Checking\u2026",
+  "在隔离副本中复核 Git 和 npm 支持项，不访问远程。":
+    "Checks supported Git and npm settings in isolation, without remote access.",
+  "复核 Git 设置": "Check Git settings",
+  项目覆盖: "Project overrides",
+  "未选择项目，无法判断": "Unknown until a project is selected",
+  "此处未联网，需手动测速": "No requests made here. Run a manual test.",
+  "前往 GitHub 测速": "Go to GitHub test",
+  实际路径: "Actual route",
+  实际路径未确认: "Actual route unconfirmed",
+  "测速成功也不能证明出站路径。请核对 Clash 连接记录。":
+    "Even a successful test cannot prove egress. Check connections in Clash.",
+  "仅本次运行可撤销，退出后备份丢失。":
+    "Undo is session-only. Backups expire on exit.",
+  返回首页: "Back home",
+  "如何连接 GitHub？": "How should Git connect to GitHub?",
+  "只调整用户级 .gitconfig。项目、环境变量和命令行仍可能覆盖它。":
+    "Only your .gitconfig changes. Projects, environment variables and CLI options can override it.",
+  当前设置: "Current setting",
+  禁用此站代理: "Disable proxy for this site",
+  "端口可连接，尚未测试 GitHub": "Port reachable; GitHub not tested",
+  "端口可用性未确认，请核对代理设置。":
+    "Port not verified. Check your proxy settings.",
+  "配置受保护或可能被覆盖，请先查看配置检查。":
+    "Protected or possibly overridden. Review configuration checks first.",
+  "与当前规则相同，无需写入。": "The rule already matches. No write needed.",
+  "写入空值，不删除规则，也不保证网络直连。":
+    "Writes an empty value instead of removing the rule. Direct access is not guaranteed.",
+  "只影响 Git 通过 HTTPS 访问 github.com，不修改 SSH、浏览器或系统代理。":
+    "Only Git HTTPS for github.com changes. SSH, browsers and system proxies are untouched.",
+  保持不变: "Unchanged",
+  高级设置与配置来源: "Advanced settings and sources",
+  "确认应用之前不会写入。": "Nothing is written until you confirm.",
+
+  网络概览: "Network overview",
+  首页: "Home",
+  设置: "Settings",
+  网络诊断: "Diagnostics",
+  网络测速: "Speed tests",
+  "设置 GitHub 代理": "Set up GitHub proxy",
+  预览修改: "Preview changes",
+  应用并检查: "Apply and check",
+  撤销本次修改: "Undo this change",
+
   项目诊断: "Project diagnostics",
   选择项目: "Choose project",
   重新选择并扫描: "Choose and rescan",

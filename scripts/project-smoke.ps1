@@ -55,7 +55,7 @@ function HashFixture {
  (Get-FileHash -LiteralPath "$fixture/.npmrc","$a/.npmrc","$a/package.json","$b/package.json").Hash -join ':'
 }
 $original=HashFixture
-Click '项目诊断'
+Click '网络诊断';Click '项目诊断'
 Expect '待读取' 2
 PickFixture '选择项目' $a
 Expect '项目换了源，但仍继承用户层的代理设置。镜像不等于直连。'
@@ -95,7 +95,7 @@ if($expand.Current.ExpandCollapseState -eq 'Expanded'){$expand.Collapse()}
 PickFixture 'Choose project' $b
 Expect 'Official npm registry' 3
 CheckPrivate
-Click 'Proxy rules'; Click 'Project diagnostics'
+Click 'Developer tools'; Click 'Proxy rules'; Click 'Diagnostics'; Click 'Project diagnostics'
 Expect 'Awaiting selection' 2
 if($original -ne (HashFixture) -or (Test-Path -LiteralPath "$b/.npmrc")){throw 'Fixture changed'}
 'Offline project diagnostics passed (A/B, cancel, clear, protected, invalid, English, hashes)'

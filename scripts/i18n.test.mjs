@@ -99,3 +99,18 @@ test("write conflicts remain actionable but arbitrary exceptions stay hidden", a
     assert.match(en(editorFailure(e, false)), /Preview unavailable/);
   }
 });
+
+test("guided steps are accessible in both languages", () => {
+  for (const key of [
+    "网络概览",
+    "设置 GitHub 代理",
+    "预览修改",
+    "应用并检查",
+    "撤销本次修改",
+    "网络测速",
+    "首页",
+    "网络诊断",
+    "设置",
+  ])
+    assert.match(textFor("en")(key) ?? "", /[a-z]/i);
+});

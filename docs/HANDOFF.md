@@ -4,7 +4,7 @@
 
 ## 当前断点 · 2026-12-29 主线恢复
 
-- [dev.2 夜间任务](overnight/2026-12-29/MISSION.md) · [恢复进度](overnight/2026-12-29/PROGRESS.md)。
+- [dev.2 夜间任务](overnight/2026-12-29/MISSION.md) · [恢复进度](overnight/2026-12-29/PROGRESS.md)。A/B 首轮隔离引导及基础流程已过，尚待 C 与打包回归。
 
 - [x] [路线图](ROADMAP.md)已更新。先看 [v0.4.2 发布门槛](superpowers/plans/2026-12-28-v042-release.md)，再看 [v0.5 清单](superpowers/plans/2026-12-28-v050-project.md)、[边界](V05-PROJECT-DIAGNOSTICS.md)和[矩阵](V05-TEST-MATRIX.md)。旧的夜间断点是历史记录，不能用于推断新包已上线。
 

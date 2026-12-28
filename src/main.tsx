@@ -7,6 +7,10 @@ import { version } from "../package.json";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  House,
+  Blocks,
+  ScanLine,
+  Settings,
   ArrowRight,
   ArrowUpRight,
   Database,
@@ -46,7 +50,11 @@ import { Evidence } from "./Evidence.tsx";
 import { Activity, type LabMode } from "./lab";
 import { Bench, type Native } from "./Bench";
 import { SourceHub } from "./SourceHub";
+import { Overview } from "./Overview";
+import { GuidedGit } from "./GuidedGit";
+import { receiptFor, type Receipt } from "./guidance";
 import "./style.css";
+import "./guide.css";
 const names = {
   git: "Git HTTPS",
   npm: "npm",
@@ -93,6 +101,8 @@ const hosts = {
   yarn: ["registry.yarnpkg.com", "registry.npmjs.org"],
 };
 const pages = [
+  ["home", "网络概览", House],
+  ["guide", "Git 网络设置", GitBranch],
   ["rules", "代理规则", Route],
   ["sources", "软件源中心", Database],
   ["project", "项目诊断", FolderSearch],
@@ -104,7 +114,19 @@ const pages = [
 ] as const;
 type WriteReport = { matched: boolean; message: Message };
 type Page = (typeof pages)[number][0];
-type Edit = { tool: Tool; key: string; value?: string };
+const sections = [
+  ["首页", House, ["home"]],
+  ["开发工具", Blocks, ["rules", "sources", "guide"]],
+  ["网络诊断", ScanLine, ["project", "audit"]],
+  ["网络测速", Gauge, ["bench"]],
+  ["变更记录", History, ["history"]],
+  ["设置", Settings, ["sync", "session"]],
+] as const satisfies readonly (readonly [
+  Message,
+  typeof House,
+  readonly Page[],
+])[];
+type Edit = { guided?: string; tool: Tool; key: string; value?: string };
 function text(t: Translate, v: string | null, tool: Tool) {
   return v === null
     ? t("未设置 · 继承")
@@ -156,6 +178,7 @@ function Editor({
 }) {
   const t = useText();
   const { tool } = edit;
+  const guided = edit.guided !== undefined;
   const [host, setHost] = useState(edit.key);
   const [mode, setMode] = useState(
     edit.value === "" && tool === "git" ? "direct" : "proxy",
@@ -192,17 +215,23 @@ function Editor({
   const sourceAction =
     (tool === "npm" && (key === "registry" || key === "mirror-bypass")) ||
     ((tool === "pip" || tool === "conda") && key === "public-source");
-  const value = sourceAction
-    ? null
-    : clash
-      ? group
-      : mode === "inherit"
-        ? null
-        : mode === "direct"
-          ? ""
-          : exclude
-            ? list.trim()
-            : `http://127.0.0.1:${p}`;
+  const value = guided
+    ? edit.guided!
+    : sourceAction
+      ? null
+      : clash
+        ? group
+        : mode === "inherit"
+          ? null
+          : mode === "direct"
+            ? ""
+            : exclude
+              ? list.trim()
+              : `http://127.0.0.1:${p}`;
+  useEffect(() => {
+    // A guide opens directly at the same one-use native preview as the advanced editor.
+    if (guided) void action();
+  }, []);
   async function action() {
     setBusy(true);
     error("");
@@ -219,6 +248,7 @@ function Editor({
         });
       } else {
         if (
+          !guided &&
           !sourceAction &&
           !clash &&
           mode === "proxy" &&
@@ -242,11 +272,13 @@ function Editor({
       }}
     >
       <h2>
-        {diff
-          ? t("确认写入")
-          : clash
-            ? t("添加 Clash 前置规则")
-            : t("配置 {tool}", { tool: names[tool] })}
+        {guided
+          ? t("预览修改")
+          : diff
+            ? t("确认写入")
+            : clash
+              ? t("添加 Clash 前置规则")
+              : t("配置 {tool}", { tool: names[tool] })}
       </h2>
       <p>
         {hint
@@ -291,6 +323,9 @@ function Editor({
               )}
             </p>
           )}
+          {guided && (
+            <p>{t("GitLab 保持不变。此设置适用于当前用户的所有项目。")}</p>
+          )}
           <code>{diff.file}</code>
           <pre className="diff">
             − {text(t, diff.from, tool)}
@@ -309,6 +344,10 @@ function Editor({
             )}
           </p>
         </>
+      ) : guided ? (
+        busy ? (
+          <p>{t("读取本机配置中…")}</p>
+        ) : null
       ) : (
         <>
           <fieldset disabled={busy} style={{ display: "contents" }}>
@@ -456,12 +495,16 @@ function Editor({
       <footer>
         <button
           disabled={busy}
-          onClick={() => (diff ? setDiff(undefined) : close())}
+          onClick={() => (diff && !guided ? setDiff(undefined) : close())}
         >
-          {diff ? t("返回编辑") : t("取消")}
+          {guided ? t("返回调整") : diff ? t("返回编辑") : t("取消")}
         </button>
-        <button className="primary" disabled={busy} onClick={action}>
-          {diff ? t("确认写入") : t("预览变更")}
+        <button
+          className="primary"
+          disabled={busy || (guided && !diff)}
+          onClick={action}
+        >
+          {guided ? t("应用并检查") : diff ? t("确认写入") : t("预览变更")}
           <ArrowRight />
         </button>
       </footer>
@@ -471,7 +514,8 @@ function Editor({
 function App() {
   const t = useText();
   const [data, set] = useState<Snapshot>();
-  const [page, go] = useState<Page>("rules");
+  const [page, go] = useState<Page>("home");
+  const [receipt, setReceipt] = useState<Receipt>();
   const [tool, tab] = useState<Native>("git");
   const [labMode, setLabMode] = useState<LabMode>("official");
   const [target, choose] = useState("all");
@@ -519,9 +563,10 @@ function App() {
     if (item) setCheck(undefined);
     setEdit(item);
   }
-  async function scan(report?: WriteReport, undoRev?: number) {
+  async function scan(report?: WriteReport, undoRev?: number, guided?: string) {
     if (!activity.begin("scan")) return;
     setCheck(undefined);
+    setReceipt(undefined);
     load(true);
     try {
       if (undoRev !== undefined) {
@@ -536,7 +581,14 @@ function App() {
       const result = await refreshResult(api.scan, report);
       set(result.data);
       if (result.data) changePort(String(result.data.info.port || ""));
-      notice(result.message && report ? report.message : "");
+      if (guided !== undefined && report) {
+        setReceipt(receiptFor(result.data, report.matched, guided));
+        nav("guide");
+      }
+      if (undoRev !== undefined && page === "guide") nav("home");
+      notice(
+        guided === undefined && result.message && report ? report.message : "",
+      );
       const issues: Message[] = [];
       if (result.warning && report) issues.push(report.message);
       if (!result.data)
@@ -567,6 +619,7 @@ function App() {
     }
   }, [message, data]);
   const nav = (p: Page) => {
+    if (p !== "guide") setReceipt(undefined);
     go(p);
     document.querySelector("main")?.scrollTo(0, 0);
     search("");
@@ -591,6 +644,9 @@ function App() {
       (x) =>
         x.editable && x.value && !data.clash.rows.some((y) => y.key === x.key),
     ) || [];
+  const section = sections.find(([, , ids]) =>
+    (ids as readonly Page[]).includes(page),
+  )!;
   const title = pages.find((p) => p[0] === page)![1];
   return (
     <div className="shell">
@@ -606,11 +662,11 @@ function App() {
           FuckTUN
         </div>
         <nav>
-          {pages.map(([id, label, Icon]) => (
+          {sections.map(([label, Icon, [id]]) => (
             <button
               key={id}
-              aria-current={page === id ? "page" : undefined}
-              className={page === id ? "selected" : ""}
+              aria-current={section[0] === label ? "page" : undefined}
+              className={section[0] === label ? "selected" : ""}
               onClick={() => nav(id)}
             >
               <Icon />
@@ -626,6 +682,11 @@ function App() {
           </div>
           <p>{info?.port ? `127.0.0.1:${info.port}` : t("未检测到端口")}</p>
         </div>
+        {data && data.history.length > 0 && (
+          <button className="plain ft-reminder" onClick={() => nav("history")}>
+            {t("退出后不能撤销")}
+          </button>
+        )}
         <LanguagePicker />
         <small>{`v${version}`} &nbsp; / &nbsp; Windows</small>
       </aside>
@@ -654,6 +715,19 @@ function App() {
             )}
           </div>
         </header>
+        {section[2].length > 1 && page !== "guide" && (
+          <div className="ft-subnav">
+            {section[2].map((id) => (
+              <button
+                key={id}
+                aria-current={id === page ? "page" : undefined}
+                onClick={() => nav(id)}
+              >
+                {t(pages.find((p) => p[0] === id)![1])}
+              </button>
+            ))}
+          </div>
+        )}
         {warning.length > 0 && (
           <p className="warn" role="alert">
             {warning.map((key) => t(key)).join(" ")}
@@ -681,6 +755,39 @@ function App() {
           </p>
         ) : (
           <>
+            {page === "home" && (
+              <Overview
+                data={data}
+                nav={nav}
+                settings={(tool) => {
+                  tab(tool);
+                  nav("rules");
+                }}
+              />
+            )}
+            {page === "guide" && (
+              <GuidedGit
+                key={data.rev}
+                data={data}
+                check={check}
+                busy={loading || checking || testing}
+                checking={checking}
+                receipt={receipt}
+                preview={(guided) =>
+                  open({ tool: "git", key: "github.com", guided })
+                }
+                verify={() => verify(data.rev)}
+                undo={() => confirm(true)}
+                nav={(p) => {
+                  if (p === "rules") tab("git");
+                  if (p === "bench") {
+                    setLabMode("official");
+                    choose("github");
+                  }
+                  nav(p);
+                }}
+              />
+            )}
             {(page === "rules" || page === "sync") && (
               <>
                 <div className="band">
@@ -1101,7 +1208,7 @@ function App() {
                 close={() => open(undefined)}
                 done={(msg) => {
                   open(undefined);
-                  scan(msg);
+                  scan(msg, undefined, edit.guided);
                 }}
               />
             )}

@@ -1,12 +1,13 @@
 # Run from a fresh pwsh process. All writes target disposable fixture files.
-param([string]$Executable='src-tauri/target/release/fucktun.exe',[switch]$SkipPublic,[switch]$VerifyTools,[switch]$VerifyGit,[switch]$VerifyHistory,[switch]$VerifyProject)
+param([string]$Executable='src-tauri/target/release/fucktun.exe',[switch]$SkipPublic,[switch]$VerifyTools,[switch]$VerifyGit,[switch]$VerifyHistory,[switch]$VerifyProject,[switch]$VerifyGuided,[string]$CaptureDir)
 $ErrorActionPreference='Stop'
+if($VerifyGuided -and (!$SkipPublic -or $VerifyProject -or $VerifyHistory -or $VerifyTools -or $VerifyGit)){throw 'Guided needs a separate -SkipPublic run'}
 if($VerifyHistory -and (!$SkipPublic -or $VerifyTools -or $VerifyGit)){throw 'VerifyHistory requires -SkipPublic and a dedicated run'}
 if($VerifyProject -and (!$SkipPublic -or $VerifyTools -or $VerifyGit -or $VerifyHistory)){throw 'VerifyProject requires -SkipPublic and a dedicated run'}
 $version=(Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw|ConvertFrom-Json).version
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
-if($VerifyGit){$env:XDG_CONFIG_HOME=$null}
+if($VerifyGit -or $VerifyGuided){$env:XDG_CONFIG_HOME=$null}
 $env:GIT_CONFIG_GLOBAL=$null
 foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(GO(ENV|PROXY|PRIVATE|NOPROXY|NOSUMDB|INSECURE|AUTH|SUMDB|FLAGS|VCS|111MODULE)$|MAVEN_|GRADLE_|JAVA_OPTS$|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$|_JAVA_OPTIONS$|PIP_|UV_|PDM_|POETRY_|WIN_PD_OVERRIDE_|CONDA_|MAMBA|NUGET|ARTIFACTS_CREDENTIALPROVIDER_|VSS_NUGET_|RESTORE(SOURCES|CONFIGFILE|ADDITIONALPROJECTSOURCES)$|DOTNET_|PNPM_CONFIG_|BUN_CONFIG_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { Remove-Item -LiteralPath ('Env:' + $key.Name) }
 $env:PIP_CONFIG_FILE=$null
@@ -33,6 +34,7 @@ if($VerifyHistory){
  $env:PATH=Join-Path $env:ProgramFiles 'Git/cmd'
  if($env:PATH.Contains(';') -or !(Test-Path -LiteralPath "$env:PATH/git.exe") -or (Test-Path -LiteralPath "$env:PATH/node.exe")){throw 'Need a Git-only PATH for the history fixture'}
 }
+if($VerifyGuided){"[http `"https://gitlab.com/`"]`n proxy =" | Add-Content "$fixture/.gitconfig"}
 if($VerifyProject){New-Item -ItemType Directory -Path "$fixture/Desktop","$fixture/Documents"|Out-Null}
 $proc=Start-Process -FilePath (Resolve-Path -LiteralPath $Executable) -WindowStyle Hidden -PassThru
 $env:PATH=$originalPath
@@ -59,10 +61,36 @@ try {
   }
   Start-Sleep -Milliseconds 650
  }
+ function Capture([string]$name){
+  if(!$CaptureDir){return}
+  if(!$SkipPublic -or !($VerifyGuided -or $VerifyProject) -or $proc.HasExited -or !$proc.MainWindowHandle){throw 'Not a synthetic window'}
+  Start-Sleep -Milliseconds 300
+  if(!('Shot' -as [type])){
+
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class Shot {
+ [DllImport("user32.dll")]public static extern bool PrintWindow(IntPtr win,IntPtr hdc, uint flags);
+ [DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr win, out RECT rect);
+ public struct RECT {public int Left,Top,Right,Bottom;}
+}
+"@
+  }
+$r=[Shot+RECT]::new()
+$null=[Shot]::GetWindowRect($proc.MainWindowHandle,[ref]$r)
+$img=[Drawing.Bitmap]::new(($r.Right-$r.Left),($r.Bottom-$r.Top))
+$graphics=[Drawing.Graphics]::FromImage($img)
+$dc=$graphics.GetHdc()
+try {if(![Shot]::PrintWindow($proc.MainWindowHandle,$dc,2)){throw 'Capture failed'}} finally {$graphics.ReleaseHdc($dc);$graphics.Dispose()}
+$img.Save((Join-Path $CaptureDir "$name.png"),[Drawing.Imaging.ImageFormat]::Png)
+$img.Dispose()
+ }
  function Save {Click '预览变更'; Click '确认写入'}
  do {
   Start-Sleep -Milliseconds 250
-  $ready=AllElements|Where-Object {$_.Current.Name -eq 'http://127.0.0.1:40123'}
+  $ready=AllElements|Where-Object {if($VerifyGuided){$_.Current.Name -eq '设置 GitHub 代理'}else{$_.Current.Name -eq 'http://127.0.0.1:40123'}}
  } until($ready -or (Get-Date) -ge $deadline)
  if(!$ready){throw 'Fixture not active'}
  if(!(AllElements|Where-Object {$_.Current.Name -like "*v$version*"})){throw 'Unexpected app version'}
@@ -71,7 +99,7 @@ try {
  Start-Sleep -Milliseconds 800
  $beforeClash=Get-Content "$dir/profiles/X.yaml" -Raw
  $before=Get-Content "$fixture/.gitconfig" -Raw
- if($VerifyTools -or $VerifyGit -or $VerifyHistory -or $VerifyProject){
+ if($VerifyTools -or $VerifyGit -or $VerifyHistory -or $VerifyProject -or $VerifyGuided){
   function Expect([string]$name,[int]$count=1){
    $until=(Get-Date).AddSeconds(12)
    do {
@@ -81,6 +109,7 @@ try {
    } while((Get-Date) -lt $until)
    throw "Evidence expected $name $count found $found"
   }
+  if($VerifyGuided){. (Join-Path $PSScriptRoot 'guided-smoke.ps1');return}
   if($VerifyProject){
    . (Join-Path $PSScriptRoot 'project-smoke.ps1')
    return
@@ -91,9 +120,9 @@ try {
     if(!$box){throw 'Missing history opt-in'}
     $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
    }
-   Click '网络实验室';Expect '本地测速历史' 2;Expect '已关闭 · 0 条'
+   Click '网络测速';Expect '本地测速历史' 2;Expect '已关闭 · 0 条'
    ToggleHistory;Expect '已开启 · 0 条';Expect '清空全部历史'
-   Click '代理规则';Click '网络实验室';Expect '已开启 · 0 条'
+   Click '开发工具';Click '代理规则';Click '网络测速';Expect '已开启 · 0 条'
    Click 'Claude Code';Click '官方基准';Expect '模拟升级'
    $rounds=AllElements|Where-Object {$_.Current.Name -eq '轮数' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox}|Select-Object -First 1
    $expand=$rounds.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
@@ -117,42 +146,42 @@ try {
    'Offline history opt-in smoke passed';return
   }
   if($VerifyGit){
-   Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
-   Click '代理规则';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
-   Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
+   Click '网络诊断';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
+   Click '开发工具';Click '代理规则';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
+   Click '网络诊断';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
    Click '变更记录';Click '撤销';Click '确认撤销';Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
-   Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
+   Click '网络诊断';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
    'Offline Git replay smoke passed';return
   }
   # The normal fixture sets XDG_CONFIG_HOME: Git stays blocked, npm can replay.
-  Click '配置检查';Expect '未复核';Expect '已阻止' 2;Click '工具复核';Expect '读回一致'
-  Click '代理规则';Click 'npm';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
-  Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
+  Click '网络诊断';Click '配置检查';Expect '未复核';Expect '已阻止' 2;Click '工具复核';Expect '读回一致'
+  Click '开发工具';Click '代理规则';Click 'npm';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
+  Click '网络诊断';Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
   Click '变更记录';Click '撤销';Click '确认撤销';Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
-  Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
+  Click '网络诊断';Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
   Click '重新扫描';Expect '已阻止' 2;Expect '未复核'
   Add-Content -LiteralPath "$fixture/.npmrc" -Value '; external'
   Click '工具复核';Expect '配置已变化，复核结果失效，请重新扫描。';Expect '未复核' 0
   Click '重新扫描';Expect '已阻止' 2;Expect '未复核'
   'Offline replay smoke passed';return
  }
- Click '编辑'; Save
+ Click '开发工具';Click '代理规则';Click '编辑'; Save
  if((Get-Content "$fixture/.gitconfig" -Raw) -notmatch '127.0.0.1:7897'){throw 'Git write'}
- Click 'Clash 联动';Click 'github.com'
+ Click '设置';Click 'Clash 联动';Click 'github.com'
  Click 'Development'
  Save
  if((Get-Content "$dir/profiles/X.yaml" -Raw) -notmatch 'DOMAIN,github.com,Development'){throw 'Clash extension write'}
  Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
  if((Get-Content "$fixture/.gitconfig" -Raw) -ne $before){throw 'Git undo'}
  if((Get-Content "$dir/profiles/X.yaml" -Raw) -cne $beforeClash){throw 'Clash undo'}
- Click '代理规则';Click 'npm';Click '编辑';Save
+ Click '开发工具';Click '代理规则';Click 'npm';Click '编辑';Save
  if((Get-Content "$fixture/.npmrc" -Raw) -notmatch 'https-proxy=http://127.0.0.1:7897'){throw 'npm write'}
  foreach($pair in @(@('pip',"$env:APPDATA/pip/pip.ini"),@('Conda',"$fixture/.condarc"),@('Cargo',"$fixture/.cargo/config.toml"),@('Yarn',"$fixture/.yarnrc.yml"))){
     Click $pair[0]; Click '编辑'; Save
     if((Get-Content $pair[1] -Raw) -notmatch 'http://127.0.0.1:7897'){throw "write: $($pair[0])"}
     Click '变更记录';Click '撤销';Click '确认撤销'
     if(Test-Path $pair[1]){throw "undo: $($pair[0])"}
-    Click '代理规则'
+    Click '开发工具';Click '代理规则'
  }
  $pnDir=Join-Path $env:XDG_CONFIG_HOME 'pnpm'
  New-Item -ItemType Directory -Force -Path $pnDir | Out-Null
@@ -185,7 +214,7 @@ try {
  $beforeE4=(Get-FileHash -LiteralPath $e4Files).Hash -join ','
  $beforeE3=(Get-FileHash -LiteralPath $e3Files).Hash -join ','
  $beforePython=(Get-FileHash -LiteralPath $pythonFiles).Hash -join ','
- Click '软件源中心'; Click '重新扫描'
+ Click '开发工具';Click '软件源中心'; Click '重新扫描'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  foreach($label in @('config.yaml','.bunfig.toml','pnpm 10 · 源候选','pnpm 11 / 12 · 源候选','Bun 1.5 · 源候选','与 npm 默认源不同。')){if($labels -notcontains $label){throw "Missing JS source: $label"}}
  if(!($labels -match '用户级单一默认索引.*只读候选')){throw 'Missing uv single default candidate'}
@@ -229,7 +258,7 @@ try {
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  if(!($labels -match 'npmmirror 镜像') -or ($labels -match 'npm 官方源') -or !($labels -match '2.1.357 → 2.1.358')){throw 'Expected only mirror upgrade'}
  if((Get-Content "$fixture/.npmrc" -Raw) -cne $mirror){throw 'Bench modified user config'}
- Click '软件源中心'; Click '切换默认源'; Click '预览变更'
+ Click '开发工具';Click '软件源中心'; Click '切换默认源'; Click '预览变更'
  if(!(AllElements|Where-Object {$_.Current.Name -match '项目可覆盖。上次扫描：换源可能影响 pnpm 10；pnpm 11/12、Bun 有独立配置'})){throw 'Route review masked registry sharing'}
  Click '返回编辑'; Click '取消'; Click '追加镜像直连'; Save
  $bypass=Get-Content "$fixture/.npmrc" -Raw
@@ -244,7 +273,7 @@ try {
  if((Get-Content $pnFile) -ne 'registry: https://registry.npmmirror.com/' -or (Get-Content $bunFile -Raw) -notmatch 'registry.npmjs.org'){throw 'JS files changed'}
  '[install.scopes]', 'ftprivate="https://ftprivate.invalid/"' |Set-Content $bunFile
  'registry: https://ftprivate.invalid/'|Set-Content $pnFile
- Click '软件源中心'; Click '重新扫描'
+ Click '开发工具';Click '软件源中心'; Click '重新扫描'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  if(($labels -match 'ftprivate') -or @($labels|Where-Object {$_ -eq '待核对'}).Count -lt 2){throw 'JS private source protection'}
  $pipFile=Join-Path $env:APPDATA 'pip/pip.ini'
@@ -253,7 +282,7 @@ try {
  $condaBefore="channels:`n  - https://repo.anaconda.com/pkgs/main/`n"
  Set-Content -LiteralPath $pipFile -Value $pipBefore -NoNewline
  Set-Content -LiteralPath $condaFile -Value $condaBefore -NoNewline
- Click '软件源中心';Click '重新扫描'
+ Click '开发工具';Click '软件源中心';Click '重新扫描'
  Click '切换全局索引';Save
  if((Get-Content $pipFile -Raw) -cne $pipBefore.Replace('pypi.org','pypi.tuna.tsinghua.edu.cn')){throw 'pip source switch'}
  $labels=AllElements | ForEach-Object {$_.Current.Name}
@@ -273,7 +302,7 @@ try {
  'GOPRIVATE=ftprivate.invalid' |Add-Content $goFile
  'systemProp.https.proxyPassword=ftprivate' |Add-Content $gradleFile
  '<settings><servers><server><password>ftprivate</password></server></servers></settings>' |Set-Content $mvnFile
- Click '软件源中心'; Click '重新扫描'
+ Click '开发工具';Click '软件源中心'; Click '重新扫描'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  if($labels -match 'ftprivate|goproxy.cn|maven.aliyun.com|HTTPS 声明了本机代理及排除列表'){throw 'E3 private data or stale evidence'}
  if($labels -match 'api.nuget.org|独立 .mambarc'){throw 'E4 stale public data'}
@@ -285,11 +314,11 @@ try {
  if($labels -notcontains '2 个工具' -or $labels -match 'ftprivate'){throw 'Private .NET review or redaction'}
  Click '变更记录';Click '撤销';Click '确认撤销'
  if(Test-Path "$fixture/.npmrc"){throw 'npm proxy undo'}
- Click '临时终端'
+ Click '设置';Click '临时终端'
  if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  foreach($label in @('pdm','mamba','micromamba','mvn','gradle')){if($labels -cnotcontains $label){throw "Missing terminal tool: $label"}}
- Click '网络实验室'; Click 'Claude Code'
+ Click '网络测速'; Click 'Claude Code'
  if(!(AllElements|Where-Object {$_.Current.Name -eq '开始对照测速' -and !$_.Current.IsEnabled})){throw 'No silent fallback from current registry'}
  Click '隔离冷安装'; Click '双源对照'
  if(!(AllElements|Where-Object {$_.Current.Name -match 'npmmirror 镜像'})){throw 'Missing npm mirror comparison'}
