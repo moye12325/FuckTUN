@@ -14,13 +14,15 @@ S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护
 
 实验室：[设计](LAB-V041.md)、[测试明细与流量](overnight/2026-12-28/TEST-RESULTS.md)。**不要重跑公开 npm 下载**。Node 22.22.3 / npm 10.9.8 是目前唯一跑过隔离请求保护的组合，换版本先补回环和拒绝用例。`scripts/smoke.ps1 -SkipPublic` 可离线验收到 Git 取消之前。v0.4.0 发布说明已添加旧冷安装警示，未换包。
 
-本地 v0.4.1 解压验收通过，见[验收进度](overnight/2026-12-28/MORNING-REPORT.md)。下一批验证 Git/npm 用户层声明、受限工具回放和冲突，不能据此推断首跳。
+[v0.4.1](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1) 随 [#13](https://github.com/moye12325/FuckTUN/pull/13) 合入 `d8947e4` 后已发布；[主线 CI](https://github.com/moye12325/FuckTUN/actions/runs/52234434106)、本地独立解压及两项附件摘要核对通过。见[验收进度](overnight/2026-12-28/MORNING-REPORT.md)。
+
+当前在 `feat/evidence` 工作树推进 [#14](https://github.com/moye12325/FuckTUN/issues/14)：Git/npm 用户层声明、写入/撤销字节回读和离线工具子集回放。配置不等于实际首跳或 Clash 出站，保持未知。[#15](https://github.com/moye12325/FuckTUN/pull/15) 首轮独立评审八项修复后复审和离线回归通过，合并前核对最新 CI。下一批 `feat/lab-paths`。
 
 `feat/v041-lab` [#11](https://github.com/moye12325/FuckTUN/issues/11)：当前 npm 源保持不变对照、Claude Code 升级模拟和可比性；不要把隔离升级当本机全局升级。未验证出站保持未知。
 
 ## 换窗口或网络中断时
 
-1. 在仓库执行 `git worktree list`、`git status -sb`、`git log -6 --oneline --all`、`git diff --stat`。若主目录只有旧提交，先看 `feat/v041-lab` 所在工作树。保留未提交修改，不自动 reset/clean。核对已勾选任务与真实代码、测试。
+1. 在仓库执行 `git worktree list`、`git status -sb`、`git log -6 --oneline --all`、`git diff --stat`。若主目录只有旧提交，先看 `feat/evidence` 所在工作树。保留未提交修改，不自动 reset/clean。核对已勾选任务与真实代码、测试。
 2. 在含 node_modules 和 Rust 缓存的工作树执行以下 PowerShell 命令。缺依赖时记录阻塞，联网后再装；不要为了通过检查关闭 TLS。GNU 环境如需要先把本机 MinGW bin 放在进程 PATH 前面。测试版本固定以 lock 文件为准。
 
 ```powershell

@@ -15,3 +15,9 @@ E4 双家族只读解析已集成。E5 补充独立评审发现的遗漏，待�
 10:24：旧版已补发布说明，未换附件。v0.4.1 处理复核意见，Node 39 项通过、Rust 80 项通过（4 忽略）。以最终代码重新构建再独立验收。并行 pnpm/uv、Clash 和历史仅为忽略目录的离线研究，不算交付。
 
 13:37：服务中断后以文件和进程复核，未把间隔算作测试。第二轮评审所提的扫描、撤销与测速互斥、平台完整性、能力描述和中位数均已修复并由独立评审放行。v0.4.1 本地 ZIP 在解压目录复测通过。先查 PR 和 CI，再决定合并。随后接入 Git/npm 证据层；pnpm/uv 研究未验完。
+
+14:13：[#13](https://github.com/moye12325/FuckTUN/pull/13) 与[主线 CI](https://github.com/moye12325/FuckTUN/actions/runs/52234434106) 通过，`d8947e4` 已发布为 [v0.4.1](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1)，远端 ZIP 与校验文件摘要均匹配本地。不再重发或重复公开下载。Git/npm 证据层在 `feat/evidence` 开发，完整离线旧版流程冒烟通过，新页面专项尚待独立验收。
+
+14:36：`feat/evidence` Git/npm 检查通过本地离线回归、两个专项 UIA 和 5 项固定 CLI 夹具，[截图](../../EVIDENCE.md)已核对。首轮独立评审遇服务限流，重新分配；仍须复核与 CI。后续优先修正 Git trace 尝试≠首跳，再接 pnpm 共享影响、uv 与本地历史，禁止按时间窗口关联无关连接。
+
+14:55：GitHub 已恢复。[#15](https://github.com/moye12325/FuckTUN/pull/15) 首轮独立评审的八项问题均已修复，静态复审及 3 组离线桌面通过；等待最新提交 CI。下一批路径证据收紧与合成实验在 `feat/lab-paths`，尚未发布。

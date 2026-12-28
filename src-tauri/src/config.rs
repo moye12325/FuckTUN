@@ -28,7 +28,15 @@ mod tests {
         ] {
             assert!(row("git.lab.internal", v, true).editable);
         }
-        assert!(row("noproxy", "localhost,*.lab.internal", true).editable);
+        assert!(!row("noproxy", "localhost,*.lab.internal", true).editable);
+        assert!(
+            row(
+                "noproxy",
+                "localhost,127.0.0.1,registry.npmmirror.com",
+                true
+            )
+            .editable
+        );
         for v in [
             "http://proxy.internal:8080",
             "https://192.168.1.2:443",
@@ -68,6 +76,26 @@ mod tests {
             assert!(!scan.conda.rows[0].editable);
             let json = serde_json::to_string(&scan).unwrap();
             assert!(!json.contains("private-prefix") && !json.contains("proxy.internal"));
+            assert!(!json.contains("private.example.invalid"));
+            assert!(json.contains("github.com"));
+            let request = |tool: &str, key: &str, value: Option<&str>| Request {
+                tool: tool.into(),
+                key: key.into(),
+                value: value.map(String::from),
+                rev: 0,
+            };
+            assert!(scan.preview(request("npm", "noproxy", None)).is_err());
+            for r in [
+                request("npm", "mirror-bypass", None),
+                request("git", "private.example.invalid", Some("")),
+            ] {
+                let (c, v) = scan.preview(r).unwrap();
+                assert!(!serde_json::to_string(&v)
+                    .unwrap()
+                    .contains("private.example.invalid"));
+                assert!(!c.label.contains("private.example.invalid"));
+                assert!(c.after.contains("private.example.invalid"));
+            }
             return;
         }
         let tmp = tempfile::tempdir().unwrap();
@@ -76,14 +104,22 @@ mod tests {
             "proxy_servers:\n  https: http://proxy.internal:8080\n",
         )
         .unwrap();
+        fs::write(tmp.path().join(".gitconfig"), "[http \"https://private.example.invalid/\"]\n proxy = http://127.0.0.1:23\n[http \"https://github.com/\"]\n proxy =\n").unwrap();
+        fs::write(tmp.path().join(".npmrc"), "registry=https://registry.npmmirror.com/\nproxy=http://127.0.0.1:23\nnoproxy=private.example.invalid,localhost\n").unwrap();
         let exe = env::current_exe().unwrap();
+        let git_dir = env::split_paths(&env::var_os("PATH").unwrap())
+            .find(|path| path.join("git.exe").is_file())
+            .unwrap();
         for key in [None, Some("CONDA_PREFIX"), Some("VIRTUAL_ENV")] {
             let mut child = Command::new(&exe);
             child
                 .args(["--exact", std::thread::current().name().unwrap()])
                 .current_dir(tmp.path())
                 .env_clear()
-                .env("PATH", exe.ancestors().nth(2).unwrap()) // WebView2Loader.dll
+                .env(
+                    "PATH",
+                    env::join_paths([exe.ancestors().nth(2).unwrap(), git_dir.as_path()]).unwrap(),
+                ) // WebView2Loader.dll
                 .env("SystemRoot", env::var_os("SystemRoot").unwrap())
                 .env("GIT_CONFIG_NOSYSTEM", "1")
                 .env("FT_TEST_HOME", tmp.path())
@@ -191,8 +227,15 @@ fn guard_git(path: &Path, xdg: &Path, host: &str) -> Result<()> {
         if !out.status.success() {
             return Err("无法解析 Git 引用，请检查后重试".into());
         }
-        Ok(String::from_utf8_lossy(&out.stdout)
-            .split_terminator('\0')
+        let names = String::from_utf8_lossy(&out.stdout);
+        let keys = names.split_terminator('\0');
+        if keys
+            .clone()
+            .any(|k| k.starts_with("includeif.") && k.ends_with(".path"))
+        {
+            return Err("Git 含条件引用，无法排除其他仓库的冲突。请在 Git 中核对。".into());
+        }
+        Ok(keys
             .filter(|k| proxy_domain(k).as_deref() == Some(host))
             .count())
     };
@@ -265,6 +308,12 @@ fn safe_list(s: &str) -> bool {
 fn safe(key: &str, s: &str) -> bool {
     if key == "noproxy" {
         safe_list(s)
+            && s.split(',').all(|host| {
+                matches!(
+                    host.trim(),
+                    "localhost" | "127.0.0.1" | "registry.npmjs.org" | "registry.npmmirror.com"
+                )
+            })
     } else {
         safe_proxy(s)
     }
@@ -279,14 +328,17 @@ fn git_list(path: &Path) -> Result<Vec<(String, String)>> {
     if !out.status.success() {
         return Err("Git 配置解析失败".into());
     }
-    Ok(String::from_utf8(out.stdout)
+    String::from_utf8(out.stdout)
         .map_err(|_| "Git 配置非 UTF-8")?
         .split_terminator('\0')
         .map(|s| {
             let (k, v) = s.split_once('\n').unwrap_or((s, ""));
-            (k.to_owned(), v.to_owned())
+            if k.ends_with(".proxy") && !s.contains('\n') {
+                return Err("Git 代理裸键含义不明确，请先在原工具核对".into());
+            }
+            Ok((k.to_owned(), v.to_owned()))
         })
-        .collect())
+        .collect()
 }
 fn proxy_domain(k: &str) -> Option<String> {
     let lower = k.to_ascii_lowercase();
@@ -405,7 +457,25 @@ pub struct Change {
     pub label: String,
 }
 impl Change {
+    pub fn validate(&self) -> Result<()> {
+        if self.after.len() > 4_194_304
+            || self.after.contains('\0')
+            || self.after.starts_with('\u{feff}')
+        {
+            return Err("变更结果超过 4 MiB 或编码不受支持，无法安全回读。".into());
+        }
+        Ok(())
+    }
+    pub fn matches(&self, undo: bool) -> bool {
+        let target = if undo {
+            self.before.as_ref()
+        } else {
+            Some(&self.after)
+        };
+        read(&self.file).is_ok_and(|s| s.as_ref() == target)
+    }
     pub fn write(&self, undo: bool) -> Result<()> {
+        self.validate()?;
         let (expected, next) = if undo {
             (Some(&self.after), self.before.as_ref())
         } else {
@@ -463,13 +533,20 @@ fn source(tool: &str) -> Result<Source> {
     if let Some(s) = &base {
         match tool {
             "git" => {
-                for (k, v) in git_list(&path)? {
+                let entries = git_list(&path)?;
+                if read(&path)? != base {
+                    return Err("扫描时 Git 文件发生变化，请重新扫描。".into());
+                }
+                for (k, v) in entries {
                     if let Some(h) = proxy_domain(&k) {
                         rows.push(row(&h, &v, true))
                     } else if k == "http.proxy" {
                         rows.push(row("*", &v, false))
                     } else if k.ends_with(".proxy")
-                        || k.ends_with(".insteadof")
+                        || k.starts_with("remote.")
+                        || k.starts_with("url.")
+                        || k.starts_with("http.")
+                            && (k.ends_with(".extraheader") || k.ends_with(".proxyauthmethod"))
                         || k.ends_with(".path") && k.starts_with("include")
                     {
                         rows.push(row("其他作用域 / 引用或重写", "受保护", false))
@@ -526,9 +603,56 @@ fn load(tool: &str) -> Source {
         rows: vec![],
     })
 }
+fn version_label(output: &str) -> &str {
+    let raw = output.trim_end_matches(['\r', '\n']);
+    let Some(version) = raw.strip_prefix("git version ") else {
+        return "";
+    };
+    let (base, build) = version.split_once(".windows.").unwrap_or((version, "0"));
+    let numeric = |s: &str| !s.is_empty() && s.len() <= 5 && s.bytes().all(|b| b.is_ascii_digit());
+    if base.split('.').count() == 3 && base.split('.').all(numeric) && numeric(build) {
+        raw
+    } else {
+        ""
+    }
+}
+fn preset_domain(key: &str) -> bool {
+    matches!(key, "github.com" | "gitlab.com" | "gitee.com")
+}
+// Keep exact user keys in memory for collision checks, not in scan IPC.
+fn public_git<S: serde::Serializer>(
+    source: &Source,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    let mut rows = Vec::new();
+    let mut hidden = 0;
+    for row in &source.rows {
+        if domain(&row.key) && !preset_domain(&row.key) {
+            hidden += 1;
+        } else {
+            rows.push(row.clone());
+        }
+    }
+    if hidden > 0 {
+        rows.push(Row {
+            key: "自定义域名（已隐藏）".into(),
+            value: format!("{hidden} 项 · 输入精确域名编辑"),
+            editable: false,
+        });
+    }
+    Source {
+        rows,
+        error: source.error.clone(),
+        path: PathBuf::new(),
+        base: None,
+    }
+    .serialize(serializer)
+}
 #[derive(Serialize)]
 pub struct Scan {
+    evidence: evidence::Plan,
     sources: Vec<crate::sources::Entry>,
+    #[serde(serialize_with = "public_git")]
     git: Source,
     npm: Source,
     pip: Source,
@@ -549,7 +673,9 @@ impl Scan {
         let git_version = git()
             .arg("--version")
             .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| version_label(&String::from_utf8_lossy(&o.stdout)).to_owned())
             .unwrap_or_default();
         let git_context = git()
             .args([
@@ -573,6 +699,7 @@ impl Scan {
                 }
             })
             .unwrap_or_else(|_| "请安装 Git for Windows".into());
+        let git = load("git");
         let npm = load("npm");
         let pip = load("pip");
         let conda = load("conda");
@@ -581,7 +708,8 @@ impl Scan {
         Self {
             sources: crate::sources::scan(&npm, &pip, &conda, &cargo, &yarn),
             installed: crate::session::installed(),
-            git: load("git"),
+            evidence: evidence::Plan::new(&git, &npm, evidence::layers()),
+            git,
             npm,
             pip,
             conda,
@@ -656,7 +784,11 @@ impl Scan {
             if val.is_some() {
                 return Err("不接受自定义源地址".into());
             }
-            let p = crate::sources::change(&r.tool, src, key)?;
+            let mut p = crate::sources::change(&r.tool, src, key)?;
+            if p.key == "noproxy" && !safe("noproxy", &p.to) {
+                p.from = Some("已有排除项（已隐藏）".into());
+                p.to = "保留原列表，追加 registry.npmmirror.com".into();
+            }
             let label = format!("{} · {}", r.tool, p.key);
             return Ok((
                 Change {
@@ -713,11 +845,21 @@ impl Scan {
         if old == after || before.map(|x| x.value.as_str()) == val {
             return Err("规则已一致，无需写入".into());
         }
-        let label = format!("{} · {}", r.tool, key);
+        let label = if r.tool == "git" && !preset_domain(key) {
+            "git · 自定义域名（已隐藏）".to_owned()
+        } else {
+            format!("{} · {}", r.tool, key)
+        };
         let preview = Preview {
             label: label.clone(),
             from: before.map(|x| x.value.clone()),
-            to: r.value,
+            to: r.value.map(|v| {
+                if key == "noproxy" && !safe(key, &v) {
+                    "自定义排除列表（确认后隐藏，后续请在原文件编辑）".into()
+                } else {
+                    v
+                }
+            }),
             file: src
                 .path
                 .file_name()
@@ -774,4 +916,66 @@ fn external_alias_is_not_overridden() {
     assert!(guard_git(&file, &xdg, "github.com").is_ok());
     fs::write(&xdg, key).unwrap();
     assert!(guard_git(&file, &xdg, "github.com").is_err());
+}
+
+pub mod evidence;
+
+#[test]
+fn inactive_conditions_are_not_proof_of_absence() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("config");
+    let xdg = dir.path().join("xdg");
+    let extra = dir.path().join("extra");
+    let condition = "[includeIf \"gitdir:Z:/fixture-never-active/\"]\n path = other\n";
+    fs::write(
+        dir.path().join("other"),
+        "[http \"https://github.com/\"]\nproxy =\n",
+    )
+    .unwrap();
+    fs::write(&file, "[include]\npath=extra\n").unwrap();
+    fs::write(&extra, "[user]\nname=Test\n").unwrap();
+    assert!(guard_git(&file, &xdg, "github.com").is_ok());
+    fs::write(&xdg, condition).unwrap();
+    assert!(guard_git(&file, &xdg, "github.com").is_err());
+    fs::write(&xdg, "").unwrap();
+    fs::write(&extra, condition).unwrap();
+    assert!(guard_git(&file, &xdg, "github.com").is_err());
+    fs::write(&file, condition).unwrap();
+    assert!(guard_git(&file, &xdg, "github.com").is_err());
+}
+
+#[test]
+fn unreadable_change_never_replaces_a_valid_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("fixture");
+    let base = "x".repeat(4_194_304);
+    fs::write(&file, &base).unwrap();
+    for after in [
+        format!("{base}x"),
+        "abc\0def".into(),
+        "\u{feff}invalid".into(),
+    ] {
+        let c = Change {
+            file: file.clone(),
+            before: Some(base.clone()),
+            after,
+            label: "fixture".into(),
+        };
+        assert!(c.write(false).is_err());
+        assert_eq!(read(&file).unwrap().as_ref(), Some(&base));
+    }
+}
+
+#[test]
+fn never_echo_arbitrary_version_output() {
+    let valid = "git version 2.55.0.windows.3";
+    assert_eq!(version_label(valid), valid);
+    for invalid in [
+        "git version secret",
+        "git version 1.2.3-private",
+        "git version 1.2.3\nprivate",
+        "git version 12",
+    ] {
+        assert!(version_label(invalid).is_empty());
+    }
 }

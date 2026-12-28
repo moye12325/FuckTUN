@@ -1,0 +1,66 @@
+Windows x64 | Node v22.22.3 | Git 2.55.0.windows.3 | npm 10.9.8
+OK   G01 absent miss/miss
+OK   G02 global A/A
+OK   G03 explicit empty empty/empty
+OK   G04 bare empty/empty
+OK   G05 broken error:128/error:128
+OK   G06 host vs later generic B/A
+OK   G07 path vs host C/D
+OK   G08 empty override A/empty
+OK   G09 duplicate C/A
+OK   G10 other path/scheme A/A
+OK   G11 include auto B/B
+OK   G12 include off A/A
+OK   G13 global auto A/A
+OK   G14 global include on B/B
+OK   G15 missing include miss/miss
+OK   G16 transport env only miss/miss
+OK   G17 transport env + file A/A
+OK   G18 config env C/C
+OK   G19 global only A/A
+OK   G20 command override D/D
+OK   G21 env per host B/A
+OK   G22 stdin file only A/A
+OK   G23 unrelated miss/miss
+OK   G24 file auto A/A
+OK   G25 file include on B/B
+OK   G26 missing but masked A/A
+OK   G27 condition yes B/B
+OK   G28 condition no A/A
+OK   G29 specific vs generic CLI B/D
+OK   G30 empty env empty/empty
+OK   G31 stdin no include A/A
+OK   G32 empty under transport env empty/empty
+OK   G33 unrelated subpath A/A
+OK   G34 pinned stdin B/A
+OK   N01 global file G/null/null/empty/undef
+OK   N02 user U/A/B/old/S
+OK   N03 project P/A/C/old/T
+OK   N04 global mode U/A/B/old/S
+OK   N05 config env E/C/D/env/Z
+OK   N06 CLI C/C/D/env/Z
+OK   N07 transport env only G/null/null/empty/undef
+OK   N08 transport env + file U/A/B/old/S
+OK   N09 proxy only G/A/null/empty/undef
+OK   N10 noproxy array pair
+OK   N11 noproxy scalar pair
+OK   N12 noproxy empty empty
+OK   N13 scope only S
+OK   N14 registry only U
+OK   N15 env empty U
+OK   N16 proxy empty empty
+OK   N17 no scope undef
+OK   N18 noproxy absent empty
+OK   N19 NO_PROXY empty
+OK   N20 no_proxy empty
+OK   N21 config no_proxy old
+OK   N22 location user P
+OK   N23 append exclusion U/A/B/appended/S
+OK   N24 masked append env
+OK   N25 redirected rc R
+OK   N26 pinned rc U
+OK   N27 config env vs scope S
+OK   N28 https only G/null/B/empty/undef
+OK   N29 pinned before U/A/B/old
+OK   N30 pinned after U/A/B/appended
+queries=98 failed_cases=0

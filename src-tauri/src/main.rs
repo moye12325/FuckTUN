@@ -19,18 +19,19 @@ struct Manager {
     pending: Option<(Change, Request)>,
     undo: Vec<Change>,
     rev: u64,
+    serial: u64,
 }
 static STATE: Mutex<Manager> = Mutex::new(Manager {
     snapshot: None,
     pending: None,
     undo: vec![],
     rev: 0,
+    serial: 0,
 });
 #[tauri::command]
 fn scan() -> Result<serde_json::Value> {
     let mut m = STATE.lock().map_err(|_| "请重新启动")?;
-    m.rev += 1;
-    m.pending = None;
+    m.invalidate();
     let snapshot = Scan::get(
         m.rev,
         m.undo.iter().rev().map(|v| v.label.clone()).collect(),
@@ -44,8 +45,14 @@ fn hit(host: String) -> Result<Option<String>> {
     let m = STATE.lock().map_err(|_| "请重启")?;
     Ok(m.snapshot.as_ref().and_then(|s| s.info.hit(&host)))
 }
+#[derive(serde::Serialize)]
+struct Confirmation {
+    #[serde(flatten)]
+    view: Preview,
+    token: u64,
+}
 #[tauri::command]
-fn preview(request: Request) -> Result<Preview> {
+fn preview(request: Request) -> Result<Confirmation> {
     let mut m = STATE.lock().map_err(|_| "请重启")?;
     m.pending = None;
     let (change, view) = m
@@ -53,39 +60,86 @@ fn preview(request: Request) -> Result<Preview> {
         .as_ref()
         .ok_or("请重新扫描")?
         .preview(request.clone())?;
-    m.pending = Some((change, request));
-    Ok(view)
+    let token = m.stage(change, request)?;
+    Ok(Confirmation { view, token })
 }
 #[tauri::command]
-fn apply(rev: u64) -> Result<()> {
+fn apply(rev: u64, token: u64) -> Result<bool> {
     let mut m = STATE.lock().map_err(|_| "请重启")?;
-    if m.rev != rev {
-        return Err("快照已过期".into());
-    }
-    let (c, t) = m.pending.take().ok_or("请重新预览")?;
+    let (c, t) = m.take_confirmed(rev, token)?;
     let (fresh, _) = m.snapshot.as_ref().ok_or("请重新扫描")?.preview(t)?;
     if c.after != fresh.after || c.file != fresh.file {
         return Err("预览已过期".into());
     }
     c.write(false)?;
-    m.undo.push(c);
-    if m.undo.len() > 20 {
-        m.undo.remove(0);
+    Ok(m.record(c))
+}
+impl Manager {
+    fn invalidate(&mut self) {
+        self.pending = None;
+        self.snapshot = None;
+        self.rev += 1;
     }
-    m.snapshot = None;
-    Ok(())
+    fn stage(&mut self, c: Change, req: Request) -> Result<u64> {
+        c.validate()?;
+        self.serial += 1;
+        self.pending = Some((c, req));
+        Ok(self.serial)
+    }
+    fn take_confirmed(&mut self, rev: u64, token: u64) -> Result<(Change, Request)> {
+        if self.rev != rev || self.serial != token {
+            return Err("快照或预览已过期，请重新预览。".into());
+        }
+        self.pending.take().ok_or("请重新预览".into())
+    }
+    fn undo_at(&mut self, rev: u64) -> Result<bool> {
+        if self.rev != rev || self.snapshot.is_none() {
+            return Err("请重新扫描，再确认撤销。".into());
+        }
+        self.revert()
+    }
+    fn record(&mut self, c: Change) -> bool {
+        let matched = c.matches(false);
+        self.undo.push(c);
+        if self.undo.len() > 20 {
+            self.undo.remove(0);
+        }
+        self.invalidate();
+        matched
+    }
+    fn revert(&mut self) -> Result<bool> {
+        let c = self.undo.last().ok_or("没有可撤销的操作")?;
+        c.write(true)?;
+        let matched = c.matches(true);
+        self.undo.pop();
+        self.invalidate();
+        Ok(matched)
+    }
+    fn replay_plan(&self, rev: u64) -> Result<config::evidence::Plan> {
+        self.snapshot
+            .as_ref()
+            .filter(|s| s.rev == rev && self.rev == rev)
+            .ok_or("快照已过期，请重新扫描。")?
+            .replay_plan()
+    }
 }
 #[tauri::command]
-fn undo(rev: u64) -> Result<()> {
+fn undo(rev: u64) -> Result<bool> {
     let mut m = STATE.lock().map_err(|_| "请重启")?;
-    if m.rev != rev {
-        return Err("请刷新".into());
-    }
-    m.undo.last().ok_or("没有可撤销的操作")?.write(true)?;
-    m.undo.pop();
-    m.pending = None;
-    m.snapshot = None;
-    Ok(())
+    m.undo_at(rev)
+}
+#[tauri::command]
+async fn verify(rev: u64) -> Result<[&'static str; 3]> {
+    tauri::async_runtime::spawn_blocking(move || {
+        static VERIFY: Mutex<()> = Mutex::new(());
+        let _guard = VERIFY.try_lock().map_err(|_| "工具复核正在进行中。")?;
+        let prepare = || STATE.lock().map_err(|_| "请重启")?.replay_plan(rev);
+        let result = prepare()?.check();
+        prepare()?;
+        Ok(result)
+    })
+    .await
+    .map_err(|_| "工具复核中断。")?
 }
 #[tauri::command]
 fn lab_ticket() -> u32 {
@@ -110,6 +164,7 @@ fn main() {
             preview,
             apply,
             undo,
+            verify,
             lab_ticket,
             benchmark,
             cancel,
@@ -134,4 +189,65 @@ fn local_scan() {
     );
     assert!(v["info"]["port"].is_number());
     assert!(v["git"].get("base").is_none());
+}
+
+#[test]
+fn no_replay_after_invalidation_or_without_a_scan() {
+    let m = Manager {
+        rev: 2,
+        ..Manager::default()
+    };
+    assert!(m.replay_plan(1).is_err());
+    assert!(m.replay_plan(2).is_err());
+}
+#[test]
+fn external_edit_after_write_keeps_undo_but_cannot_overwrite() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("fixture");
+    let c = Change {
+        file: file.clone(),
+        before: None,
+        after: "ok".into(),
+        label: "test".into(),
+    };
+    c.write(false).unwrap();
+    std::fs::write(&file, "external").unwrap();
+    let mut m = Manager::default();
+    assert!(!m.record(c));
+    assert_eq!(m.rev, 1);
+    assert_eq!(m.undo.len(), 1);
+    assert!(m.revert().is_err());
+    assert_eq!(m.undo.len(), 1);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "external");
+    std::fs::write(&file, "ok").unwrap();
+    assert!(m.undo_at(0).is_err());
+    assert!(m.undo_at(1).is_err());
+    assert_eq!(m.revert(), Ok(true));
+    assert_eq!(m.rev, 2);
+    assert!(m.undo.is_empty());
+    assert!(!file.exists());
+}
+#[test]
+fn confirmation_cannot_apply_another_preview() {
+    let mut m = Manager::default();
+    let stage = |m: &mut Manager, name: &str| {
+        let c = Change {
+            file: name.into(),
+            before: None,
+            after: "ok".into(),
+            label: name.to_string(),
+        };
+        let req = serde_json::from_value(
+            serde_json::json!({"tool":"npm","key":"proxy","value":null,"rev":0}),
+        )
+        .unwrap();
+        m.stage(c, req).unwrap()
+    };
+    let first = stage(&mut m, "a");
+    let second = stage(&mut m, "b");
+    assert_ne!(first, second);
+    assert!(m.take_confirmed(0, first).is_err());
+    assert!(m.take_confirmed(1, second).is_err());
+    assert_eq!(m.take_confirmed(0, second).unwrap().0.label, "b");
+    assert!(m.take_confirmed(0, second).is_err());
 }

@@ -1,0 +1,75 @@
+.evidence {
+  display: grid;
+  gap: 16px;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.evidence .band {
+  flex-wrap: wrap;
+}
+.evidencePath {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.evidenceGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.evidenceGrid .hubItem {
+  align-items: stretch;
+  padding: 18px;
+}
+.evidenceGrid h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+.evidenceGrid dl {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 2px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.evidenceGrid dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.evidenceGrid dt {
+  flex: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+.evidenceGrid dd {
+  margin: 0;
+  text-align: right;
+  font-size: 13px;
+}
+.evidenceGrid [data-result="match"] {
+  color: var(--lime);
+}
+.evidenceGrid [data-result="mismatch"],
+.evidenceGrid [data-result="blocked"] {
+  color: #ffad84;
+}
+.evidenceScope p,
+.evidenceGrid p {
+  margin: 0;
+}
+.evidenceGrid p b {
+  color: #e3e8e9;
+  margin-right: 8px;
+}
+.evidenceScope {
+  display: grid;
+  gap: 4px;
+}
+@container (width < 690px) {
+  .evidenceGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

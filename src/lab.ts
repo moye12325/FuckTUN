@@ -34,14 +34,18 @@ export function labCases(
 }
 
 // Render state alone cannot arbitrate two actions in the same event turn.
+type ActivityKind = "scan" | "bench" | "verify";
 export class Activity {
-  private current?: "scan" | "bench";
-  begin(kind: "scan" | "bench") {
+  get active() {
+    return this.current !== undefined;
+  }
+  private current?: ActivityKind;
+  begin(kind: ActivityKind) {
     if (this.current) return false;
     this.current = kind;
     return true;
   }
-  end(kind: "scan" | "bench") {
+  end(kind: ActivityKind) {
     if (this.current === kind) this.current = undefined;
   }
 }

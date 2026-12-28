@@ -20,6 +20,8 @@
 
 [Claude Code 真实窗口](../../images/upgrade.png)：同一 npm 官方源、Windows x64，2.1.357 → 2.1.358。直连参数组单次升级 29.24 秒（另准备 30.47 秒）；本地代理参数组升级超时（120 秒上限）。样本不完整，不排名；不是有无软件实测，也不能证明经过 Clash。保留失败，不补样。
 
-## 13:37 · v0.4.1 本地候选包
+## 最新可验收 · v0.4.1 已发布
 
 `portable/v0.4.1/FuckTUN.exe` 与同级目录外的 `FuckTUN-v0.4.1-windows-x64.zip`，解压复测通过。进入软件源中心 → npm → 保持当前源测速 → 模拟升级。若入口不可用，不要为测试删除自己的配置；可选实验室官方基准。新版限制跨站跳转，修复上级 workspace 影响，npm 实验限 Node 22.22.3 / npm 10.9.8。单轮也可能超过 1 GB，公开样本来自加固前开发版，未重新下载。
+
+[v0.4.1 Windows 预览版](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1) 与[合并后 CI](https://github.com/moye12325/FuckTUN/actions/runs/52234434106) 已核对。优先用此版，不继续用 0.4.0 做 npm 冷安装。配置检查的新工具复核尚在开发，不在此包中。
