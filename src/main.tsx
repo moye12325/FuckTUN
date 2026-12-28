@@ -1,3 +1,4 @@
+import { npmPreviewHint } from "./npmPreview";
 import { refreshResult, type WriteReport } from "./evidence";
 import { version } from "../package.json";
 import React, { useState, useEffect, useRef } from "react";
@@ -161,6 +162,7 @@ function Editor({
   const clash = tool === "clash",
     exclude = host === "noproxy";
   const key = tool === "yarn" ? host : host.trim().toLowerCase();
+  const hint = npmPreviewHint(tool, key, data.sources);
   useEffect(() => {
     if (!clash) return;
     let active = true;
@@ -238,7 +240,7 @@ function Editor({
             ? "添加 Clash 前置规则"
             : `配置 ${names[tool]}`}
       </h2>
-      <p>{modes[tool]}</p>
+      <p>{hint ? `用户级 .npmrc · 项目可覆盖。上次扫描：${hint}` : modes[tool]}</p>
       {sourceAction && (
         <div className="callout">
           {tool === "pip"
@@ -246,7 +248,7 @@ function Editor({
             : tool === "conda"
               ? "只替换 .condarc 中唯一的 main 地址，不展开 defaults，不改代理或排序。请确认镜像可信度和同步状态。"
               : key === "registry"
-                ? "只改用户 .npmrc 默认 registry，pnpm、Bun 等工具可能共用这个文件，也可能有独立配置。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。"
+                ? "只改用户 .npmrc 默认 registry。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。"
                 : "只追加 noproxy，镜像域名及其子域可绕过本地代理，不改变 registry。"}
         </div>
       )}
@@ -1012,6 +1014,9 @@ function App() {
             {undo && (
               <Dialog close={() => confirm(false)}>
                 <h2>撤销最近一次写入？</h2>
+                {data.history[0] === "npm · registry" && (
+                  <p>恢复用户默认源也可能影响共用 .npmrc 的 pnpm、Bun。</p>
+                )}
                 <p>{data.history[0]} · 若文件已被外部修改，将拒绝覆盖。</p>
                 <footer>
                   <button onClick={() => confirm(false)}>取消</button>

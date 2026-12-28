@@ -25,3 +25,9 @@
 npm.cmd install --prefix src-tauri/target/js-check --ignore-scripts --bin-links=false --no-audit --no-fund pnpm@11.29.1 @pnpm/exe.win32-x64@12.31.0 @oven/bun-windows-x64@1.5.0
 node --test scripts/js-compat.probe.mjs
 ```
+
+## 用户级换源预览 · 2026-12-28
+
+[隔离记录与回放](../scripts/pnpm-research/README.md)：pnpm 10.30.3 / npm 10.9.8 共 36 次 registry 读取。合成用户 `.npmrc` 的显式公共声明能同时影响这两个版本；项目、用户文件重定向、环境及 XDG 可使结果不同。默认 pnpm `get` 会尝试委派，不能把它当另一份独立证据。
+
+[实拍](images/impact.png)中的提示由 `src/npmPreview.ts` 按上次扫描的工具、代际、层、保护状态和公共源共同判定，**不按 URL 相同推测共享**。只在用户层有明确声明时区分可能共用、另有独立配置和待核对；独立不代表不受影响。未知层、缺失、冲突或仅有默认推测不承诺生效。修改代理和排除项不复用 registry 结论。镜像的绕行告警不抹掉明确的共享源声明；XDG `.npmrc` 可能与用户路径指向同一文件，按待核对处理。独立文件变化后应重扫；不会联动编辑。没有新增 pnpm/Bun 写入口或下载实验。

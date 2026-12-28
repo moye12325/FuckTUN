@@ -1,8 +1,15 @@
 mod dotnet;
 mod ecosystem;
+mod guarded;
 mod js;
 mod mamba;
 mod python;
+#[cfg(test)]
+fn junction(link: &Path, target: &Path) {
+    let status=std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", "New-Item -ItemType Junction -Path $env:LINK -Target $env:TARGET -ErrorAction Stop | Out-Null"])
+        .env("LINK", link).env("TARGET", target).status().unwrap();
+    assert!(status.success());
+}
 #[cfg(test)]
 mod tests {
     use super::*;

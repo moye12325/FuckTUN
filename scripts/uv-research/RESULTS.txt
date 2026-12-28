@@ -1,0 +1,14 @@
+2026-12-28 | Windows x64 | PowerShell 7.6.11 | Rust GNU | uv 0.12.8
+范围：离线合成实验；只记录固定结论，不包含环境值、路径、原始设置或子进程输出。
+
+PASS  本地比对 f935ea7：config.rs 内容归一化后一致，read + Change 片段摘要通过。
+PASS  模拟迁移至 scripts/uv-research；从外部目录调用，空白父目录含空格，LF/CRLF 两种源码均通过。
+PASS  独立 -NoProfile -NonInteractive -File 调用，临时目录含中文和空格，退出 0，stderr 空，临时父目录恢复为空。
+PASS  注入合成 UV、代理和编译变量后仍通过；运行环境白名单拒绝多余变量和缺失 TEMP。
+PASS  拒绝相对路径、非空父目录、错误 uv 指纹、变更源码漂移、损坏 rlib；仅输出阶段，无原始诊断。
+
+Rust：14 通过，0 失败，0 忽略。原 12 项 + 运行环境检查 + Change::validate 回归。
+- 真实 CLI：每轮 1 次版本、8 次合成 settings。PyPI → TUNA → PyPI、TUNA → PyPI → TUNA 两组均逐步核对 URL/default，撤销后逐字节一致。
+- UV_DEFAULT_INDEX 对照：两个地址同时可见，不推断优先级；省略 default 对照为 false。
+- 受保护层、非单一声明、环境和代理、只读后端、竞争计划、身份/版本/字节漂移、回读和撤销异常均符合预期。NUL、BOM、超过 4 MiB 的结果拒绝写入，原合成文件不变。
+- 未进行真实配置、应用集成、安装、流量抓包、系统级断网或生产文件并发发布验证。

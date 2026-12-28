@@ -21,3 +21,9 @@ python scripts/python-compat.probe.py -v
 - uv：显式临时 `--config-file` 和 `pip install --show-settings`，离线模式下能看到新旧两种索引声明。`PIP_INDEX_URL` 未进入该结果；添加 `UV_DEFAULT_INDEX` 后输出中出现两个地址，不据此断言请求顺序。
 - PDM 2.30.0：`config pypi.url` 读出用户文件声明；`PDM_PYPI_URL` 可覆盖它。Poetry 2.5.3：`config repositories.upload` 能看到模拟发布仓库，但 `source show` 未列出安装源，直到增加项目源声明。
 - 以上不验证真实下载、安装顺序或出站。当前遇到活动环境、工具专属环境变量或系统层文件只提示核对，未还原项目与终端的完整优先级。
+
+## uv 单一默认索引 · 2026-12-28
+
+[隔离研究](../scripts/uv-research/README.md)在 Windows x64 用固定指纹 uv 0.12.8、显式临时配置和离线设置查询，验证 PyPI 与清华镜像双向往返及逐字节恢复。`UV_DEFAULT_INDEX` 可使两个地址同时出现，不能推断优先级。研究中的写入、回读和撤销仅针对合成临时文件，不编入应用。
+
+软件源中心只给单一 `[[index]]`、`default=true`、标准 PyPI / 清华镜像地址、无名称或名称为 `main` 的窄子集增加“用户级单一默认索引”提示。产品按解析后的 TOML 语义识别，允许换序、引号变化和注释等；比研究夹具的严格字节格式更宽，不能用作写入资格。旧字段、缺尾斜杠不提升证据；系统层、活动环境、工具环境覆盖等仍需复核。显示的是文件声明，不是执行 CLI 的结果。生产写入还需验证文件身份、并发发布及撤销期间的替换，故不开放 uv 写入、代理或下载对照。
