@@ -1,5 +1,5 @@
+use super::guarded::read;
 use super::{entry, local_dir, npm, public, Entry, Source, Vars, MIRROR, NPM};
-use crate::config::read;
 use std::{
     env,
     path::{Path, PathBuf},
@@ -56,7 +56,7 @@ impl Evidence {
                 layer,
                 match layer {
                     "共享 .npmrc" => "与 npm 共用用户文件，修改 npm 默认源可能同时影响本工具。",
-                    "XDG .npmrc" => "Bun 读取独立的 XDG 文件，可能与 npm 用户配置不同。",
+                    "XDG .npmrc" => "XDG 路径有源声明，无法确认与 npm 用户文件是否相同。",
                     _ => "工具有独立的源配置。修改 npm 的默认源不一定会同步生效。",
                 },
             ),
@@ -127,6 +127,10 @@ fn inspect(n: &Source, env: &Vars, local: Option<&Path>, xdg: Option<&Path>) -> 
     {
         return rows(Protected, Protected, Protected);
     }
+    // Reuse the npm snapshot; do not infer sharing through a redirected profile.
+    let Ok(Some(_profile)) = super::guarded::pin(home) else {
+        return rows(Protected, Protected, Protected);
+    };
     let shared = Evidence::ini(n.base.as_deref().unwrap_or_default(), "共享 .npmrc");
     let pn = xdg.map(|d| d.join("pnpm")).or_else(|| {
         local
@@ -185,6 +189,24 @@ pub(super) fn scan(n: &Source, vars: &Vars) -> [Entry; 3] {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn js_rejects_ancestor_junctions() {
+        let h = tempfile::tempdir().unwrap();
+        let home = h.path();
+        let target = home.join("other");
+        fs::create_dir_all(target.join("pnpm")).unwrap();
+        fs::write(
+            target.join("pnpm/config.yaml"),
+            format!("registry: {MIRROR}"),
+        )
+        .unwrap();
+        let link = home.join("xdg");
+        super::super::junction(&link, &target);
+        let n = source(home, &format!("registry={NPM}"));
+        let rows = inspect(&n, &Vars::new(), Some(home), Some(&link));
+        assert!(rows.iter().all(|r| r.review && r.endpoint.is_none()));
+    }
+
     use super::*;
     use std::fs;
     fn source(home: &Path, text: &str) -> Source {

@@ -46,3 +46,10 @@ PR CI `52233446434` 和合并后 Windows CI `52234434106` 成功，合并提交 
 - [协议差异](../../LAB-PATHS.md)：删除 Git trace 尝试的首跳判断。先复现空集合/失败样本仍为已核对、异常产物标识仍能得到“耗时接近”；补充错误端口、错误任务、升级固定版本、缺失身份和无效首跳标志的回归。静态独立复核通过首跳与出站边界，按两条比较建议增加返回值校验。
 - 合成模型 `rustc --edition=2021 -D warnings --test scripts/clash-research/tests.rs -o src-tauri/target/e4/clash-test.exe` 后 `--test-threads=1` 20 过，含不可唯一归因的反例。无真实控制器、无全局流量、无公网。Rust 锁定离线 101 过 / 9 忽略；前端构建、统计专项 11 过。真实 Git 浅克隆、网络重定向、curl 对端均未重跑，不能把合成模拟当真实链路。
 - 收紧后六组 Node 共 51 过、`npm.cmd run build`、`cargo build --release --locked --offline --manifest-path src-tauri/Cargo.toml` 与 `pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic` 均通过。离线流程不含真实取消、下载与控制器归因。
+
+### 共享源提示（#8 的一部分）
+
+- pnpm：新增提示测试先缺模块失败，接入后 9/9。独立 `scripts/pnpm-research/run.ps1` 回放 8 项、12 场景、2 组合成往返；此次回放不运行 CLI。历史实测版本和条件见该目录说明。
+- uv：单一声明提示先失败后通过，隔离版本实测和负控见 `scripts/uv-research/RESULTS.txt`，迁入仓库后再次以受信任工具链执行 14 项通过。未开放生产写入。
+- `node --experimental-strip-types --test scripts/*.test.mjs` 60 通过；`npm.cmd run build`、Rust `cargo test --offline --locked` 104 通过 / 9 忽略、release 构建、隔离 UIA `-SkipPublic` 均通过。桌面包含默认推断、混合共享预览、单一 uv 候选及已有写入撤销。未跑新公网下载。
+- 交叉复核后补回归：2 个 junction、2 个提示反例先红；共用 Mamba 的固定盘与父目录句柄检查后，新 JS/Python 独立文件遇重解析点退回待核对（不是所有主配置均已接入）。补 XDG 别名、上次扫描、项目覆盖、绕行前后提示一致、撤销提醒与 uv 语义/严格字节区分。独立复审通过；Rust 107 通过 / 9 忽略，Node 61 通过，前端构建、release、隔离 UIA 和[实拍](../../images/impact.png)复验通过。研究新增临时 APPDATA/pip/pip.ini 哨兵，每步验证通过，未运行下载。

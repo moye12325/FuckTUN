@@ -140,6 +140,7 @@ try {
  Click '软件源中心'; Click '重新扫描'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  foreach($label in @('config.yaml','.bunfig.toml','pnpm 10 · 源候选','pnpm 11 / 12 · 源候选','Bun 1.5 · 源候选','与 npm 默认源不同。')){if($labels -notcontains $label){throw "Missing JS source: $label"}}
+ if(!($labels -match '用户级单一默认索引.*只读候选')){throw 'Missing uv single default candidate'}
  foreach($label in @('用户 uv.toml','PDM 用户 config.toml','仅检测到发布配置','Poetry 项目安装源')){if($labels -notcontains $label){throw "Missing Python source: $label"}}
  foreach($label in @('用户 go/env','用户 settings.xml','用户 gradle.properties','https://goproxy.cn/','https://maven.aliyun.com/repository/public/','HTTPS 声明了本机代理及排除列表。')){if($labels -notcontains $label){throw "Missing E3 evidence: $label"}}
  if($labels -match 'ftprivate'){throw 'Private repository or exclusion exposed'}
@@ -166,6 +167,7 @@ try {
  Click '全部工具'
  $original=Get-Content "$fixture/.npmrc" -Raw
  Click '切换默认源';Click '预览变更'
+ if(!(AllElements|Where-Object {$_.Current.Name -match 'pnpm、Bun 的换源影响待核对'})){throw 'Implicit source must not imply sharing'}
  $external=$original+"`n# changed outside of FuckTUN`n"
  Set-Content -LiteralPath "$fixture/.npmrc" -Value $external -NoNewline
  Click '确认写入'
@@ -179,10 +181,17 @@ try {
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  if(!($labels -match 'npmmirror 镜像') -or ($labels -match 'npm 官方源') -or !($labels -match '2.1.357 → 2.1.358')){throw 'Expected only mirror upgrade'}
  if((Get-Content "$fixture/.npmrc" -Raw) -cne $mirror){throw 'Bench modified user config'}
- Click '软件源中心'; Click '追加镜像直连'; Save
+ Click '软件源中心'; Click '切换默认源'; Click '预览变更'
+ if(!(AllElements|Where-Object {$_.Current.Name -match '项目可覆盖。上次扫描：换源可能影响 pnpm 10；pnpm 11/12、Bun 有独立配置'})){throw 'Route review masked registry sharing'}
+ Click '返回编辑'; Click '取消'; Click '追加镜像直连'; Save
  $bypass=Get-Content "$fixture/.npmrc" -Raw
  if(!$bypass.Contains($mirror) -or !$bypass.Contains('noproxy=registry.npmmirror.com')){throw 'npm bypass'}
- Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
+ Click '切换默认源'; Click '预览变更'
+ if(!(AllElements|Where-Object {$_.Current.Name -match '换源可能影响 pnpm 10；pnpm 11/12、Bun 有独立配置。优先级和实际生效情况未知。'})){throw 'Mixed sharing impact not shown'}
+ Click '返回编辑'; Click '取消'
+ Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销'
+ if(!(AllElements|Where-Object {$_.Current.Name -match '恢复用户默认源也可能影响'})){throw 'Missing registry undo context'}
+ Click '确认撤销'
  if((Get-Content "$fixture/.npmrc" -Raw) -cne $original){throw 'npm source undo'}
  if((Get-Content $pnFile) -ne 'registry: https://registry.npmmirror.com/' -or (Get-Content $bunFile -Raw) -notmatch 'registry.npmjs.org'){throw 'JS files changed'}
  '[install.scopes]', 'ftprivate="https://ftprivate.invalid/"' |Set-Content $bunFile

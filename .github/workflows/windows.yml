@@ -18,7 +18,7 @@ jobs:
           node-version: '22.22.3'
           cache: npm
       - run: npm ci
-      - run: node --experimental-strip-types --test scripts/capabilities.test.mjs scripts/stats.test.mjs scripts/lab.test.mjs scripts/npm-route.test.mjs scripts/registry-guard.test.mjs scripts/evidence.test.mjs
+      - run: node --experimental-strip-types --test scripts/capabilities.test.mjs scripts/stats.test.mjs scripts/lab.test.mjs scripts/npm-route.test.mjs scripts/registry-guard.test.mjs scripts/evidence.test.mjs scripts/npmPreview.test.mjs
       - run: npm run build
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml

@@ -1,0 +1,17 @@
+win32 x64 node=22.22.3 pnpm=10.30.3 npm=10.9.8
+default-delegation-blocked
+absent AA
+explicit-A AA
+explicit-B BB
+project-match AA
+project AA
+env-npm AA
+redirect AA
+env-pnpm BB
+legacy-only BA
+legacy-both BB
+modern-auth BB
+modern-yaml BB
+forward AA>BB>AA
+reverse BB>AA>BB
+queries=36

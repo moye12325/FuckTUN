@@ -94,3 +94,7 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 ## 实验室路径证据（开发版）
 
 [产品证据上限](LAB-PATHS.md) · [合成反例](../scripts/clash-research/README.md)。仅比较参数组，Git 不再把首次尝试标作首跳；不能把历史记录或时间相似的连接当作出站验证。
+
+### 共享源影响与单一 uv 声明
+
+`node --experimental-strip-types --test scripts/npmPreview.test.mjs` 验证未知层、重复、冲突、代际和分流隔离。`pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic` 使用临时用户目录，核对换源影响和 uv 声明，撤销后检查独立文件。专项夹具及 CLI 边界见 [pnpm](../scripts/pnpm-research/README.md) 和 [uv](../scripts/uv-research/README.md)。
