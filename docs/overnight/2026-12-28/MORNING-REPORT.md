@@ -1,5 +1,7 @@
 # 验收进度 · 2026-12-28
 
+**09:30 检查点后更新**：[主线 Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52202375518) 通过；[v0.4.0 Windows 预览版](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.0) 已发布。标签指向 `c08c0de`，ZIP 和校验文件的 GitHub SHA-256 均与本地一致。Rust 离线 69 通过、4 忽略；Node 13、Python 3、Go 6、.NET 9 均通过。期间出现长时间执行间隔，未将其算作连续测试。
+
 ## 可直接验收
 
 - 本地 `portable/v0.4.0/FuckTUN.exe`，完整便携 ZIP 及 SHA-256 在其上一级。文件已独立解压、逐个核对、运行桌面回归。远端状态见[断点](PROGRESS.md)。

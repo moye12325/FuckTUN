@@ -80,3 +80,5 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 - [NuGet / dotnet](V04-DOTNET.md) 与 [Mamba / Micromamba](V04-MAMBA.md) 复用共享声明；无独立 NuGet、Mamba、Micromamba、Maven 或 Gradle CLI 实测。18 工具能力矩阵列出原生编辑 6 种、预设实验 4 种，不将新增 12 款只读适配计作可写。不包含项目分析、自动推荐或出站验证。
 - 复核补测合并环境与文件线索、缺少主文件仍有覆盖、受保护代理筛选与完整序列化：合成用户目录的子进程分别使用无活动环境、CONDA_PREFIX、VIRTUAL_ENV；不跟随活动环境目录，非本机代理值不进界面。配置内已有 Git 规则域名、npm 排除列表仍供本人管理，勿分享含私人配置的截图。
 - ZIP `797a2992f846b844412b3c3f9fe9c2c212e2c623ef62cfacd3068da0582156ce` 已在独立目录解压并核对四个文件摘要。`scripts/smoke.ps1 -Executable <解压后的程序>` 通过。首次注入 .NET 环境夹具时发现 PowerShell 传空值并未删除环境键，修正测试隔离方式后使用同一 ZIP 重跑通过。覆盖六工具编辑与撤销、模拟订阅恢复、npm 外部冲突、换源与排除拆分、pip/Conda 恢复、独立文件摘要、矩阵筛选、私有内容降级和测速取消。未改真实代理文件或订阅。
+
+- [主线 Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52202375518) 通过；[v0.4.0 Windows 预览版](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.0) 已发布。标签指向 `c08c0de`，ZIP 和校验文件的 GitHub SHA-256 均与本地一致。

@@ -9,3 +9,5 @@
 - 预算：桌面取消前可能启动 GitHub 公开浅克隆，未量出精确流量；按每次预留 50 MB，E5 含已跑和重跑共预留 6 次 300 MB，不足再补计。剩余可安排 4,700 MB。无公开 npm 实验。仅计算本轮，1 GB = 1000 MB。
 
 最终本机 E5：Rust 69 通过、4 忽略，Node 13 通过，探针见[完整验证](../../VERIFICATION.md)。ZIP 四文件核对和解压冒烟通过。之前的注入变量误判来自测试脚本将键置空而非删除，已修正并复跑同一 ZIP。版本与校验见[预览说明](../../releases/v0.4.0.md)。
+
+[主线 Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52202375518) 通过；[v0.4.0 Windows 预览版](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.0) 已发布。标签指向 `c08c0de`，ZIP 和校验文件的 GitHub SHA-256 均与本地一致。 当前公开实验另计 npm 4 次元数据请求上限共 1.2 MB，含既有预留后余 4698.8 MB。
