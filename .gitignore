@@ -12,3 +12,4 @@ src-tauri/gen/
 portable/
 *.zip
 *.zip.sha256
+site-dist/

@@ -21,15 +21,19 @@
 <p align="center">
   <a href="#安装"><strong>下载与安装 · Windows x64</strong></a> ·
   <a href="#快速开始">快速开始</a> ·
+  <a href="https://moye12325.github.io/FuckTUN/">官网</a> ·
   <a href="docs/USAGE.md">使用手册</a> ·
   <a href="docs/ROADMAP.md">路线图</a> ·
   <a href="CONTRIBUTING.md">贡献指南</a>
 </p>
 
-![FuckTUN v0.4.1 代理规则：GitHub 使用本地代理，GitLab 禁用 Git 代理，Gitee 继承默认设置](docs/images/rules-v0.4.1.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/rules-v0.4.1.png">
+  <img src="docs/images/demo.gif" alt="只改 GitHub 的代理端口，预览差异，再保持 npm 镜像不变进入对照测速" width="100%">
+</picture>
 
 <p align="center">
-  <sub>v0.4.1 · 示例配置　|　<a href="docs/images/sources-v0.4.1.png">软件源中心</a>　·　<a href="docs/images/lab-v0.4.1.png">网络实验室</a></sub>
+  <sub>14 秒 · v0.4.1 · 示例配置　|　<a href="docs/images/rules-v0.4.1.png">代理规则</a> · <a href="docs/images/sources-v0.4.1.png">软件源中心</a>　·　<a href="docs/images/lab-v0.4.1.png">网络实验室</a></sub>
 </p>
 
 ## 功能特性
@@ -62,6 +66,8 @@ $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 
 ## 快速开始
 
+**界面语言**：v0.4.1 为简体中文。未发布的开发版可在侧栏切换英文，部分诊断和测速结果仍显示中文。
+
 FuckTUN 不提供代理服务。使用代理前，请先启动本机 HTTP 代理，或使用 Clash Verge Rev 的混合端口。
 
 ### 为 GitHub 单独设置代理
@@ -82,6 +88,14 @@ FuckTUN 不提供代理服务。使用代理前，请先启动本机 HTTP 代理
 如果 npmmirror 直连更快，可单独预览向 `noproxy` 追加 `registry.npmmirror.com`，保留现有排除项和 `registry`。
 
 npm 实验仅支持 Node.js `22.22.3` 与 npm `10.9.8`，可能下载数百 MB。单轮仅供参考，超时或产物不一致时不排名。配置和耗时都不能证明 Clash 的实际出站。[测速方法](docs/BENCHMARK.md) · [实验限制](docs/LAB-V041.md)
+
+### 开代理一定更快吗？
+
+B 组里，npm 官方源直连用了 **41.567 秒**，使用本地代理用了 **10.817 秒**。换成 npmmirror，使用代理反而多了 1.119 秒。再看 A 组，官方源的代理请求甚至超时了。
+
+![Claude Code 冷安装两次独立单轮实测，含官方源代理 120 秒超时样本](docs/images/npm-zh.svg)
+
+A、B 是两次独立的单轮冷安装，B 来自 v0.3.0 发布验收。这不是升级测试，也不是开启和关闭 FuckTUN 的对比。图中按请求参数分组，不代表实际出站。[查看原始记录与限制](docs/BENCHMARK.md)
 
 ## 支持的工具
 
@@ -128,10 +142,14 @@ cargo build --locked --release --manifest-path src-tauri/Cargo.toml
 
 请使用最小化的虚构配置复现问题，不要公开完整配置、令牌、订阅链接、内网域名或私人路径。
 
+[新手任务][first] · [贡献者][people] · [更新日志](CHANGELOG.md) · [私密安全反馈](SECURITY.md)
+
 ## 许可证
 
 本项目采用 [MIT 许可证](LICENSE)。
 
+[first]: https://github.com/moye12325/FuckTUN/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22
+[people]: https://github.com/moye12325/FuckTUN/graphs/contributors
 [zip]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip
 [checksum]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip.sha256
 [release]: https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1

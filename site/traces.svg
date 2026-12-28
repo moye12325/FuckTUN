@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 480" fill="none" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="wire" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#befa65" stop-opacity=".06"/>
+      <stop offset=".58" stop-color="#befa65" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#befa65" stop-opacity=".06"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#befa65" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#befa65" stop-opacity="0"/>
+    </radialGradient>
+    <g id="node"><circle r="19" fill="url(#glow)"/><circle r="3.25" fill="#befa65"/></g>
+  </defs>
+  <g stroke="url(#wire)">
+    <path d="M0 40H52L196 184H256L389 317H432L500 385" opacity=".42"/>
+    <path d="M0 92H68L178 202H247L380 335H423L500 412"/>
+    <path d="M0 110H59L169 220H238L371 353H414L500 439" opacity=".44"/>
+    <path d="M0 191H110L230 311H302L470 479" opacity=".52"/>
+    <path d="M0 209H101L221 329H293L443 479"/>
+    <path d="M0 303H80L174 397H266L348 479" opacity=".5"/>
+    <path d="M0 321H71L165 415H257L321 479"/>
+    <path d="M0 374H42L147 479" opacity=".43"/>
+  </g>
+  <use href="#node" x="178" y="202"/>
+  <use href="#node" x="327" y="282"/>
+  <use href="#node" x="101" y="209" opacity=".6"/>
+  <use href="#node" x="221" y="329"/>
+  <use href="#node" x="71" y="321" opacity=".6"/>
+</svg>

@@ -22,15 +22,19 @@
 <p align="center">
   <a href="#installation"><strong>Download &amp; install · Windows x64</strong></a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="https://moye12325.github.io/FuckTUN/en.html">Website</a> ·
   <a href="docs/USAGE.md">User guide</a> ·
   <a href="docs/ROADMAP.md">Roadmap</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-![FuckTUN v0.4.1: GitHub uses a local proxy, GitLab disables the Git proxy, and Gitee inherits the default](docs/images/rules-v0.4.1.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/rules-v0.4.1.png">
+  <img src="docs/images/demo.gif" alt="Preview a GitHub proxy change and compare npm paths without changing registries" width="100%">
+</picture>
 
 <p align="center">
-  <sub>v0.4.1 · Sample settings &nbsp;|&nbsp; <a href="docs/images/sources-v0.4.1.png">Registry settings</a> · <a href="docs/images/lab-v0.4.1.png">Network Lab</a></sub>
+  <sub>14s · v0.4.1 · Sample settings &nbsp;|&nbsp; <a href="docs/images/rules-v0.4.1.png">Git rules</a> · <a href="docs/images/sources-v0.4.1.png">Registry settings</a> · <a href="docs/images/lab-v0.4.1.png">Network Lab</a></sub>
 </p>
 
 ## Features
@@ -63,7 +67,9 @@ Continue only if the result is `True`. Extract the entire ZIP. In the `v0.4.1` f
 
 ## Quick start
 
-The desktop UI and linked guides are in Simplified Chinese. FuckTUN does not provide a proxy server. To use a proxy, start a local HTTP proxy or use the mixed port in Clash Verge Rev.
+The **v0.4.1** desktop UI is in Simplified Chinese. [Unreleased builds](docs/images/rules-en-development.png) have a sidebar language selector for English navigation and core workflows. Some diagnostics and results are still in Chinese.
+
+FuckTUN does not provide a proxy server. To use a proxy, start a local HTTP proxy or use the mixed port in Clash Verge Rev.
 
 ### Set a Git proxy for GitHub only
 
@@ -83,6 +89,14 @@ Under **软件源中心 → npm**, choose **保持当前源测速** (test the cu
 If npmmirror is faster without the proxy, preview adding `registry.npmmirror.com` to `noproxy` while keeping your existing exclusions and `registry`.
 
 npm experiments require Node.js `22.22.3` and npm `10.9.8` and may download hundreds of MB. A single run is indicative only. Timeouts or mismatched artifacts preclude ranking. Neither settings nor timings prove which outbound route Clash used. [Methodology](docs/BENCHMARK.md) · [Limitations](docs/LAB-V041.md)
+
+### Does a proxy always help?
+
+In run B, the official npm registry took **41.567 s direct vs. 10.817 s with a local proxy**. On npmmirror the proxy added 1.119 s. In run A the official registry timed out through the proxy.
+
+![Claude Code cold installs: two independent rounds, including the 120-second timeout](docs/images/npm-en.svg)
+
+A and B are separate single rounds, B from v0.3.0 release testing. These are cold installs, not upgrades or a comparison of FuckTUN on vs. off. The labels describe requested settings, not verified routing. [Measurements and limitations](docs/BENCHMARK.md)
 
 ## Supported tools
 
@@ -129,10 +143,14 @@ Look in `src-tauri/target/release/` for the output. Development builds can read 
 
 Use minimal, synthetic examples. Never post full configurations, tokens, subscription URLs, internal hostnames or personal paths.
 
+[Good first issues][first] · [Contributors][people] · [Changelog](CHANGELOG.md) · [Report a security issue privately](SECURITY.md)
+
 ## License
 
 Released under the [MIT License](LICENSE).
 
+[first]: https://github.com/moye12325/FuckTUN/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22
+[people]: https://github.com/moye12325/FuckTUN/graphs/contributors
 [zip]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip
 [checksum]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip.sha256
 [release]: https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1
