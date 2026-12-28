@@ -4,7 +4,7 @@
 
 不用 TUN，也不改 Windows 系统代理。把 GitHub 交给 Clash，让 GitLab 直连；集中查看、预览、修改和撤销 Git、npm、pip、Conda、Cargo、Yarn 的用户代理。网络实验室对比直连和代理；临时终端给其他读取环境变量的开发工具使用。
 
-**[下载 Windows x64 便携预览版 v0.4.0](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.0)** · [使用与排查](#使用与排查) · [设计](docs/DESIGN.md) · [测速协议](docs/BENCHMARK.md) · [路线图](docs/ROADMAP.md) · [任务板](https://github.com/moye12325/FuckTUN/issues)
+**[下载 Windows x64 便携预览版 v0.4.1](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1)** · [使用与排查](#使用与排查) · [设计](docs/DESIGN.md) · [测速协议](docs/BENCHMARK.md) · [路线图](docs/ROADMAP.md) · [任务板](https://github.com/moye12325/FuckTUN/issues)
 
 ![网络实验室 · pip 对照](docs/images/lab.png)
 
@@ -14,7 +14,7 @@
 
 > **v0.4.0 用户请暂缓运行 npm 冷安装**：旧版对临时目录上级 workspace 和跨站包体跳转的限制不足。配置管理与此无关。
 
-## 开发版 · 保持当前源测速
+## v0.4.1 · 保持当前源测速
 
 在软件源中心找到 npm，点击「保持当前源测速」。只有明确读取到受支持的公共默认源且没有覆盖、认证等阻碍时才会出现入口。不改源、不自动下载。Claude Code 可选择隔离冷安装，或每次从 2.1.357 模拟升级到 2.1.358。不更新你安装的 CLI，也不代表项目或全局更新的速度。
 
@@ -54,7 +54,7 @@ npm 实验目前限 Node 22.22.3 / npm 10.9.8；其他版本仍可管理配置�
 
 ## 使用与排查
 
-1. 安装 **WebView2 Runtime**；Git 功能需在 PATH 中有 Git for Windows。完整解压发布页的 Windows ZIP，保留 `WebView2Loader.dll` 在同一目录，运行 `FuckTUN.exe`。无需管理员权限。预览版未签名；可用 `Get-FileHash .\FuckTUN-v0.4.0-windows-x64.zip` 对照发布页 SHA-256。
+1. 安装 **WebView2 Runtime**；Git 功能需在 PATH 中有 Git for Windows。完整解压发布页的 Windows ZIP，保留 `WebView2Loader.dll` 在同一目录，运行 `FuckTUN.exe`。无需管理员权限。预览版未签名；可用 `Get-FileHash .\FuckTUN-v0.4.1-windows-x64.zip` 对照发布页 SHA-256。
 2. **配置检查**：启动只读。检查已有代理、引用或重写提示、进程环境变量。左侧展示从 Clash Verge Rev 的运行文件读到的混合端口；“已监听”只代表本地 TCP 可连接。检测不到时可手填本机 HTTP 代理端口，不要填控制器端口。
 3. **网络实验室**：选 GitHub / GitLab 浅克隆、npm 三款 AI CLI 隔离冷安装、pip 下载 NumPy 或 Conda 官方索引下载，执行 1 或 3 轮。仅验证预设的访问路径，不验证当前项目实际走向，不更改用户已安装包。可能产生数百 MB 流量，请看[测速协议](docs/BENCHMARK.md)。
 4. **代理规则 → Git HTTPS**：`github.com` 选“使用本地代理”；`gitlab.com` 选“直连”。每项分别预览、确认。“继承”删除域名级设置，可能仍会走默认代理。自建 GitLab 请添加实际域名。`git@github.com:…` 属于 SSH，不受此设置控制。
