@@ -2,13 +2,40 @@
 if(!$VerifyGuided -or !$SkipPublic -or !$fixture -or !$proc){throw 'Use smoke.ps1 -SkipPublic -VerifyGuided'}
 $file=Join-Path $fixture '.gitconfig'
 $hash=(Get-FileHash -LiteralPath $file).Hash
-Capture '01-home'
+Expect '显式禁用代理'; Capture '01-home'
 Click '设置 GitHub 代理'; Click '使用本地代理'; Capture '02-guide';Click '预览修改';Capture '03-preview'; Click '返回调整'
 if((Get-FileHash -LiteralPath $file).Hash -ne $hash){throw 'Preview changed the file'}
 Click '预览修改'; Click '应用并检查'; Expect '设置已保存'
 if((Get-Content -LiteralPath $file -Raw) -notmatch '127.0.0.1:7897' -or (Get-Content -LiteralPath $file -Raw) -notmatch 'gitlab\.com/"\]\s+proxy =\s*$'){throw 'Unexpected host change'}
 Click '复核 Git 设置'; Expect '隔离复核一致'; Expect '实际路径未确认'
-Capture '04-result';Click '撤销本次修改';Click '确认撤销';Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
+Capture '04-result'
+# WM_CLOSE and the negative answer are scoped to our own disposable process.
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class ExitCheck {
+ [DllImport("user32.dll")]public static extern IntPtr GetDlgItem(IntPtr window,int id);
+ [DllImport("user32.dll")]public static extern IntPtr GetLastActivePopup(IntPtr window);
+ [DllImport("user32.dll")]public static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
+ [DllImport("user32.dll")]public static extern bool PostMessage(IntPtr window,uint msg,IntPtr a,IntPtr b);
+}
+"@
+$owner=$proc.MainWindowHandle
+if(!$proc.CloseMainWindow()){throw 'Cannot request close'}
+$until=(Get-Date).AddSeconds(6)
+do {
+ Start-Sleep -Milliseconds 200
+ if($proc.HasExited){throw 'Closed without backup reminder'}
+ $dlg=[ExitCheck]::GetLastActivePopup($owner)
+ $targetPid=[uint32]0
+ $null=[ExitCheck]::GetWindowThreadProcessId($dlg,[ref]$targetPid)
+ $no=[ExitCheck]::GetDlgItem($dlg,7)
+ $ok=$dlg -ne $owner -and $targetPid -eq $proc.Id -and $no -ne [IntPtr]::Zero
+} until($ok -or (Get-Date) -gt $until)
+if(!$ok -or ![ExitCheck]::PostMessage($dlg,273,7,$no)){throw 'No scoped exit prompt'}
+Start-Sleep -Milliseconds 500
+if($proc.HasExited -or [ExitCheck]::GetLastActivePopup($owner) -ne $owner){throw 'Cannot cancel exit'}
+Click '撤销本次修改';Click '确认撤销';Expect '已撤销 GitHub 修改，文件回读一致。'
 if((Get-FileHash -LiteralPath $file).Hash -ne $hash){throw 'Undo mismatch'}
 Click '设置 GitHub 代理'; Click '使用本地代理'; Click '预览修改'
 '; external' | Add-Content -LiteralPath $file
@@ -17,4 +44,19 @@ Click '应用并检查'
 if((Get-FileHash -LiteralPath $file).Hash -ne $changed){throw 'Overwrote external changes'}
 Expect '来源已变化，请重新扫描'
 Expect '设置已保存' 0
-'Offline guided Git passed (preview, apply, GitLab, replay, undo, external edit)'
+Click '返回调整';Click '重新扫描';Click '禁用此站代理';Click '预览修改';Click '应用并检查';Expect '设置已保存'
+'; changed before undo' | Add-Content -LiteralPath $file
+$changed=(Get-FileHash -LiteralPath $file).Hash
+Click '撤销本次修改';Click '确认撤销';Expect '配置已在外部变更，已阻止覆盖。请重新扫描。'
+if((Get-FileHash -LiteralPath $file).Hash -ne $changed){throw 'Undo overwrote external changes'}
+# Both hosts should become opaque rather than exposing an unsupported endpoint.
+@('[http "https://github.com/"]',' proxy = http://protected.invalid:9999','[http "https://gitlab.com/"]',' proxy = http://protected.invalid:9999') | Set-Content -LiteralPath $file
+$protected=(Get-FileHash -LiteralPath $file).Hash
+Click '重新扫描';Expect '配置受保护或可能被覆盖，请先查看配置检查。';Expect '需手动核对' 2
+if(AllElements|Where-Object {$_.Current.Name -like '*protected.invalid*'}){throw 'Unredacted proxy'}
+foreach($label in @('使用本地代理','禁用此站代理','预览修改')){
+ $buttons=@(AllElements|Where-Object {$_.Current.Name -eq $label -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button})
+ if($buttons.Count -ne 1 -or $buttons[0].Current.IsEnabled){throw 'Protected edits not disabled'}
+}
+if((Get-FileHash -LiteralPath $file).Hash -ne $protected){throw 'Protected config changed'}
+'Offline guided Git passed (preview, apply, GitLab, replay, close reminder, undo, external edits)'

@@ -49,7 +49,7 @@ export function Evidence({
       <div className="evidenceScope" id={scope}>
         <p>
           {t(
-            "仅点击“工具复核”后，才会使用 Git 2.55.0.windows.3 / Node 22.22.3 / npm 10.9.8 在离线隔离环境中重建白名单子集。",
+            "手动复核时使用 Git 2.55.0.windows.3 / Node 22.22.3 / npm 10.9.8 在离线隔离环境中重建白名单子集。",
           )}
         </p>
         <p>

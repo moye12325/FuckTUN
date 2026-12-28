@@ -1,4 +1,10 @@
 export const english = {
+  "复核未通过，请重新扫描并在配置检查中核对工具版本与覆盖项。":
+    "Check incomplete. Rescan, then review tool versions and overrides in Config checks.",
+  复核条件与限制: "Check requirements and limits",
+  "已撤销 GitHub 修改，文件回读一致。":
+    "GitHub change undone. File readback matched.",
+
   "信息不足，请核对源、代理和环境变量。":
     "Not enough evidence. Check the registry, proxy and environment.",
   "有排除声明，请核对是否覆盖实际下载域名。":
@@ -42,8 +48,8 @@ export const english = {
     "npm skipped: missing or unsupported standalone package.json, or a workspace.",
 
   "Git 网络设置": "Git network settings",
-  "GitLab 保持不变。此设置适用于当前用户的所有项目。":
-    "GitLab stays unchanged. This setting applies across projects for this user.",
+  "GitLab 保持不变。项目配置仍可覆盖这条用户规则。":
+    "GitLab stays unchanged. Project settings can override this user rule.",
   退出后不能撤销: "Undo expires on exit",
   返回调整: "Back to settings",
   显式禁用代理: "Proxy explicitly disabled",
@@ -473,8 +479,8 @@ export const english = {
   "实际请求首跳：未知": "Actual first hop: unknown",
   "Clash 出站：未知": "Clash outbound route: unknown",
   工具复核: "Check with tools",
-  "仅点击“工具复核”后，才会使用 Git 2.55.0.windows.3 / Node 22.22.3 / npm 10.9.8 在离线隔离环境中重建白名单子集。":
-    "Only clicking Check with tools rebuilds an allowlisted subset offline in isolation with Git 2.55.0.windows.3 / Node 22.22.3 / npm 10.9.8.",
+  "手动复核时使用 Git 2.55.0.windows.3 / Node 22.22.3 / npm 10.9.8 在离线隔离环境中重建白名单子集。":
+    "A manual check rebuilds an allowlisted subset offline in isolation with Git 2.55.0.windows.3 / Node 22.22.3 / npm 10.9.8.",
   "精确读回固定配置不代表完整真实配置已生效。复核会在 EXE 同目录创建临时文件，仅限可信安装和 C 盘可写目录。":
     "Matching readback of fixed settings does not prove that the full configuration took effect. Verification creates temporary files beside the EXE. Use only a trusted installation in a writable directory on C:.",
   文件声明: "File declaration",

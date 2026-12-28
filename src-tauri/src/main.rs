@@ -157,8 +157,46 @@ fn cancel() {
     bench::cancel()
 }
 #[cfg(not(test))]
+fn confirm_exit(window: &tauri::Window) -> bool {
+    use windows::{
+        core::w,
+        Win32::{
+            Foundation::HWND,
+            UI::WindowsAndMessaging::{
+                MessageBoxW, IDYES, MB_DEFBUTTON2, MB_ICONWARNING, MB_YESNO,
+            },
+        },
+    };
+    // The native manager owns undo, even after a failed rescan or page reload.
+    // Drop its lock before entering a Windows modal message loop.
+    if STATE.lock().is_ok_and(|m| m.undo.is_empty()) {
+        return true;
+    }
+    let Ok(handle) = window.hwnd() else {
+        return false;
+    };
+    // SAFETY: this window is the live owner of the close request. Both strings
+    // are static, NUL terminated and contain no file names or configuration.
+    let prompt = w!("退出后无法撤销本次运行的修改。已写入的设置会保留。确认退出？\n\nExit and discard undo history? Saved settings will remain.");
+    unsafe {
+        MessageBoxW(
+            Some(HWND(handle.0 as _)),
+            prompt,
+            w!("FuckTUN"),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+        ) == IDYES
+    }
+}
+#[cfg(not(test))]
 fn main() {
     tauri::Builder::default()
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if !confirm_exit(window) {
+                    api.prevent_close()
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             project::choose_project,
             scan,

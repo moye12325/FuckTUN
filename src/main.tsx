@@ -324,7 +324,7 @@ function Editor({
             </p>
           )}
           {guided && (
-            <p>{t("GitLab 保持不变。此设置适用于当前用户的所有项目。")}</p>
+            <p>{t("GitLab 保持不变。项目配置仍可覆盖这条用户规则。")}</p>
           )}
           <code>{diff.file}</code>
           <pre className="diff">
@@ -574,7 +574,9 @@ function App() {
         report = {
           matched,
           message: matched
-            ? "已撤销，文件回读一致。如涉及 Clash 请重载。"
+            ? page === "guide"
+              ? "已撤销 GitHub 修改，文件回读一致。"
+              : "已撤销，文件回读一致。如涉及 Clash 请重载。"
             : "已执行撤销，但文件回读未确认。请检查外部修改。",
         };
       }
@@ -782,6 +784,14 @@ function App() {
                   if (p === "rules") tab("git");
                   if (p === "bench") {
                     setLabMode("official");
+                    if (receipt?.saved && receipt.expected) {
+                      // receiptFor only matches canonical loopback endpoints; keep explicit :80.
+                      changePort(
+                        receipt.expected.slice(
+                          receipt.expected.lastIndexOf(":") + 1,
+                        ),
+                      );
+                    }
                     choose("github");
                   }
                   nav(p);

@@ -111,8 +111,25 @@ export function GuidedGit({
                     : t(labels[status])}
               </span>
               <p>{t("在隔离副本中复核 Git 和 npm 支持项，不访问远程。")}</p>
+              <details>
+                <summary>{t("复核条件与限制")}</summary>
+                <p>
+                  {t(
+                    "手动复核时使用 Git 2.55.0.windows.3 / Node 22.22.3 / npm 10.9.8 在离线隔离环境中重建白名单子集。",
+                  )}
+                </p>
+                <p>
+                  {t(
+                    "精确读回固定配置不代表完整真实配置已生效。复核会在 EXE 同目录创建临时文件，仅限可信安装和 C 盘可写目录。",
+                  )}
+                </p>
+              </details>
               {(!git.replay || !["idle", "match"].includes(status)) && (
-                <p>{t(git.next as Parameters<typeof t>[0])}</p>
+                <p className="warn">
+                  {t(
+                    "复核未通过，请重新扫描并在配置检查中核对工具版本与覆盖项。",
+                  )}
+                </p>
               )}
             </div>
             {git.replay && receipt.saved ? (

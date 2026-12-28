@@ -93,7 +93,7 @@ $img.Dispose()
  function Save {Click '预览变更'; Click '确认写入'}
  do {
   Start-Sleep -Milliseconds 250
-  $ready=AllElements|Where-Object {if($VerifyGuided){$_.Current.Name -eq '设置 GitHub 代理'}else{$_.Current.Name -eq 'http://127.0.0.1:40123'}}
+  $ready=AllElements|Where-Object {$_.Current.Name -eq 'http://127.0.0.1:40123'}
  } until($ready -or (Get-Date) -ge $deadline)
  if(!$ready){throw 'Fixture not active'}
  if(!(AllElements|Where-Object {$_.Current.Name -like "*v$version*"})){throw 'Unexpected app version'}
@@ -149,6 +149,7 @@ $img.Dispose()
    'Offline history opt-in smoke passed';return
   }
   if($VerifyGit){
+   Expect '未设置 · 继承'
    Click '网络诊断';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
    Click '开发工具';Click '代理规则';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
    Click '网络诊断';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
@@ -332,5 +333,5 @@ $img.Dispose()
  Start-Sleep 1
  if(!(AllElements |Where-Object {$_.Current.Name -eq '已取消'})){throw 'Cancel'}
  'Windows smoke passed'
-} catch {if($VerifyProject){throw};AllElements|ForEach-Object {$_.Current.Name}|Where-Object {$_}|Select-Object -Last 20; throw}
+} catch {if($VerifyProject -or $proc.HasExited){throw};AllElements|ForEach-Object {$_.Current.Name}|Where-Object {$_}|Select-Object -Last 20; throw}
 finally {if(!$proc.HasExited){Stop-Process -Id $proc.Id}}
