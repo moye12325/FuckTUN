@@ -1,5 +1,13 @@
 import type { Sample } from "./api";
 export type Attempt = Sample | string;
+// Identity is comparison evidence, not a label. Reject blank or malformed IPC values.
+function identity(value: unknown) {
+  return typeof value === "string" &&
+    value.trim() !== "" &&
+    !/[\r\n\0]/.test(value)
+    ? value
+    : "";
+}
 export function stats(attempts: Attempt[], upgrade = false) {
   const valid = attempts
     .filter(
@@ -22,11 +30,12 @@ export function stats(attempts: Attempt[], upgrade = false) {
         s.start &&
         Number.isFinite(s.setup_ms) &&
         s.setup_ms! >= 0
-        ? s.start
+        ? identity(s.start)
         : "";
     }),
-    ids: valid.map((s) => s.commit),
-    verified: valid.every((s) => s.verified),
+    ids: valid.map((s) => identity(s.commit)),
+    verified:
+      n > 0 && n === attempts.length && valid.every((s) => s.verified === true),
   };
 }
 function comparable(series: ReturnType<typeof stats>[], rounds: number) {
@@ -53,7 +62,7 @@ export function compare(
     Math.round((1 - Math.min(p.ms, d.ms) / Math.max(p.ms, d.ms)) * 100),
   );
   if (!delta) return "耗时接近";
-  return `${p.ms < d.ms ? "代理" : "直连"}耗时少 ${delta}%`;
+  return `${p.ms < d.ms ? "代理参数组" : "直连参数组"}耗时少 ${delta}%`;
 }
 
 // Fixed display order: official direct/proxy, mirror direct/proxy.
@@ -65,10 +74,58 @@ export function matrix(series: ReturnType<typeof stats>[], rounds: number) {
   const min = Math.min(...values);
   if (values.filter((v) => v === min).length > 1) return "最低中位数并列";
   const label = [
-    "官方源 · 直连",
-    "官方源 · 本地代理",
-    "镜像 · 直连",
-    "镜像 · 本地代理",
+    "官方源 · 直连参数组",
+    "官方源 · 本地代理参数组",
+    "镜像 · 直连参数组",
+    "镜像 · 本地代理参数组",
   ][values.indexOf(min)];
   return `本次中位数最低：${label} · ${(min / 1000).toFixed(2)} s`;
+}
+
+// Check the transport response once, before display, aggregation or local history.
+export function checkedSample(
+  id: string,
+  port: number | null,
+  sample: Sample,
+): Attempt {
+  const invalid = "样本与预设或参数组不一致";
+  if (
+    !sample ||
+    sample.port !== port ||
+    (port !== null && (!Number.isInteger(port) || port < 1 || port > 65535)) ||
+    !Number.isSafeInteger(sample.ms) ||
+    sample.ms <= 0 ||
+    !Number.isSafeInteger(sample.bytes) ||
+    sample.bytes < 0 ||
+    typeof sample.verified !== "boolean" ||
+    (sample.verified && (id !== "conda" || port === null)) ||
+    typeof sample.commit !== "string"
+  )
+    return invalid;
+  const { commit, start, setup_ms } = sample;
+  if (id === "claude-upgrade" || id === "claude-upgrade-mirror") {
+    return typeof start === "string" &&
+      /^2\.1\.357 · [0-9a-f]{64}$/.test(start) &&
+      /^2\.1\.358 · [0-9a-f]{64}$/.test(commit) &&
+      typeof setup_ms === "number" &&
+      Number.isSafeInteger(setup_ms) &&
+      setup_ms >= 0
+      ? sample
+      : invalid;
+  }
+  if (start !== undefined || setup_ms !== undefined) return invalid;
+  if (id === "github" || id === "gitlab") {
+    // A repository with no shallow boundary is still a timed clone; never rank it.
+    return sample.bytes > 0 &&
+      (commit === "" ||
+        (/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(commit) &&
+          !/^0+$/.test(commit)))
+      ? sample
+      : invalid;
+  }
+  if (id === "pip" || id === "conda")
+    return sample.bytes > 0 && /^[a-f0-9]{16}$/.test(commit) ? sample : invalid;
+  if (/^(?:claude|codex|gemini)(?:-mirror)?$/.test(id))
+    return /^\d+\.\d+\.\d+ · [a-f0-9]{64}$/.test(commit) ? sample : invalid;
+  return invalid;
 }

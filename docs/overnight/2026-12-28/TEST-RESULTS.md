@@ -40,3 +40,9 @@ PR CI `52233446434` 和合并后 Windows CI `52234434106` 成功，合并提交 
 - 先复现 `includeIf` 未命中的子配置、写出超过回读上限、重复确认/撤销、全量快照携带私有标识、部分失败抹除另一站点结果、旧 UI 保留失效结果（`-VerifyTools` 外部插入注释后仍有一个未复核）等问题。改后普通 Rust 99 过 / 9 忽略；另运行本地固定 CLI 子集 5 过。六组 Node 46 过。前端与离线锁定 release 构建通过。
 - 隔离用户目录的 Git、npm 专项 UIA 分别通过，新增外改后手动复核失效、重新扫描恢复用例。完整 `Scan` + 两种预览 + 撤销标签做合成私域断言。未测试外部进程精确卡在检查与替换之间；不声称消除了该竞态。没有增加公开流量。
 - 复审覆盖原 8 项问题，无新增阻断；完整 `-SkipPublic` 桌面回归再次通过。撤销只核对目标文件，不保证还原其他文件或实际生效语义。
+
+## 实验室路径证据 · #7 开发分支
+
+- [协议差异](../../LAB-PATHS.md)：删除 Git trace 尝试的首跳判断。先复现空集合/失败样本仍为已核对、异常产物标识仍能得到“耗时接近”；补充错误端口、错误任务、升级固定版本、缺失身份和无效首跳标志的回归。静态独立复核通过首跳与出站边界，按两条比较建议增加返回值校验。
+- 合成模型 `rustc --edition=2021 -D warnings --test scripts/clash-research/tests.rs -o src-tauri/target/e4/clash-test.exe` 后 `--test-threads=1` 20 过，含不可唯一归因的反例。无真实控制器、无全局流量、无公网。Rust 锁定离线 101 过 / 9 忽略；前端构建、统计专项 11 过。真实 Git 浅克隆、网络重定向、curl 对端均未重跑，不能把合成模拟当真实链路。
+- 收紧后六组 Node 共 51 过、`npm.cmd run build`、`cargo build --release --locked --offline --manifest-path src-tauri/Cargo.toml` 与 `pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic` 均通过。离线流程不含真实取消、下载与控制器归因。

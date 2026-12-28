@@ -72,3 +72,90 @@ test("extra failures and invalid durations never qualify", () => {
     assert.match(compare(complete, partial, 3), /不完整/);
   }
 });
+
+test("no first-hop evidence from vacuous or partial samples", () => {
+  assert.equal(stats([]).verified, false);
+  assert.equal(stats(["failure"]).verified, false);
+  assert.equal(stats([ok(30), "failure"]).verified, false);
+  assert.equal(stats([{ ...ok(30), verified: false }]).verified, false);
+  assert.equal(stats([ok(30)]).verified, true);
+});
+test("rank parameter groups, never claim the actual network route", () => {
+  const a = stats([ok(50), ok(50), ok(50)]);
+  const b = stats([ok(100), ok(100), ok(100)]);
+  assert.match(compare(a, b, 3), /直连参数组/);
+  assert.match(compare(b, a, 3), /代理参数组/);
+  assert.match(matrix([a, b, b, b], 3), /直连参数组/);
+});
+
+test("missing, malformed or whitespace identity cannot be equal evidence", () => {
+  for (const id of [undefined, null, " ", 0, "a\nb"]) {
+    const missing = { ...ok(30), commit: id };
+    const s = stats([missing, missing, missing]);
+    assert.match(compare(s, s, 3), /产物|不完整/);
+    const upgrade = { ...ok(30), start: id, setup_ms: 10 };
+    const u = stats([upgrade, upgrade, upgrade], true);
+    assert.match(compare(u, u, 3), /起点|不完整/);
+  }
+});
+
+import { checkedSample } from "../src/stats.ts";
+test("a result must belong to its parameter group and task", () => {
+  const oid = "e".repeat(40);
+  const git = { ...ok(100, oid), verified: false };
+  assert.deepEqual(checkedSample("github", null, git), git);
+  assert.deepEqual(checkedSample("gitlab", 7897, { ...git, port: 7897 }), {
+    ...git,
+    port: 7897,
+  });
+  for (const sample of [
+    git,
+    { ...git, port: 1234 },
+    { ...git, port: 7897, verified: true },
+  ]) {
+    assert.equal(typeof checkedSample("github", 7897, sample), "string");
+  }
+  for (const commit of [
+    "abc",
+    "0".repeat(40),
+    oid + "\n",
+    "_".repeat(40),
+    true,
+    null,
+  ]) {
+    assert.equal(
+      typeof checkedSample("gitlab", null, { ...git, commit }),
+      "string",
+    );
+  }
+  const noBoundary = checkedSample("github", null, { ...git, commit: "" });
+  assert.equal(noBoundary.ms, 100);
+  const a = stats([noBoundary, noBoundary, noBoundary]);
+  assert.match(compare(a, a, 3), /产物/);
+  const wheel = { ...git, commit: "e".repeat(16) };
+  assert.deepEqual(checkedSample("pip", null, wheel), wheel);
+  const peer = { ...wheel, port: 7897, verified: true };
+  assert.deepEqual(checkedSample("conda", 7897, peer), peer);
+  assert.equal(typeof checkedSample("pip", null, git), "string");
+  assert.equal(typeof checkedSample("unknown", null, git), "string");
+});
+test("upgrade version pair and digest must both match the preset", () => {
+  const prefix = " · " + "a".repeat(64);
+  const cold = { ...ok(1234, "2.1.358" + prefix), bytes: 0, verified: false };
+  const good = { ...cold, setup_ms: 2000, start: "2.1.357" + prefix };
+  for (const id of ["claude-upgrade", "claude-upgrade-mirror"]) {
+    assert.deepEqual(checkedSample(id, null, good), good);
+    for (const s of [
+      cold,
+      { ...good, start: good.commit },
+      { ...good, commit: good.start },
+      { ...good, start: "2.1.357 · a" },
+      { ...good, setup_ms: -1 },
+    ])
+      assert.equal(typeof checkedSample(id, null, s), "string");
+  }
+  for (const id of ["claude", "codex-mirror", "gemini"]) {
+    assert.deepEqual(checkedSample(id, null, cold), cold);
+    assert.equal(typeof checkedSample(id, null, good), "string");
+  }
+});

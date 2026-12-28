@@ -9,7 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { labCases, type LabMode } from "./lab";
-import { stats, compare, matrix, type Attempt } from "./stats";
+import { stats, compare, matrix, checkedSample, type Attempt } from "./stats";
 
 export type Native = Exclude<Tool, "clash">;
 const targets = [
@@ -114,10 +114,11 @@ export function Bench({
             set(id + mode);
             let sample: Attempt;
             try {
-              sample = await api.run(
+              const expected = mode === "proxy" ? Number(port) : null;
+              sample = checkedSample(
                 id,
-                mode === "proxy" ? Number(port) : null,
-                ticket,
+                expected,
+                await api.run(id, expected, ticket),
               );
             } catch (e) {
               sample = String(e);
@@ -271,7 +272,6 @@ export function Bench({
           b = series[index * 2 + 1];
         const max = paired ? scale : Math.max(1, a.ms ?? 0, b.ms ?? 0);
         const active = current === id + "direct" || current === id + "proxy";
-        const checked = tool === "git" || tool === "conda";
         const verdict =
           pair && !active && !paired ? compare(a, b, pair.rounds) : "";
         return (
@@ -288,13 +288,7 @@ export function Bench({
                   {npmSource === registry ? " · 与用户默认源一致" : ""}
                 </small>
               )}
-              <strong>
-                {active
-                  ? "测试中"
-                  : verdict && checked && (!a.verified || !b.verified)
-                    ? "首跳未确认"
-                    : verdict}
-              </strong>
+              <strong>{active ? "测试中" : verdict}</strong>
             </h2>
             {(["direct", "proxy"] as const).map((mode, i) => {
               const data = pair?.[mode] ?? [];
@@ -302,7 +296,7 @@ export function Bench({
               const live = current === id + mode;
               return (
                 <div key={mode} className={"series " + mode}>
-                  <b>{i ? "本地代理" : "直接连接"}</b>
+                  <b>{i ? "代理参数" : "直连参数"}</b>
                   <div>
                     <div className={"track " + (live ? "running" : "")}>
                       <div style={{ width: `${((s.ms ?? 0) / max) * 100}%` }} />
@@ -335,11 +329,10 @@ export function Bench({
             {pair && (
               <div className="record">
                 {pair.stamp} · :{pair.port} · {pair.rounds} 轮 ·{" "}
-                {checked
-                  ? a.verified && b.verified && a.success && b.success
-                    ? "两组均核对首跳"
-                    : "未完成首跳核对"
-                  : "按参数分组，未核对首跳"}
+                {tool === "conda" && b.verified && b.success === pair.rounds
+                  ? "代理组对端与指定端口一致，直连组首跳未知"
+                  : "按参数分组，首跳未知"}
+                {" · Clash 出站未知"}
                 {!testing && (
                   <button className="plain" onClick={() => settings(tool)}>
                     查看代理规则
@@ -354,7 +347,7 @@ export function Bench({
                 {(["direct", "proxy"] as const).flatMap((mode) =>
                   pair[mode].map((x, i) => (
                     <p key={mode + i}>
-                      {i + 1} · {mode === "proxy" ? "代理" : "直连"} ·{" "}
+                      {i + 1} · {mode === "proxy" ? "代理参数" : "直连参数"} ·{" "}
                       {typeof x !== "string" &&
                         x.start &&
                         x.setup_ms !== undefined &&
@@ -372,9 +365,8 @@ export function Bench({
       })}
       <p className="help">
         <Clock3 />
-        条形越短越快。每轮交替顺序，每阶段上限 120
-        秒。单轮仅供参考；三轮成功、起点与产物一致才比较。首跳不代表 Clash
-        出站。
+        条形越短越快。每轮交替顺序，每阶段上限 120 秒。仅按参数分组，Clash
+        出站未知。单轮仅供参考；三轮成功、起点与产物一致才比较。
       </p>
       {Object.keys(results).length > 0 && !testing && (
         <button className="plain clear" onClick={() => update({})}>

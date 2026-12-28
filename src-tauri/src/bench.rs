@@ -108,6 +108,25 @@ impl Drop for Guard {
         jobs().active = None;
     }
 }
+// The shallow boundary is an artifact identifier, not route evidence.
+fn git_identity(raw: &str) -> &str {
+    let mut lines = raw.lines();
+    let oid = lines.next().unwrap_or_default();
+    if matches!(oid.len(), 40 | 64)
+        && oid.bytes().all(|c| c.is_ascii_hexdigit())
+        && lines.next().is_none()
+    {
+        oid
+    } else {
+        ""
+    }
+}
+
+// A non-loopback address cannot prove a negative (no proxy in the path).
+fn proxy_peer(peer: &str, port: Option<u16>) -> bool {
+    port.is_some_and(|n| n != 0 && peer == format!("127.0.0.1:{n}"))
+}
+
 fn measure(id: &str, port: Option<u16>, limit: Duration) -> Result<Sample> {
     if port == Some(0) {
         return Err("请先选择有效端口".into());
@@ -121,21 +140,20 @@ fn measure(id: &str, port: Option<u16>, limit: Duration) -> Result<Sample> {
         return download(package(id)?, port, &proxy, path, limit);
     }
     let url = target(id)?;
-    let trace = path.join("trace.txt");
     let log = path.join("git.log");
     let mut c = cmd("git.exe");
     isolate(&mut c, path);
     c.env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "NUL")
         .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GIT_TRACE_CURL", &trace)
-        .env("GIT_TRACE_CURL_NO_DATA", "1")
         .env("GIT_CEILING_DIRECTORIES", path.parent().unwrap_or(path))
         .args([
             "-c",
             "credential.helper=",
             "-c",
             "http.sslBackend=schannel",
+            "-c",
+            "http.followRedirects=false",
             "-c",
             &format!("http.proxy={proxy}"),
             "clone",
@@ -155,20 +173,10 @@ fn measure(id: &str, port: Option<u16>, limit: Duration) -> Result<Sample> {
     if bytes == 0 {
         return Err("未生成可测量的 pack".into());
     }
-    let raw = fs::read_to_string(trace).unwrap_or_default();
-    let verified = raw
-        .lines()
-        .find_map(|l| l.split_once("Trying "))
-        .is_some_and(|(_, s)| match port {
-            Some(n) => s.starts_with(&format!("127.0.0.1:{n}...")),
-            None => s.contains(":443...") && !s.starts_with("127."),
-        });
-    let commit = fs::read_to_string(path.join("repo/.git/shallow"))
-        .unwrap_or_default()
-        .chars()
-        .take(8)
-        .filter(|c| c.is_ascii_hexdigit())
-        .collect();
+    let boundary = fs::read_to_string(path.join("repo/.git/shallow")).unwrap_or_default();
+    let commit = git_identity(&boundary).to_owned();
+    // A successful clone can span multiple requests. Never infer a route from an attempt.
+    let verified = false;
     Ok(Sample {
         start: None,
         setup_ms: None,
@@ -565,10 +573,7 @@ fn download(
             .ok_or("未下载到 wheel")?
     } else {
         let peer = fs::read_to_string(path.join("peer")).unwrap_or_default();
-        verified = port.map_or_else(
-            || peer.ends_with(":443") && !peer.starts_with("127."),
-            |n| peer == format!("127.0.0.1:{n}"),
-        );
+        verified = proxy_peer(&peer, port);
         path.join("index.bz2")
     };
     let data = fs::read(f).map_err(|_| "下载产物不可读")?;
@@ -686,4 +691,37 @@ fn cancelled_queue_and_late_completion_do_not_qualify() {
     );
     state.cancel();
     assert_eq!(state.check(Duration::ZERO, limit).unwrap_err(), "已取消");
+}
+
+#[test]
+fn git_identity_requires_one_unambiguous_full_object_id() {
+    let a = "a".repeat(40);
+    let b = "b".repeat(64);
+    assert_eq!(git_identity(&format!("{a}\n")), a);
+    assert_eq!(git_identity(&format!("{b}\r\n")), b);
+    for input in [
+        "",
+        "abc12345",
+        &format!("{a}\n{a}\n"),
+        &format!("{b}:"),
+        &format!(" {a}"),
+        &"g".repeat(40),
+    ] {
+        assert_eq!(git_identity(input), "");
+    }
+}
+#[test]
+fn only_an_exact_proxy_peer_is_an_observation_not_a_direct_route() {
+    for peer in [
+        "remote:443",
+        "203.0.113.9:443",
+        "[::1]:443",
+        "127.0.0.1:7897\n",
+        "127.0.0.1:78970",
+    ] {
+        assert!(!proxy_peer(peer, None));
+        assert!(!proxy_peer(peer, Some(7897)));
+    }
+    assert!(!proxy_peer("127.0.0.1:7897", None));
+    assert!(proxy_peer("127.0.0.1:7897", Some(7897)));
 }
