@@ -131,3 +131,26 @@ export function evidencePanel({
     canVerify: !busy && !disabled && cards.some((card) => card.replay),
   };
 }
+
+export type WriteReport = { matched: boolean; message: string };
+export async function refreshResult<T>(
+  read: () => Promise<T>,
+  report?: WriteReport,
+) {
+  try {
+    const data = await read();
+    return {
+      data,
+      message: report?.matched ? report.message : "",
+      warning: report && !report.matched ? report.message : "",
+    };
+  } catch {
+    return {
+      data: undefined,
+      message: "",
+      warning:
+        (report?.message ?? "") +
+        "扫描失败，旧快照已停用。请在 Windows 桌面应用中重新扫描。",
+    };
+  }
+}

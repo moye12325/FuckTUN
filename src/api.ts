@@ -45,6 +45,7 @@ export type Snapshot = Record<Tool, Source> & {
   git_context: string;
 };
 export type Preview = {
+  token: number;
   from: string | null;
   to: string | null;
   label: string;
@@ -67,7 +68,8 @@ export const api = {
   preview: (tool: Tool, key: string, value: string | null, rev: number) =>
     invoke<Preview>("preview", { request: { tool, key, value, rev } }),
   verify: (rev: number) => invoke<string[]>("verify", { rev }),
-  apply: (rev: number) => invoke<boolean>("apply", { rev }),
+  apply: (rev: number, token: number) =>
+    invoke<boolean>("apply", { rev, token }),
   undo: (rev: number) => invoke<boolean>("undo", { rev }),
   cancel: () => invoke("cancel"),
   ticket: () => invoke<number>("lab_ticket"),

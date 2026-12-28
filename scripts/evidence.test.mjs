@@ -117,3 +117,30 @@ test("an untrusted declaration cannot be revived by a permissive reason", () => 
   assert.equal(view.canVerify, false);
   assert.match(view.cards[0].conflict, /保护/);
 });
+
+import { refreshResult } from "../src/evidence.ts";
+test("failure clears old snapshots without obscuring completed writes or claiming a refresh", async () => {
+  const fail = async () => {
+    throw new Error("sensitive");
+  };
+  const failed = await refreshResult(fail);
+  assert.equal(failed.data, undefined);
+  assert.match(failed.warning, /扫描失败/);
+  assert.doesNotMatch(JSON.stringify(failed), /sensitive|已重新读取/);
+  const report = { matched: false, message: "文件回读未确认。" };
+  for (const read of [fail, async () => ({ rev: 1 })]) {
+    const result = await refreshResult(read, report);
+    assert.match(result.warning, /回读未确认/);
+    assert.equal(result.message, "");
+  }
+  const done = await refreshResult(fail, {
+    matched: true,
+    message: "已执行撤销。",
+  });
+  assert.match(done.warning, /已执行撤销.*扫描失败/);
+  const ok = await refreshResult(async () => ({ rev: 2 }), {
+    matched: true,
+    message: "已写入",
+  });
+  assert.deepEqual(ok, { data: { rev: 2 }, message: "已写入", warning: "" });
+});

@@ -83,6 +83,9 @@ try {
   Click '变更记录';Click '撤销';Click '确认撤销';Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
   Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
   Click '重新扫描';Expect '已阻止' 2;Expect '未复核'
+  Add-Content -LiteralPath "$fixture/.npmrc" -Value '; external'
+  Click '工具复核';Expect '配置已变化，复核结果失效，请重新扫描。';Expect '未复核' 0
+  Click '重新扫描';Expect '已阻止' 2;Expect '未复核'
   'Offline replay smoke passed';return
  }
  Click '编辑'; Save
