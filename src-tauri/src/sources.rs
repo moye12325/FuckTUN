@@ -1,8 +1,29 @@
+mod dotnet;
+mod ecosystem;
+mod js;
+mod mamba;
+mod python;
 #[cfg(test)]
 mod tests {
     use super::*;
     fn scan(s: &str) -> Entry {
         npm(s, &Vars::new())
+    }
+    #[test]
+    fn review_is_not_inferred_from_missing_endpoint_or_label() {
+        let required = |e: Entry| serde_json::to_value(e).unwrap()["review"] == true;
+        assert!(!required(scan("")));
+        assert!(!required(conda("", &Vars::new()).remove(0)));
+        assert!(required(scan("registry=https://private.invalid")));
+        assert!(required(scan(
+            "registry=https://registry.npmmirror.com/\nhttps-proxy=http://127.0.0.1:7897"
+        )));
+        assert!(required(unknown("pip")));
+        assert!(required(
+            conda("channels: [https://private.invalid]", &Vars::new()).remove(0)
+        ));
+        assert!(required(yarn("npmAuthToken: secret", &Vars::new())));
+        assert!(required(cargo("[registries.internal]", &Vars::new())));
     }
     #[test]
     fn npm_sources_are_exact_and_redacted() {
@@ -48,6 +69,11 @@ mod tests {
 use crate::config::{domain, Source};
 use serde::Serialize;
 use std::collections::BTreeMap;
+use std::path::{Component, Path, Prefix};
+fn local_dir(path: &Path) -> bool {
+    path.is_absolute()
+        && matches!(path.components().next(),Some(Component::Prefix(p)) if matches!(p.kind(),Prefix::Disk(_)))
+}
 type Vars = BTreeMap<String, String>;
 pub const NPM: &str = "https://registry.npmjs.org/";
 pub const MIRROR: &str = "https://registry.npmmirror.com/";
@@ -58,11 +84,29 @@ fn vars() -> Vars {
             let key = k.to_string_lossy().to_ascii_uppercase();
             (PROXY_KEYS.contains(&key.as_str())
                 || key == "VIRTUAL_ENV"
-                || ["NPM_CONFIG_", "PIP_", "CONDA_", "YARN_", "CARGO_"]
-                    .iter()
-                    .any(|p| key.starts_with(p)))
+                || ecosystem::relevant(&key)
+                || dotnet::relevant(&key)
+                || mamba::relevant(&key)
+                || [
+                    "NPM_CONFIG_",
+                    "PNPM_CONFIG_",
+                    "BUN_CONFIG_",
+                    "PIP_",
+                    "UV_",
+                    "PDM_",
+                    "POETRY_",
+                    "WIN_PD_OVERRIDE_",
+                    "CONDA_",
+                    "YARN_",
+                    "CARGO_",
+                ]
+                .iter()
+                .any(|p| key.starts_with(p)))
             .then(|| {
-                let value = if matches!(key.as_str(), "NPM_CONFIG_REGISTRY" | "PIP_INDEX_URL") {
+                let value = if matches!(
+                    key.as_str(),
+                    "NPM_CONFIG_REGISTRY" | "PIP_INDEX_URL" | "GOPROXY" | "GOENV"
+                ) {
                     v.to_string_lossy().into_owned()
                 } else {
                     String::new()
@@ -80,8 +124,22 @@ pub struct Entry {
     pub endpoint: Option<&'static str>,
     layer: &'static str,
     pub note: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    route: Option<&'static str>,
+    review: bool,
     pub bypass: bool,
     pub switchable: bool,
+}
+impl Entry {
+    // Only adapters expecting a single public endpoint should flag its absence.
+    fn expect_public(mut self) -> Self {
+        self.review |= self.endpoint.is_none();
+        self
+    }
+    fn pending(mut self) -> Self {
+        self.review = true;
+        self
+    }
 }
 fn entry(
     tool: &'static str,
@@ -96,6 +154,8 @@ fn entry(
         endpoint,
         layer,
         note,
+        route: None,
+        review: false,
         bypass: false,
         switchable: false,
     }
@@ -108,6 +168,7 @@ fn unknown(tool: &'static str) -> Entry {
         "未确定",
         "配置重定向、无法读取或结构复杂，请在工具中确认。",
     )
+    .pending()
 }
 fn public(raw: &str, catalog: &[&'static str]) -> Option<&'static str> {
     catalog
@@ -219,6 +280,7 @@ fn npm(s: &str, env: &Vars) -> Entry {
             e.note
         }
     };
+    e.review = !e.switchable || e.bypass;
     e
 }
 #[cfg(test)]
@@ -300,7 +362,8 @@ fn pip(s: &str, env: &Vars, purpose: &'static str) -> Entry {
             None,
             "多重配置",
             "存在附加索引、禁用索引、其他来源或重复设置，不能确认单一源。",
-        );
+        )
+        .pending();
     }
     let (raw, layer) = if let Some(v) = env.get("PIP_INDEX_URL") {
         (v.as_str(), "进程环境")
@@ -325,6 +388,7 @@ fn pip(s: &str, env: &Vars, purpose: &'static str) -> Entry {
             "清华镜像 · 请核对代理排除与 Clash 规则。"
         },
     )
+    .expect_public()
 }
 fn conda(s: &str, env: &Vars) -> Vec<Entry> {
     let Ok(root) = serde_yaml::from_str::<serde_yaml::Value>(s) else {
@@ -346,7 +410,8 @@ fn conda(s: &str, env: &Vars) -> Vec<Entry> {
             None,
             "自定义映射",
             "存在渠道别名、自定义映射或环境覆盖，无法确认最终地址。",
-        )];
+        )
+        .pending()];
     }
     let defaults = |layer| {
         entry(
@@ -383,7 +448,8 @@ fn conda(s: &str, env: &Vars) -> Vec<Entry> {
                 raw.and_then(|v| public(v, &[FORGE, MAIN, MAIN_MIRROR])),
                 "用户 .condarc",
                 "按文件顺序展示，未识别的渠道已隐藏。",
-            ),
+            )
+            .expect_public(),
         })
         .collect()
 }
@@ -426,6 +492,11 @@ pub fn scan(n: &Source, p: &Source, c: &Source, rust: &Source, js: &Source) -> V
     } else {
         unknown("yarn")
     });
+    rows.extend(js::scan(n, &env));
+    rows.extend(python::scan(&env));
+    rows.extend(ecosystem::scan(&env));
+    rows.extend(dotnet::scan(&env));
+    rows.extend(mamba::scan(c, &env));
     rows
 }
 #[cfg(test)]
@@ -610,7 +681,8 @@ fn cargo(s: &str, env: &Vars) -> Entry {
             None,
             "自定义配置",
             "存在自定义注册表、源替换或覆盖线索。地址与凭据已保护，请核对原配置。",
-        );
+        )
+        .pending();
     }
     entry(
         "cargo",
@@ -641,7 +713,8 @@ fn yarn(s: &str, env: &Vars) -> Entry {
             None,
             "自定义配置",
             "存在作用域、认证、域名规则或环境覆盖，地址已保护。",
-        );
+        )
+        .pending();
     }
     const YARN: &str = "https://registry.yarnpkg.com/";
     match doc.get("npmRegistryServer") {
@@ -658,7 +731,8 @@ fn yarn(s: &str, env: &Vars) -> Entry {
             v.as_str().and_then(|s| public(s, &[YARN, NPM, MIRROR])),
             "用户 .yarnrc.yml",
             "仅显示内置公共地址。未识别的地址已保护，不与 npm 联动换源。",
-        ),
+        )
+        .expect_public(),
     }
 }
 const MAIN: &str = "https://repo.anaconda.com/pkgs/main/";

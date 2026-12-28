@@ -55,3 +55,28 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 - 功能基线 `b9f8947` 的 [Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52054478144) 通过。更新版本后本地 `npm.cmd run build`、Node 4 项、`cargo fmt --check`、`cargo test --offline --locked`（30 通过，4 忽略）和离线 release 编译通过。
 - ZIP 校验后完整解压，`pwsh -NoProfile -File scripts/smoke.ps1 -Executable <解压目录>/FuckTUN.exe` 通过。临时用户目录验证六工具写入、Clash 联动、外部改动阻断、源与路径独立变更、撤销及测速取消。不改本机真实配置。
 - 另设 `FT_TARGETS=claude,claude-mirror,codex,codex-mirror,gemini,gemini-mirror` 执行 `cargo test --locked --offline lab_network -- --ignored --nocapture`。**联网断言失败（9/12）**，见[完整结果](BENCHMARK.md)。保留失败，不把联网成功率当成本地软件测试通过率，也不将缺包安装算作有效样本。预览版不保证公共服务可用。
+
+## 2026-12-27 · v0.4 E1 JS 来源候选
+
+- `node --test scripts/js-compat.probe.mjs`：pnpm 10.30.3、11.29.1、12.31.0 和 Bun 1.5.0 共 4 项通过。测试只使用临时 HOME / XDG 目录和回环 HTTP registry，不访问真实软件源，不执行项目脚本。
+- `pwsh -NoProfile -File scripts/smoke.ps1`：通过。桌面隔离夹具验证 pnpm 现代 `config.yaml`、Bun `.bunfig.toml` 的只读卡片、私有源降级和没有重复“切换默认源”按钮；并复测 v0.3 的变更冲突、撤销、Clash 联动和测速取消。
+- `cargo test --offline --locked`：34 通过、4 忽略；`npm.cmd run build`：通过。
+- 尚未做：pnpm / Bun 原生写入、项目级配置、scope 的可编辑映射、Bun 实际安装测速和不同发行版的最终出站验证。
+
+## 2026-12-27 · v0.4 E2 Python 来源候选
+
+- `cargo fmt --check`、`npm.cmd run build`、离线 Rust release 构建通过。Rust 离线测试 37 通过、4 忽略；Node 统计、回环和 JS 版本探针共 8 通过；[Python CLI 配置探针](V04-PYTHON.md) 3 通过。
+- `pwsh -NoProfile -File scripts/smoke.ps1 -Executable <开发包内的 FuckTUN.exe>` 通过。独立用户目录验证 uv、PDM 读取各自的候选，Poetry 发布仓库标签不泄露模拟私服；npm、pip、Conda 换源及撤销后对比三个独立文件的哈希，均未变化。未在用户配置上做实验。
+- 此为开发检查点，不是 v0.4 发布验收；未验证 uv、PDM、Poetry 的真实下载或项目级优先级。
+
+## 2026-12-27 · v0.4 E3 Go 与 JVM
+
+- `cargo fmt --check`、`npm.cmd run build`、离线 release 构建通过。Rust 离线 44 通过、4 忽略；Node 8 通过，Python 3 通过；[Go 配置探针](V04-GO-JVM.md) 6 项检查通过。没有可用的 Maven、Gradle 命令，未验证真实 JVM 下载。
+- `pwsh -NoProfile -File scripts/smoke.ps1 -Executable <开发包内的 FuckTUN.exe>` 通过。初次自动化不支持按下态按钮，按 WebView2 暴露的 Toggle 模式调整后重跑通过。验证 Go / JVM 筛选和恢复全部工具、代理与来源分列、旧功能写入撤销不改 E3 文件、加入私有域及认证后重扫不留旧公共地址，不显示模拟私有标识。截图只捕获使用临时配置的应用窗口。
+
+## 2026-12-28 · v0.4.0 E4 / E5 集成
+
+- Windows x64：`npm.cmd run build`、`cargo fmt --manifest-path src-tauri/Cargo.toml --check`、`cargo test --offline --locked --manifest-path src-tauri/Cargo.toml`（69 通过，4 个网络或环境相关用例仍默认忽略）、离线 release 构建通过。Node 22.22.3 统计/回环/筛选/JS 版本合计 13 通过；Python 系工具 3、Go 6、.NET SDK 10.0.405 显式文件 9 项通过。命令见[接手页](HANDOFF.md)。
+- [NuGet / dotnet](V04-DOTNET.md) 与 [Mamba / Micromamba](V04-MAMBA.md) 复用共享声明；无独立 NuGet、Mamba、Micromamba、Maven 或 Gradle CLI 实测。18 工具能力矩阵列出原生编辑 6 种、预设实验 4 种，不将新增 12 款只读适配计作可写。不包含项目分析、自动推荐或出站验证。
+- 复核补测合并环境与文件线索、缺少主文件仍有覆盖、受保护代理筛选与完整序列化：合成用户目录的子进程分别使用无活动环境、CONDA_PREFIX、VIRTUAL_ENV；不跟随活动环境目录，非本机代理值不进界面。配置内已有 Git 规则域名、npm 排除列表仍供本人管理，勿分享含私人配置的截图。
+- ZIP `797a2992f846b844412b3c3f9fe9c2c212e2c623ef62cfacd3068da0582156ce` 已在独立目录解压并核对四个文件摘要。`scripts/smoke.ps1 -Executable <解压后的程序>` 通过。首次注入 .NET 环境夹具时发现 PowerShell 传空值并未删除环境键，修正测试隔离方式后使用同一 ZIP 重跑通过。覆盖六工具编辑与撤销、模拟订阅恢复、npm 外部冲突、换源与排除拆分、pip/Conda 恢复、独立文件摘要、矩阵筛选、私有内容降级和测速取消。未改真实代理文件或订阅。

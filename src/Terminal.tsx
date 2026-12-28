@@ -2,13 +2,26 @@ import { useState } from "react";
 import { api, validPort } from "./api";
 import { SquareTerminal, ArrowUpRight } from "lucide-react";
 const groups = [
-  ["Python", "python", "pip", "conda", "uv", "poetry", "pipx", "mamba"],
+  [
+    "Python",
+    "python",
+    "pip",
+    "conda",
+    "uv",
+    "poetry",
+    "pipx",
+    "pdm",
+    "mamba",
+    "micromamba",
+  ],
   ["JavaScript", "node", "npm", "pnpm", "yarn", "bun", "deno"],
   [
     "编译与依赖",
     "cargo",
     "rustup",
     "go",
+    "mvn",
+    "gradle",
     "dotnet",
     "nuget",
     "composer",

@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -52,7 +53,7 @@ const modes = {
   npm: "用户级 .npmrc · 也可能影响 pnpm，项目配置可能覆盖这里的设置",
   pip: "%APPDATA%\\pip\\pip.ini · install / download 专项优先于 global，虚拟环境可能覆盖用户设置",
   conda:
-    "~/.condarc · proxy_servers 按目标协议分开设置。其他环境或渠道还可能覆盖",
+    "~/.condarc · proxy_servers 按目标协议分开设置。Mamba 和 Micromamba 也可能读取此文件，活动环境可能覆盖",
   yarn: "用户级 .yarnrc.yml · 仅适用于 Yarn 2+，项目配置和环境变量可能优先",
   cargo:
     "Cargo 用户 config.toml · http.proxy 影响所有源。项目配置或环境变量可能优先",
@@ -229,7 +230,7 @@ function Editor({
             : tool === "conda"
               ? "只替换 .condarc 中唯一的 main 地址，不展开 defaults，不改代理或排序。请确认镜像可信度和同步状态。"
               : key === "registry"
-                ? "只改用户 .npmrc 默认 registry，其他工具可能共用这个文件。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。"
+                ? "只改用户 .npmrc 默认 registry，pnpm、Bun 等工具可能共用这个文件，也可能有独立配置。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。"
                 : "只追加 noproxy，镜像域名及其子域可绕过本地代理，不改变 registry。"}
         </div>
       )}
@@ -473,7 +474,7 @@ function App() {
           </div>
           <p>{info?.port ? `127.0.0.1:${info.port}` : "未检测到端口"}</p>
         </div>
-        <small>v0.3.0 &nbsp; / &nbsp; Windows</small>
+        <small>{`v${version}`} &nbsp; / &nbsp; Windows</small>
       </aside>
       <main>
         <header>
