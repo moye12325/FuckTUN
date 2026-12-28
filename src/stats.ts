@@ -26,7 +26,7 @@ export function stats(attempts: Attempt[], upgrade = false) {
         : "";
     }),
     ids: valid.map((s) => s.commit),
-    verified: valid.every((s) => s.verified),
+    verified: n > 0 && n === attempts.length && valid.every((s) => s.verified === true),
   };
 }
 function comparable(series: ReturnType<typeof stats>[], rounds: number) {
@@ -53,7 +53,7 @@ export function compare(
     Math.round((1 - Math.min(p.ms, d.ms) / Math.max(p.ms, d.ms)) * 100),
   );
   if (!delta) return "耗时接近";
-  return `${p.ms < d.ms ? "代理" : "直连"}耗时少 ${delta}%`;
+  return `${p.ms < d.ms ? "代理参数组" : "直连参数组"}耗时少 ${delta}%`;
 }
 
 // Fixed display order: official direct/proxy, mirror direct/proxy.
@@ -65,10 +65,10 @@ export function matrix(series: ReturnType<typeof stats>[], rounds: number) {
   const min = Math.min(...values);
   if (values.filter((v) => v === min).length > 1) return "最低中位数并列";
   const label = [
-    "官方源 · 直连",
-    "官方源 · 本地代理",
-    "镜像 · 直连",
-    "镜像 · 本地代理",
+    "官方源 · 直连参数组",
+    "官方源 · 本地代理参数组",
+    "镜像 · 直连参数组",
+    "镜像 · 本地代理参数组",
   ][values.indexOf(min)];
   return `本次中位数最低：${label} · ${(min / 1000).toFixed(2)} s`;
 }

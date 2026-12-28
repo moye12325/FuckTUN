@@ -72,3 +72,18 @@ test("extra failures and invalid durations never qualify", () => {
     assert.match(compare(complete, partial, 3), /不完整/);
   }
 });
+
+test("no first-hop evidence from vacuous or partial samples", () => {
+  assert.equal(stats([]).verified, false);
+  assert.equal(stats(["failure"]).verified, false);
+  assert.equal(stats([ok(30), "failure"]).verified, false);
+  assert.equal(stats([{ ...ok(30), verified: false }]).verified, false);
+  assert.equal(stats([ok(30)]).verified, true);
+});
+test("rank parameter groups, never claim the actual network route", () => {
+  const a = stats([ok(50), ok(50), ok(50)]);
+  const b = stats([ok(100), ok(100), ok(100)]);
+  assert.match(compare(a, b, 3), /直连参数组/);
+  assert.match(compare(b, a, 3), /代理参数组/);
+  assert.match(matrix([a, b, b, b], 3), /直连参数组/);
+});
