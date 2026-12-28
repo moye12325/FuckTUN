@@ -6,6 +6,14 @@
 
 先看[验收报告](overnight/2026-12-28/MORNING-REPORT.md)。截至 [#18](https://github.com/moye12325/FuckTUN/pull/18)，`8ec8926` 已包含 0.4.2 本地便携候选的全部代码，GitHub 发布包仍为 v0.4.1。夜间清单已按证据范围核对，**不要为补速度结论重跑下载**。下一轮建议优先做手选项目只读对照（#6，尚未开始），其次再评估 pnpm / uv 的生产写入门槛；未获得唯一归因前不读取全局 Clash 流量。
 
+## 项目展示与社区入口 · 2026-12-28
+
+- [x] [中英文官网与素材维护](../site/README.md)、两版 README、v0.4.1 隔离实拍 14 秒 GIF、双语冷安装图、分享卡片。两次独立单轮保留 120 秒超时，不排名；未重新发起公开实验或修改系统代理。
+- [x] [更新日志](../CHANGELOG.md)、[安全反馈](../SECURITY.md)、[贡献指南](../CONTRIBUTING.md)、Issue / PR 模板。GitHub 私密报告已核对 `enabled: true`；首次贡献任务 [#22](https://github.com/moye12325/FuckTUN/issues/22)、[#23](https://github.com/moye12325/FuckTUN/issues/23)。
+- [x] 首批英语界面：简体中文默认，侧栏切换并保存本地偏好。隔离 WebView2 实机键盘切换、Git 差异预览和取消、软件源中心和实验室、重启保持英文均通过；合成 Git/npm 文件哈希未变。部分动态证据、工具能力和测速结果仍为中文。公开 ZIP 仍为 v0.4.1 中文版，早先的 v0.4.2 便携候选不含本次改动。
+- 验证：`node --experimental-strip-types --test scripts/*.test.mjs` 112 项通过，`npm.cmd run build`、`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml`（107 通过、9 忽略）、`cargo build --locked --offline --release --manifest-path src-tauri/Cargo.toml`、`pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic` 通过。GNU 构建最初缺少 dlltool，将 MinGW bin 仅加入构建进程 PATH 后通过。站点在 320–1440 px 抽查，已核对中英内容、截图切换、按需加载演示和 Esc 关闭。
+- 后续：核对 Pages 实际部署和分享链接，仓库 Social preview 需单独上传；继续补齐本地化，尤其是原生诊断与实验判定。未发布新版、未重测公开下载和实际出站。产品功能下一步仍为 #6。
+
 ## 文档维护 · 2026-12-28
 
 - [x] 整理[中文首页](../README.md)、[英文简介](../README.en.md)、[使用与排查](USAGE.md)、[贡献指南](../CONTRIBUTING.md)和[公开路线图](ROADMAP.md)。初版见 [#20](https://github.com/moye12325/FuckTUN/pull/20)。

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FuckTUN · Windows 开发工具代理与软件源管理器</title>
+  <meta name="description" content="按主机设置 Git HTTPS 代理，独立管理 npm 软件源和代理例外。无需 TUN，不改 Windows 系统代理。">
+  <meta name="theme-color" content="#101213">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="FuckTUN · Windows 开发工具代理与软件源管理器">
+  <meta property="og:description" content="按工具设置代理，换源和分流分开管理。无需 TUN，不改系统代理。">
+  <meta property="og:image" content="https://moye12325.github.io/FuckTUN/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <header>
+    <a class="brand" href="#top"><img src="assets/icon.png" width="36" height="36" alt="">FuckTUN</a>
+    <nav aria-label="站内导航">
+      <a href="#preview">界面预览</a><a href="#tools">支持工具</a><a href="#install">安装指南</a>
+      <a href="https://github.com/moye12325/FuckTUN/blob/main/docs/USAGE.md">使用手册 ↗</a>
+    </nav>
+    <div class="links">
+      <a href="en.html" lang="en" hreflang="en"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>English</a>
+      <a href="https://github.com/moye12325/FuckTUN" aria-label="GitHub"><svg aria-hidden="true" viewBox="0 0 24 24" class="solid"><path d="M12 .8a11.5 11.5 0 0 0-3.64 22.4c.57.1.79-.25.79-.55v-2.2c-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.09 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.11-.74.41-1.25.74-1.54-2.56-.3-5.25-1.29-5.25-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.22c0 .3.21.66.8.55A11.5 11.5 0 0 0 12 .8Z"/></svg><span>GitHub</span></a>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <h1>按工具设代理，<span>不用开 TUN</span></h1>
+      <p>给 GitHub 单独设置代理，为 npm 镜像保留直连。<wbr>换源和分流分开管理，不改 Windows 系统代理。</p>
+      <div class="actions">
+        <a class="primary" href="https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip">
+          <svg class="solid" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 2h9.2v9.2H2zm10.8 0H22v9.2h-9.2zM2 12.8h9.2V22H2zm10.8 0H22V22h-9.2z"/></svg>下载 Windows 版
+        </a>
+        <a class="demo" href="assets/demo.gif"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path class="solid" d="m10 7.5 7 4.5-7 4.5z"/></svg>观看演示 <small>14 秒</small></a>
+      </div>
+      <div class="meta">v0.4.1 预览版 · x64 ZIP · <a href="#install">未签名</a> <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip.sha256">SHA-256 ↗</a></div>
+    </div>
+    <figure id="preview">
+      <nav class="views" aria-label="切换界面截图">
+        <a href="assets/rules-v0.4.1.png" aria-current="true" data-caption="Git HTTPS 可按主机设置代理。其他主机可以沿用原配置，SSH 不受影响。" data-alt="GitHub 使用本地代理，GitLab 禁用 Git 代理，Gitee 继承默认值">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M15 6H6a3 3 0 0 0 0 6h12a3 3 0 0 1 0 6H9"/></svg>代理规则</a>
+        <a href="assets/sources-v0.4.1.png" data-caption="保留 npm 的 registry，单独调整 noproxy。也可以只换源，不动代理。" data-alt="软件源中心展示 npm 和 pip 的源地址、配置来源与操作选项">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>软件源中心</a>
+        <a href="assets/lab-v0.4.1.png" data-caption="固定同一个公共源，对照直连与本地代理参数。配置和耗时都不能证明 Clash 实际出站。" data-alt="网络实验室中的 Claude Code 隔离冷安装对照，等待测试">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0M12 14l5-6"/><circle cx="12" cy="14" r="1"/></svg>网络实验室</a>
+      </nav>
+      <a class="screen" href="assets/rules-v0.4.1.png">
+        <img src="assets/rules-v0.4.1.png" width="1450" height="985" alt="GitHub 使用本地代理，GitLab 禁用 Git 代理，Gitee 继承默认值">
+      </a>
+      <figcaption aria-live="polite">Git HTTPS 可按主机设置代理。其他主机可以沿用原配置，SSH 不受影响。</figcaption>
+    </figure>
+    <section id="tools">
+      <div>
+        <h2>哪些工具能改配置？</h2>
+        <p>v0.4.1 可检查 18 种工具的配置线索。写入前先预览差异，遇到冲突或不支持的配置时停止写入。项目文件、环境变量和命令行参数可能覆盖用户设置。</p>
+        <a class="more" href="https://github.com/moye12325/FuckTUN/blob/main/docs/USAGE.md">查看各工具的配置范围 ↗</a>
+      </div>
+      <dl>
+        <div><dt>可编辑用户配置 · 6</dt><dd>Git HTTPS、npm、pip、Conda、Cargo、Yarn 2+</dd></div>
+        <div><dt>其中支持实验 · 4</dt><dd>Git、npm、pip、Conda</dd></div>
+        <div><dt>仅检查 · 12</dt><dd>pnpm、Bun、uv、PDM、Poetry、Go、Maven、Gradle、NuGet、.NET CLI、Mamba、Micromamba</dd></div>
+      </dl>
+    </section>
+    <section id="sample">
+      <div>
+        <h2>换源和换路径，分别测</h2>
+        <p>这是 v0.3.0 在 Windows x64 上的一次 Claude Code 2.1.358 冷安装对照，不是升级。上一轮官方源走代理曾超时。单轮不排名，耗时不能证明首跳或 Clash 实际出站。</p>
+        <a class="more" href="https://github.com/moye12325/FuckTUN/blob/main/docs/BENCHMARK.md">查看测试方法和原始记录 ↗</a>
+      </div>
+      <div class="chart">
+        <h3>Claude Code 冷安装 · 单轮耗时</h3>
+        <div><span>npm 官方源 · 直连</span><i style="--bar:100%"></i>41.567 s</div>
+        <div><span>npm 官方源 · 代理</span><i style="--bar:26%"></i>10.817 s</div>
+        <div><span>npmmirror · 直连</span><i style="--bar:19%"></i>7.903 s</div>
+        <div><span>npmmirror · 代理</span><i style="--bar:21.7%"></i>9.022 s</div>
+      </div>
+    </section>
+    <section id="install">
+      <div>
+        <h2>校验后再运行</h2>
+        <p>v0.4.1 是未签名的 Windows x64 便携预览版。需要 WebView2 Runtime，无需管理员权限。</p>
+        <a class="more" href="https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1">阅读发布说明 ↗</a>
+      </div>
+      <div class="steps">
+        <p>将 <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip">ZIP</a> 和 <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip.sha256">SHA-256 校验文件</a> 放在同一目录，在该目录打开 PowerShell，运行以下命令：</p>
+        <pre><code>$zip = 'FuckTUN-v0.4.1-windows-x64.zip'
+$expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
+(Get-FileHash $zip -Algorithm SHA256).Hash -eq $expected</code></pre>
+        <p>仅在结果为 <strong>True</strong> 时继续。完整解压 ZIP，在 v0.4.1 目录中保留 WebView2Loader.dll，运行 FuckTUN.exe。</p>
+        <details open><summary>首次使用前</summary>
+          <p>FuckTUN 不提供代理服务。请先启动本机 HTTP 代理或使用 Clash Verge Rev 的混合端口。手动添加 Clash 域名规则也会影响其他经过 Clash 的应用。</p>
+          <p>先备份重要配置。本次运行可逆序撤销最近 20 次写入。退出后配置保留，撤销记录清空。</p>
+        </details>
+        <details open><summary>运行 npm 实验前</summary>
+          <p>v0.4.0 对临时工作区和跨站下载的限制不足。请先升级至 v0.4.1，再运行 npm 冷安装实验。仅支持 Node.js 22.22.3 与 npm 10.9.8，可能下载数百 MB。私有、需要认证或未知的源不参与实验。<a href="https://github.com/moye12325/FuckTUN/blob/main/docs/LAB-V041.md">实验限制 ↗</a></p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="28" height="28">FuckTUN</a>
+    <a href="https://github.com/moye12325/FuckTUN/blob/main/README.md">快速开始</a>
+    <a href="https://github.com/moye12325/FuckTUN/blob/main/docs/ROADMAP.md">路线图</a>
+    <a href="https://github.com/moye12325/FuckTUN/blob/main/CONTRIBUTING.md">贡献指南</a>
+    <a href="https://github.com/moye12325/FuckTUN/blob/main/LICENSE">MIT</a>
+  </footer>
+  <dialog aria-labelledby="demo-label">
+    <form method="dialog"><strong id="demo-label">中文演示 · 约 14 秒</strong><button aria-label="关闭" autofocus>×</button></form>
+  </dialog>
+</body>
+</html>

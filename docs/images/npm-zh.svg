@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 528" role="img" aria-labelledby="title note">
+<title id="title">Claude Code 冷安装耗时</title>
+<rect width="1000" height="528" rx="20" fill="#101314"/>
+<g fill="#f5f8fa" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="19">
+<text x="36" y="52" font-weight="700" font-size="30">Claude Code 冷安装耗时</text>
+<text x="36" y="85" fill="#b8c4c5">2.1.358　·　Windows x64　·　2026-12-27</text>
+<circle cx="680" cy="60" r="7" fill="#c0f968"/><text x="696" y="66">直连</text>
+<circle cx="805" cy="60" r="7" fill="#88caff"/><text x="821" y="66">本地代理</text>
+<path d="M270 140V457" stroke="#333b3e"/><text x="270" y="128" text-anchor="middle" fill="#aab8bb" font-size="17">0s</text>
+<path d="M465 140V457" stroke="#333b3e"/><text x="465" y="128" text-anchor="middle" fill="#aab8bb" font-size="17">15s</text>
+<path d="M660 140V457" stroke="#333b3e"/><text x="660" y="128" text-anchor="middle" fill="#aab8bb" font-size="17">30s</text>
+<path d="M855 140V457" stroke="#333b3e"/><text x="855" y="128" text-anchor="middle" fill="#aab8bb" font-size="17">45s</text>
+<text x="36" y="184" fill="#aab8bb">A</text><text x="85" y="184" font-weight="600">npm 官方源</text>
+<rect x="270" y="154" width="584" height="16" rx="4" fill="#c0f968"/><text x="868" y="169">44.894 s</text>
+<text x="283" y="199" fill="#ffbe86">×　本地代理：120 s 超时</text>
+<text x="36" y="263" fill="#aab8bb">A</text><text x="85" y="263" font-weight="600">npmmirror</text>
+<rect x="270" y="233" width="98" height="16" rx="4" fill="#c0f968"/><text x="382" y="248">7.538 s</text>
+<rect x="270" y="263" width="107" height="16" rx="4" fill="#88caff"/><text x="391" y="278">8.231 s</text>
+<text x="36" y="357" fill="#aab8bb">B</text><text x="85" y="357" font-weight="600">npm 官方源</text>
+<rect x="270" y="327" width="540" height="16" rx="4" fill="#c0f968"/><text x="824" y="342">41.567 s</text>
+<rect x="270" y="357" width="141" height="16" rx="4" fill="#88caff"/><text x="425" y="372">10.817 s</text>
+<text x="36" y="436" fill="#aab8bb">B</text><text x="85" y="436" font-weight="600">npmmirror</text>
+<rect x="270" y="406" width="103" height="16" rx="4" fill="#c0f968"/><text x="387" y="421">7.903 s</text>
+<rect x="270" y="436" width="117" height="16" rx="4" fill="#88caff"/><text x="401" y="451">9.022 s</text>
+<path d="M36 298H964" stroke="#374045"/>
+<text id="note" x="36" y="498" fill="#c0cccf">两次独立单轮，不排名。按请求参数分组，不代表实际出站。</text>
+</g></svg>

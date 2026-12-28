@@ -1,0 +1,434 @@
+export const english = {
+  "Clash 规则": "Clash rules",
+  "用户级 .gitconfig · 仅修改 HTTPS 精确域名，不影响 SSH":
+    "User .gitconfig · Exact HTTPS hosts only. SSH is unaffected",
+  "用户级 .npmrc · 也可能影响 pnpm，项目配置可能覆盖这里的设置":
+    "User .npmrc · May also affect pnpm. Project settings can override this file",
+  "%APPDATA%\\pip\\pip.ini · install / download 专项优先于 global，虚拟环境可能覆盖用户设置":
+    "%APPDATA%\\pip\\pip.ini · install and download take precedence over global. Virtual environments may override user settings",
+  "~/.condarc · proxy_servers 按目标协议分开设置。Mamba 和 Micromamba 也可能读取此文件，活动环境可能覆盖":
+    "~/.condarc · proxy_servers is set per destination protocol. Mamba and Micromamba may also read this file. Active environments can override it",
+  "用户级 .yarnrc.yml · 仅适用于 Yarn 2+，项目配置和环境变量可能优先":
+    "User .yarnrc.yml · Yarn 2+ only. Project settings and environment variables may take precedence",
+  "Cargo 用户 config.toml · http.proxy 影响所有源。项目配置或环境变量可能优先":
+    "User Cargo config.toml · http.proxy affects all sources. Project settings or environment variables may take precedence",
+  "当前订阅前置规则 · 仅新增精确域名，不修改订阅下载文件":
+    "Active profile · Adds exact domains to prepended rules without changing the downloaded profile",
+  代理规则: "Proxy rules",
+  软件源中心: "Source hub",
+  网络实验室: "Network lab",
+  临时终端: "Temp terminal",
+  "Clash 联动": "Clash integration",
+  配置检查: "Config checks",
+  变更记录: "Change history",
+  "未设置 · 继承": "Not set · Inherit",
+  "禁用 Git 代理（空值）": "Disable Git proxy (empty value)",
+  空值: "Empty value",
+  关闭: "Close",
+  "已执行写入，但文件回读未确认。请检查外部修改后再操作。":
+    "Write performed, but file contents could not be verified. Check for external changes before continuing.",
+  "扩展文件已写入，文件回读一致。请在 Clash 重新加载并核对规则。":
+    "Extension written and verified on disk. Reload in Clash and check the rules.",
+  "已写入，文件回读一致。请在对应工具中核对生效范围。":
+    "Written and verified on disk. Check the effective scope in the tool.",
+  "端口必须在 1 到 65535 之间": "Enter a port from 1 to 65535",
+  确认写入: "Confirm write",
+  "添加 Clash 前置规则": "Prepend a Clash rule",
+  "只改用户 pip.ini 的 global.index-url，可能影响 install、download 等命令。不会更改证书或代理。":
+    "Only global.index-url in your pip.ini changes. This may affect install, download and other commands. Certificates and proxies stay unchanged.",
+  "只替换 .condarc 中唯一的 main 地址，不展开 defaults，不改代理或排序。请确认镜像可信度和同步状态。":
+    "Only the single main URL in .condarc changes. This does not expand defaults or change proxies or order. Check mirror trust and freshness.",
+  "只改用户 .npmrc 默认 registry。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。":
+    "Only the default registry in your .npmrc changes. This affects installs, updates and potentially publishing. Proxies and credentials are not synced. Check mirror trust, freshness and your team's publishing process first.",
+  "只追加 noproxy，镜像域名及其子域可绕过本地代理，不改变 registry。":
+    "Only appends to noproxy. The mirror domain and its subdomains may bypass the local proxy. The registry stays unchanged.",
+  "本次会修改原配置文件。可在本次运行期间撤销，关闭软件后不保留备份。":
+    "This changes the original configuration file. Undo is available only in this session. Backups are discarded on exit.",
+  精确域名: "Exact domain",
+  配置项: "Setting",
+  "在 PyPI 与清华镜像之间切换。请先确认团队允许使用该索引。":
+    "Switch between PyPI and the Tsinghua mirror. Check that your team permits this index first.",
+  "在官方 main 与清华镜像之间切换。仅修改用户文件。":
+    "Switch between the official main channel and the Tsinghua mirror. Only the user file changes.",
+  "在 npm 官方源与 npmmirror 之间切换。预览会显示具体地址。":
+    "Switch between the official npm registry and npmmirror. Preview shows the exact URL.",
+  "保留既有排除项，追加 registry.npmmirror.com。":
+    "Keep existing exclusions and append registry.npmmirror.com.",
+  出站策略: "Outbound policy",
+  选择当前订阅中的策略组: "Choose a group from the active profile",
+  "快选：": "Quick picks: ",
+  "运行配置中首条相关域名规则：":
+    "First related domain rule in the running config: ",
+  未找到: "Not found",
+  "。不包含规则集、进程、IP 等动态匹配。":
+    ". Excludes dynamic matches such as rule sets, processes and IP addresses.",
+  应用策略: "Policy",
+  排除列表: "Exclusion list",
+  使用本地代理: "Use local proxy",
+  "继承 · 移除此项": "Inherit · Remove this setting",
+  "域名或地址，用逗号隔开": "Domains or addresses, comma-separated",
+  "HTTP 代理端口 · 127.0.0.1": "HTTP proxy port · 127.0.0.1",
+  "插入当前订阅前置规则首位，可能覆盖其他应用的出站策略。建议先退出 Clash，写入后重启核对。":
+    "This rule goes first in the active profile and may override outbound policies for other apps. Quit Clash first, then restart and verify after writing.",
+  "含条件引用时不写入。仓库、环境变量和 URL 重写仍可能影响结果；空值不证明实际直连。":
+    "Writes are blocked for conditional includes. Repository settings, environment variables and URL rewrites may still affect the result. An empty value does not prove a direct connection.",
+  "这是工具级配置，不仅限于官方源。请先核对私有源和环境变量。":
+    "This setting applies to the entire tool, not just official sources. Check private sources and environment variables first.",
+  "检测到：": "Detected: ",
+  返回编辑: "Back to edit",
+  取消: "Cancel",
+  预览变更: "Preview changes",
+  "正在重新读取配置，请稍后编辑。":
+    "Reading configuration. Please wait before editing.",
+  "测速期间暂不能编辑配置，请先停止测速。":
+    "Stop the benchmark before editing configuration.",
+  "操作进行中，请稍后编辑。":
+    "An operation is in progress. Please wait before editing.",
+  "已撤销，文件回读一致。如涉及 Clash 请重载。":
+    "Undo verified on disk. Reload Clash if applicable.",
+  "已执行撤销，但文件回读未确认。请检查外部修改。":
+    "Undo performed, but file contents could not be verified. Check for external changes.",
+  未检测到端口: "No port detected",
+  重新扫描: "Rescan",
+  添加规则: "Add rule",
+  "读取本机配置中…": "Reading local configuration…",
+  "请点击右上角的“重新扫描”后再操作。":
+    "Click Rescan at the top right to continue.",
+  "当前订阅 · 前置规则": "Active profile · Prepended rules",
+  本地代理入口: "Local proxy",
+  未知: "Unknown",
+  "用于新规则、临时终端和测速，不修改 Windows 系统代理。":
+    "Used for new rules, terminal sessions and benchmarks. Does not change the Windows system proxy.",
+  本地代理端口: "Local proxy port",
+  端口: "Port",
+  已监听: "Listening",
+  未验证: "Unverified",
+  "从 Git 添加到 Clash": "Add to Clash from Git",
+  "前置规则 ·": "Prepended rules ·",
+  搜索域名或配置项: "Find domain or setting",
+  目标域名: "Target domain",
+  当前配置: "Current setting",
+  来源: "Source",
+  操作: "Actions",
+  默认代理: "Default proxy",
+  "关键词 · ": "Keyword · ",
+  继承默认: "Inherit default",
+  "禁用 Git 代理": "Git proxy disabled",
+  未设置: "Not set",
+  当前订阅: "Active profile",
+  编辑: "Edit",
+  "转 Git": "To Git",
+  只读: "Read-only",
+  联动: "Link",
+  没有匹配的规则: "No matching rules",
+  "未设置的常用域名只作快捷入口。继承不保证直连。":
+    "Unset domains are shortcuts only. Inheritance does not guarantee a direct connection.",
+  "保存后需在客户端重载核对，不代表已命中。":
+    "Reload and verify in the client after saving. Saving does not prove a match.",
+  "已配置 pip 子命令代理。修改 global.proxy 不会替换 install 或 download 的专项设置。":
+    "pip has command-specific proxies. Changing global.proxy will not replace install or download settings.",
+  "常用源 · 添加到 Clash": "Common sources · Add to Clash",
+  "只给这次构建使用代理？": "Use a proxy just for this build?",
+  "直连和代理，哪条更快？": "Which is faster: direct or proxy?",
+  "GitHub / GitLab 浅克隆对照": "Compare shallow clones from GitHub and GitLab",
+  "隔离安装 Claude Code、Codex 或 Gemini CLI":
+    "Install Claude Code, Codex or Gemini CLI in isolation",
+  "对比 NumPy wheel 下载耗时": "Compare NumPy wheel download times",
+  "对比官方 win-64 索引下载耗时":
+    "Compare official win-64 index download times",
+  "打开临时终端，不改 Cargo 配置":
+    "Open a temporary terminal without changing Cargo settings",
+  "打开临时终端，不改 Yarn 配置":
+    "Open a temporary terminal without changing Yarn settings",
+  配置来源: "Configuration sources",
+  "只读检查当前进程与用户级文件。未扫描项目、系统级 Git、命令行参数或 SSH。":
+    "Read-only check of this process and user files. Projects, system Git settings, command-line arguments and SSH are not scanned.",
+  "未找到 Git": "Git not found",
+  当前进程代理变量: "Proxy variables in this process",
+  未检测到常用代理变量: "No common proxy variables detected",
+  "同一项可能被多处配置覆盖。重复键、含账号或不支持的值将拒绝写入。外部编辑后请重新扫描。":
+    "Settings may be overridden elsewhere. Writes are blocked for duplicate keys, credentials and unsupported values. Rescan after external edits.",
+  本次运行: "This session",
+  "按时间倒序保存最近 20 次写入，只能依次撤销。退出软件后内存备份清空，原生配置继续生效。":
+    "The last 20 writes are listed newest first and can only be undone in order. Closing the app clears in-memory backups, not the native configuration changes.",
+  撤销: "Undo",
+  还没有写入记录: "No writes yet",
+  "撤销最近一次写入？": "Undo the latest write?",
+  "恢复用户默认源也可能影响共用 .npmrc 的 pnpm、Bun。":
+    "Restoring the default registry may also affect pnpm and Bun if they share .npmrc.",
+  "· 若文件已被外部修改，将拒绝覆盖。":
+    "· Files changed externally will not be overwritten.",
+  确认撤销: "Confirm undo",
+  工具能力矩阵: "Tool capabilities",
+  开发工具: "Developer tools",
+  读取范围: "Read scope",
+  可修改并撤销: "Edit and undo",
+  专属测速: "Benchmark",
+  开发验证: "Development checks",
+  已发现: "Found",
+  未发现: "Not found",
+  全部工具: "All tools",
+  软件源与网络路径: "Sources and network paths",
+  "列出本版支持上限，并非当前配置都可写。开发验证不代表本机版本或实际出站。":
+    "Maximum supported scope, not a guarantee of write access. Development checks do not verify your version or actual outbound route.",
+  "只读识别用户文件与本进程环境。项目、全局配置、其他终端和命令参数可能改变结果。":
+    "Read-only scan of user files and this process. Projects, global settings, other terminals and command arguments may change the result.",
+  返回软件源: "Back to sources",
+  工具能力: "Capabilities",
+  按工具生态筛选: "Filter by ecosystem",
+  搜索工具: "Search tools",
+  按识别结果筛选: "Filter by detection status",
+  不限状态: "All statuses",
+  "PATH 已发现": "Found in PATH",
+  需复核: "Needs review",
+  "筛选受保护、覆盖待核对或有镜像绕行提示的工具，保留相关配置供对照。未列出不代表已生效。":
+    "Shows protected settings, possible overrides and mirror detours alongside related configuration. Omission does not confirm a setting took effect.",
+  没有匹配的工具: "No matching tools",
+  清除筛选: "Clear filters",
+  未扫描项目仓库: "Project repositories not scanned",
+  未确认单一公共地址: "No single public URL confirmed",
+  "与 npm 默认源不同。": "Differs from the npm default registry. ",
+  "只读 ·": "Read-only ·",
+  "PATH 中已发现": "Found in PATH",
+  "PATH 中未发现": "Not in PATH",
+  "· 未核实本机版本和实际路径": "· Local version and actual route unverified",
+  "用户代理相关项：": "User proxy settings: ",
+  "· 未核实实际路径": "· Actual route unverified",
+  保持当前源测速: "Test current registry",
+  双源实验: "Compare registries",
+  官方基准: "Official baseline",
+  追加镜像直连: "Add mirror bypass",
+  切换全局索引: "Switch global index",
+  "切换 main 渠道": "Switch main channel",
+  切换默认源: "Switch default registry",
+  "“—”表示无专属测速；仅本次运行可撤销。合成配置仅验证样例文件，PATH 中未发现不代表未安装。":
+    "“—” means no dedicated benchmark. Undo is session-only. Synthetic checks cover fixtures only. Absence from PATH does not rule out installation.",
+  "源地址不等于全部下载域名。内置实验只使用公开预设，不复现项目访问，也不验证 Clash 最终出站。":
+    "Source URLs do not cover all download hosts. Tests use public presets only. They do not reproduce project traffic or verify the final Clash outbound route.",
+  编译与依赖: "Build tools",
+  "命令行与 AI": "CLI and AI",
+  "独立 PowerShell": "Isolated PowerShell",
+  "只影响新窗口及其子进程，不写 Windows 环境变量。":
+    "Only the new window and its children are affected. Windows environment settings are not changed.",
+  临时代理端口: "Temporary proxy port",
+  本次会话: "This session",
+  "设置 HTTP_PROXY、HTTPS_PROXY、ALL_PROXY。下方地址追加到已有 NO_PROXY，使用英文逗号分隔。":
+    "Sets HTTP_PROXY, HTTPS_PROXY and ALL_PROXY. Addresses below are appended to NO_PROXY. Separate them with commas.",
+  追加绕过地址: "Additional bypass addresses",
+  "已请求打开 PowerShell。请在新窗口中运行开发命令。":
+    "PowerShell launch requested. Run your commands in the new window.",
+  打开代理终端: "Open proxy terminal",
+  "例如 uv sync、go mod download。原生配置可能优先；已运行的 IDE、容器、后台服务不受影响。关闭窗口前请结束子进程。":
+    "Try uv sync or go mod download. Native settings may take precedence. Running IDEs, containers and services are unaffected. Stop child processes before closing the window.",
+  "亮色仅表示找到了命令，不代表工具支持代理变量或已通过测速。其他读取环境变量的命令也可以在新窗口中使用。":
+    "Highlighting means the command was found, not that it supports proxy variables or passed a benchmark. Other commands that read environment variables can also run here.",
+  "在 PATH 中": "In PATH",
+  "未在 PATH 中找到": "Not found in PATH",
+  "Git HTTPS 浅克隆 · 深度 1，不检出文件。速率按 pack 大小估算。":
+    "Git HTTPS shallow clone · Depth 1, no checkout. Speed is estimated from pack size.",
+  "npm 隔离冷安装 · 按 npm 默认策略选择版本，禁用脚本。不更新已安装的 CLI。每轮会下载两份依赖，可能超过数百 MB。":
+    "Isolated npm cold install · Default npm version selection, scripts disabled. Installed CLIs are not updated. Each round downloads dependencies twice and may exceed several hundred MB.",
+  "python -m pip download · 只下载 NumPy wheel，不装依赖，不影响当前环境。":
+    "python -m pip download · Downloads only the NumPy wheel. No dependencies are installed. Your environment is unchanged.",
+  "Windows curl 下载 Anaconda 官方压缩索引 · 不含 conda install 的求解和安装。":
+    "Windows curl downloads the official compressed Anaconda index. Excludes dependency solving and installation by conda install.",
+  已取消: "Canceled",
+  测速服务不可用: "Benchmark service unavailable",
+  "Git 对照": "Compare Git",
+  软件源: "Source",
+  当前源对照: "Current registry",
+  双源对照: "Both registries",
+  实验任务: "Test scenario",
+  模拟升级: "Simulate upgrade",
+  隔离冷安装: "Isolated cold install",
+  轮数: "Rounds",
+  "快速 · 1 轮": "Quick · 1 round",
+  "中位数 · 3 轮": "Median · 3 rounds",
+  测速代理端口: "Benchmark proxy port",
+  停止测速: "Stop test",
+  开始对照测速: "Start comparison",
+  "当前源不可用：需在用户 .npmrc 明确指定受支持的公共源，且无作用域、覆盖或受保护项。":
+    "Current registry unavailable. Set a supported public registry explicitly in the user .npmrc with no scopes, overrides or protected entries.",
+  " · 限 Node 22.22.3 / npm 10.9.8，跨站下载会被阻止。按参数分组，不复现项目配置，不证明首跳或 Clash 出站。":
+    " · Node 22.22.3 / npm 10.9.8 only. Cross-site downloads are blocked. Groups reflect parameters, not project settings or proof of the first hop or Clash outbound route.",
+  " 请重新扫描或手动选择基准。": " Rescan or choose a baseline manually.",
+  "正在对照…": "Comparing…",
+  "单轮仅供参考，3 轮均成功且产物一致才排名。":
+    "One round is indicative only. Ranking requires three successful rounds with matching artifacts.",
+  "npmmirror 镜像": "npmmirror",
+  "npm 官方源": "Official npm registry",
+  " · 与用户默认源一致": " · Matches user default",
+  测试中: "Testing",
+  代理参数: "Proxy settings",
+  直连参数: "Direct settings",
+  等待测试: "Awaiting test",
+  " · 中位数": " · Median",
+  升级耗时: "Upgrade time",
+  总耗时: "Total time",
+  "轮 ·": "round(s) ·",
+  "代理组对端与指定端口一致，直连组首跳未知":
+    "Proxy peer matches the specified port. Direct first hop unknown",
+  "按参数分组，首跳未知": "Grouped by parameters. First hop unknown",
+  " · Clash 出站未知": " · Clash outbound route unknown",
+  查看代理规则: "View proxy rules",
+  每轮详情: "Round details",
+  "条形越短越快。每轮交替顺序，每阶段上限 120 秒。仅按参数分组，Clash 出站未知。单轮仅供参考；三轮成功、起点与产物一致才比较。":
+    "Shorter bars are faster. Order alternates by round, with a 120-second limit per stage. Groups reflect parameters only. Clash outbound route unknown. One round is indicative only. Comparison requires three successful rounds with matching starting points and artifacts.",
+  清空本次记录: "Clear session results",
+  "正在读取本地历史…": "Reading local history…",
+  "无法安全读写本地历史。请检查存储权限和多窗口锁支持，操作可能未保存。":
+    "Cannot safely access local history. Check storage permissions and support for cross-window locks. Changes may not have been saved.",
+  "历史格式异常，已暂停读写。清空后将恢复为关闭状态。":
+    "Invalid history format. Reads and writes paused. Clearing resets history to off.",
+  "关闭未保存，本窗口已暂停新增。请重试关闭。":
+    "Could not save the off setting. New entries paused in this window. Try disabling again.",
+  "系统时间早于上次记录，已暂停新增。请校准时间。":
+    "System clock predates the last record. New entries paused. Check your clock.",
+  "历史状态已变化，请核对后重试。": "History changed. Review and retry.",
+  已开启: "On",
+  已关闭: "Off",
+  本地测速历史: "Local benchmark history",
+  "默认关闭。开启后在本机保存环境标签、任务与源、参数组和三轮汇总，最多 100 条，按小时保留 7 天。 不保存地址、端口、配置或错误。关闭停止新增，清空删除所有环境的历史并重置标签。":
+    "Off by default. Stores environment labels, tasks, sources, parameter groups and three-round summaries locally. Up to 100 entries for 7 days at hourly precision. No addresses, ports, configurations or errors are saved. Turning it off stops new entries. Clearing removes all environments’ history and resets the label.",
+  保存本地历史: "Save local history",
+  新记录环境: "Environment for new entries",
+  重新读取: "Reload",
+  清空全部历史: "Clear all history",
+  "暂无记录。请完成三轮测速；单轮、取消或产物证据不一致的批次不保存。":
+    "No entries. Run three rounds. Single rounds, cancellations and inconsistent artifact evidence are not saved.",
+  "最新在前，时间按 UTC 小时显示。三轮全成功才显示中位耗时，向上取整到秒。条形仅在组内按比例绘制，不跨组排名。同组不同批次的产物、版本或大小也可能不同，耗时差异不代表网络变化。路径仅指测速参数，不证明实际首跳或 Clash 出站。":
+    "Newest first, by UTC hour. Median times appear only for three successes and are rounded up to seconds. Bars compare within groups only. Artifacts, versions or sizes may differ even in one group. Time differences do not establish network changes. Parameters do not prove the actual first hop or Clash outbound route.",
+  条: "entries",
+  未复核: "Not checked",
+  "复核中…": "Checking…",
+  读回一致: "Readback matches",
+  读回不一致: "Readback mismatch",
+  结果未知: "Unknown result",
+  已阻止: "Blocked",
+  "实际请求首跳：未知": "Actual first hop: unknown",
+  "Clash 出站：未知": "Clash outbound route: unknown",
+  工具复核: "Check with tools",
+  "仅点击“工具复核”后，才会使用 Git 2.55.0.windows.3 / Node 22.22.3 / npm 10.9.8 在离线隔离环境中重建白名单子集。":
+    "Only clicking Check with tools rebuilds an allowlisted subset offline in isolation with Git 2.55.0.windows.3 / Node 22.22.3 / npm 10.9.8.",
+  "精确读回固定配置不代表完整真实配置已生效。复核会在 EXE 同目录创建临时文件，仅限可信安装和 C 盘可写目录。":
+    "Matching readback of fixed settings does not prove that the full configuration took effect. Verification creates temporary files beside the EXE. Use only a trusted installation in a writable directory on C:.",
+  文件声明: "File declaration",
+  工具子集回放: "Tool subset replay",
+  冲突提示: "Conflicts",
+  下一步: "Next step",
+  "来源已变化，请重新扫描": "Source changed. Rescan.",
+  "配置已在外部变更，已阻止覆盖。请重新扫描。":
+    "External changes detected. Overwrite blocked. Rescan.",
+  "规则已一致，无需写入": "The rule already matches. No write needed.",
+  目标须为小写精确域名或有效配置项:
+    "Enter an exact lowercase domain or a valid setting.",
+  域名格式无效: "Invalid domain format.",
+  请先选择有效的策略组: "Choose a valid policy group first.",
+  原配置受保护或规则重叠:
+    "The existing configuration is protected or rules overlap.",
+  "Git 含条件引用，无法排除其他仓库的冲突。请在 Git 中核对。":
+    "Git has conditional includes. Conflicts in other repositories cannot be ruled out. Check in Git.",
+  "引用文件或 XDG 已有该域名的代理，已阻止覆盖":
+    "An included file or XDG already sets a proxy for this domain. Overwrite blocked.",
+  "快照或预览已过期，请重新预览。":
+    "Snapshot or preview expired. Preview again.",
+  样本与预设或参数组不一致: "Sample does not match the preset or parameters.",
+  语言: "Language",
+  "配置 {tool}": "Configure {tool}",
+  "用户级 .npmrc · 项目可覆盖。上次扫描：{hint}":
+    "User .npmrc · Project settings can override it. Last scan: {hint}",
+  "仅修改 {key} 的 HTTPS 代理项，其他域名、通用代理和 SSH 配置不变。":
+    "Only the HTTPS proxy for {key} changes. Other domains, general proxy settings and SSH are unchanged.",
+  "仅修改用户 .npmrc 的 {key}，不改变 registry 或其他代理项。共用该文件的工具也可能受影响。":
+    "Only {key} in your .npmrc changes. Registry and other proxy settings are unchanged. Tools sharing this file may also be affected.",
+  "运行文件 {count} 条规则 · {mode} 模式 · 仅展示可识别的前置域名规则":
+    "{count} runtime rules · Mode: {mode} · Only recognized prepended domain rules are shown",
+  "检测到 {keys}，当前环境的设置可能覆盖文件。":
+    "Detected {keys}. Environment settings may override this file.",
+  "{count} 条已识别 · {scope}": "Recognized: {count} · {scope}",
+  "。": ". ",
+  "、": ", ",
+  "配置已变化，复核结果失效，请重新扫描。":
+    "Configuration changed. Verification is no longer valid. Rescan.",
+  "复核失败，请重新扫描。": "Verification failed. Rescan.",
+  "撤销失败，请核对文件并重新扫描。": "Undo failed. Check the file and rescan.",
+  "无法预览，请核对输入和配置后重新扫描。":
+    "Preview unavailable. Check your input and configuration, then rescan.",
+  "写入未确认，请核对文件并重新扫描。":
+    "Write not confirmed. Check the file and rescan.",
+  "扫描失败，旧快照已停用。请在 Windows 桌面应用中重新扫描。":
+    "Scan failed. The previous snapshot is disabled. Rescan in the Windows desktop app.",
+  "无法打开 PowerShell，请检查端口与绕过地址。":
+    "Cannot launch PowerShell. Check the port and bypass addresses.",
+  "PATH 中发现 {count} 个": "Found in PATH: {count}",
+  "{count} 个工具": "Tools: {count}",
+  测速失败: "Test failed",
+  "上次扫描 · 用户默认源：{host}": "Last scan · User default: {host}",
+  "第 {round} 轮 · 正在请求…": "Round {round} · Requesting…",
+  成功: "successful",
+  未标记: "Unlabeled",
+  家庭: "Home",
+  办公: "Work",
+  移动: "Mobile",
+  "Claude Code 2.1.357 → 2.1.358 · 独立准备旧版，换空缓存后只计升级耗时。{rounds} 轮共 {count} 次准备和同样次数的升级，可能超过 1 GB。禁用脚本，不改本机 CLI。":
+    "Claude Code 2.1.357 → 2.1.358 · Prepare the old version separately, then time only the upgrade with an empty cache. Rounds: {rounds}. Setups and upgrades: {count} each. May exceed 1 GB. Scripts disabled. Local CLI unchanged.",
+  "npm 隔离冷安装 · 每轮下载四份依赖，{rounds} 轮共 {count} 次，可能超过 1 GB。禁用脚本，不更新本机 CLI。":
+    "Isolated npm cold install · Four dependency downloads per round. Rounds: {rounds}. Total downloads: {count}. May exceed 1 GB. Scripts disabled. Local CLI unchanged.",
+} as const;
+
+export type Language = "zh-CN" | "en";
+export type Message = keyof typeof english;
+const preference = "fucktun.ui.language";
+
+export function readLanguage(storage?: Pick<Storage, "getItem">): Language {
+  try {
+    return (storage ?? window.localStorage).getItem(preference) === "en"
+      ? "en"
+      : "zh-CN";
+  } catch {
+    return "zh-CN";
+  }
+}
+
+export function saveLanguage(
+  language: Language,
+  storage?: Pick<Storage, "setItem">,
+) {
+  try {
+    (storage ?? window.localStorage).setItem(preference, language);
+  } catch {
+    // Storage is optional. The current window keeps its selection in React.
+  }
+}
+
+// Only application-owned messages are keys. Values are inserted once, never looked up.
+export function textFor(language: Language) {
+  return (key: Message, values?: Record<string, string | number>) => {
+    const template = language === "en" ? english[key] : key;
+    return values
+      ? template.replace(/\{(\w+)\}/g, (_, name) => String(values[name]))
+      : template;
+  };
+}
+export type Translate = ReturnType<typeof textFor>;
+
+// Only exact, fixed native errors may be shown. Never stringify exceptions.
+export function editorFailure(error: unknown, writing: boolean): Message {
+  switch (error) {
+    case "来源已变化，请重新扫描":
+    case "配置已在外部变更，已阻止覆盖。请重新扫描。":
+    case "规则已一致，无需写入":
+    case "目标须为小写精确域名或有效配置项":
+    case "域名格式无效":
+    case "请先选择有效的策略组":
+    case "原配置受保护或规则重叠":
+    case "Git 含条件引用，无法排除其他仓库的冲突。请在 Git 中核对。":
+    case "引用文件或 XDG 已有该域名的代理，已阻止覆盖":
+    case "快照或预览已过期，请重新预览。":
+      return error;
+    default:
+      return writing
+        ? "写入未确认，请核对文件并重新扫描。"
+        : "无法预览，请核对输入和配置后重新扫描。";
+  }
+}
