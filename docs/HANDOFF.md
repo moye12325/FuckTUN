@@ -10,11 +10,13 @@ S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护
 
 ## 下一步
 
-[PR #10](https://github.com/moye12325/FuckTUN/pull/10) 对照[验收门槛](overnight/2026-12-28/PLAN.md)复测，勿从版本号推断已发布；远端和包的实际状态见[断点](overnight/2026-12-28/PROGRESS.md)。随后另起分支：当前 npm 源保持不变对照、Claude Code 升级模拟和可比性；不要把隔离升级当本机全局升级。未验证出站保持未知。
+[主线 Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52202375518) 通过；[v0.4.0 Windows 预览版](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.0) 已发布。标签指向 `c08c0de`，ZIP 和校验文件的 GitHub SHA-256 均与本地一致。
+
+`feat/v041-lab` [#11](https://github.com/moye12325/FuckTUN/issues/11)：当前 npm 源保持不变对照、Claude Code 升级模拟和可比性；不要把隔离升级当本机全局升级。未验证出站保持未知。
 
 ## 换窗口或网络中断时
 
-1. 在仓库执行 `git worktree list`、`git status -sb`、`git log -6 --oneline --all`、`git diff --stat`。若主目录只有旧提交，先看 `feat/v04-js` 所在工作树。保留未提交修改，不自动 reset/clean。核对已勾选任务与真实代码、测试。
+1. 在仓库执行 `git worktree list`、`git status -sb`、`git log -6 --oneline --all`、`git diff --stat`。若主目录只有旧提交，先看 `feat/v041-lab` 所在工作树。保留未提交修改，不自动 reset/clean。核对已勾选任务与真实代码、测试。
 2. 在含 node_modules 和 Rust 缓存的工作树执行以下 PowerShell 命令。缺依赖时记录阻塞，联网后再装；不要为了通过检查关闭 TLS。GNU 环境如需要先把本机 MinGW bin 放在进程 PATH 前面。测试版本固定以 lock 文件为准。
 
 ```powershell
