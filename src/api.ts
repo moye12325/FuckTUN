@@ -13,12 +13,17 @@ export type Snapshot = Record<Tool, Source> & {
       | "poetry"
       | "go"
       | "mvn"
-      | "gradle";
+      | "gradle"
+      | "nuget"
+      | "dotnet"
+      | "mamba"
+      | "micromamba";
     purpose: string;
     endpoint: string | null;
     layer: string;
     note: string;
     route?: string;
+    review: boolean;
     bypass: boolean;
     switchable: boolean;
   }[];

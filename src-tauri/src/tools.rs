@@ -59,11 +59,16 @@ mod tests {
                 .unwrap()
                 .is_empty());
             assert!(edit(tool, &new, "invalid", Some(P)).is_err());
-            let secret = new.replace(P, "http://user:secret@localhost:1234");
-            let read = rows(tool, &secret).unwrap();
-            assert!(!read[0].editable);
-            assert!(!serde_json::to_string(&read).unwrap().contains("secret"));
-            assert!(edit(tool, &secret, key, None).is_err());
+            for proxy in [
+                "http://user:secret@localhost:1234",
+                "http://secret.internal:1234",
+            ] {
+                let secret = new.replace(P, proxy);
+                let read = rows(tool, &secret).unwrap();
+                assert!(!read[0].editable);
+                assert!(!serde_json::to_string(&read).unwrap().contains("secret"));
+                assert!(edit(tool, &secret, key, None).is_err());
+            }
         }
     }
 }
@@ -441,6 +446,12 @@ fn guard_extra(
     file: &std::path::Path,
     sources: bool,
 ) -> Result<()> {
+    // Active environment paths are hints only, never configuration search roots.
+    if (matches!(tool, "pip" | "conda") && env::var_os("CONDA_PREFIX").is_some())
+        || (tool == "pip" && env::var_os("VIRTUAL_ENV").is_some())
+    {
+        return Err("检测到活动环境线索，未读取环境内的配置，已暂停写入。".into());
+    }
     let check = |path: PathBuf| {
         path != file
             && if sources {
@@ -449,17 +460,13 @@ fn guard_extra(
                 other_proxy(tool, &path)
             }
     };
-    let env_file = |key: &str, suffix: &str| {
-        env::var_os(key)
+    let system = |suffix: &str| {
+        env::var_os("PROGRAMDATA")
             .map(PathBuf::from)
             .is_some_and(|p| !p.is_absolute() || check(p.join(suffix)))
     };
     let conflict = match tool {
-        "pip" => {
-            env_file("VIRTUAL_ENV", "pip.ini")
-                || env_file("CONDA_PREFIX", "pip.ini")
-                || env_file("PROGRAMDATA", "pip/pip.ini")
-        }
+        "pip" => system("pip/pip.ini"),
         "conda" => {
             [
                 ".config/conda/.condarc",
@@ -469,10 +476,8 @@ fn guard_extra(
             ]
             .iter()
             .any(|suffix| check(user.join(suffix)))
-                || [".condarc", "condarc"].iter().any(|suffix| {
-                    env_file("CONDA_PREFIX", suffix)
-                        || env_file("PROGRAMDATA", &format!("conda/{suffix}"))
-                })
+                || system("conda/.condarc")
+                || system("conda/condarc")
         }
         _ => false,
     };

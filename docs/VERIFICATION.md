@@ -73,3 +73,9 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 
 - `cargo fmt --check`、`npm.cmd run build`、离线 release 构建通过。Rust 离线 44 通过、4 忽略；Node 8 通过，Python 3 通过；[Go 配置探针](V04-GO-JVM.md) 6 项检查通过。没有可用的 Maven、Gradle 命令，未验证真实 JVM 下载。
 - `pwsh -NoProfile -File scripts/smoke.ps1 -Executable <开发包内的 FuckTUN.exe>` 通过。初次自动化不支持按下态按钮，按 WebView2 暴露的 Toggle 模式调整后重跑通过。验证 Go / JVM 筛选和恢复全部工具、代理与来源分列、旧功能写入撤销不改 E3 文件、加入私有域及认证后重扫不留旧公共地址，不显示模拟私有标识。截图只捕获使用临时配置的应用窗口。
+
+## 2026-12-28 · v0.4.0 E4 / E5 集成
+
+- Windows x64：`npm.cmd run build`、`cargo fmt --manifest-path src-tauri/Cargo.toml --check`、`cargo test --offline --locked --manifest-path src-tauri/Cargo.toml`（69 通过，4 个网络或环境相关用例仍默认忽略）、离线 release 构建通过。Node 22.22.3 统计/回环/筛选/JS 版本合计 13 通过；Python 系工具 3、Go 6、.NET SDK 10.0.405 显式文件 9 项通过。命令见[接手页](HANDOFF.md)。
+- [NuGet / dotnet](V04-DOTNET.md) 与 [Mamba / Micromamba](V04-MAMBA.md) 复用共享声明；无独立 NuGet、Mamba、Micromamba、Maven 或 Gradle CLI 实测。18 工具能力矩阵列出原生编辑 6 种、预设实验 4 种，不将新增 12 款只读适配计作可写。不包含项目分析、自动推荐或出站验证。
+- 复核补测合并环境与文件线索、缺少主文件仍有覆盖、受保护代理筛选与完整序列化：合成用户目录的子进程分别使用无活动环境、CONDA_PREFIX、VIRTUAL_ENV；不跟随活动环境目录，非本机代理值不进界面。配置内已有 Git 规则域名、npm 排除列表仍供本人管理，勿分享含私人配置的截图。

@@ -1,11 +1,13 @@
-﻿FuckTUN v0.3.0 预览版 · Windows x64 · MIT
+﻿FuckTUN v0.4.0 预览版 · Windows x64 · MIT
 
 请完整解压，保留 WebView2Loader.dll。需要 Git for Windows 与 WebView2 运行时。
 双击 FuckTUN.exe。启动仅扫描；不需要管理员权限，不开 TUN。
 
 先看「配置检查」并备份重要配置，再用「网络实验室」对比两条路径。
 Git HTTPS：github.com 选本地代理；gitlab.com 可选直连。继承并不保证直连。
-在「软件源中心」查看 npm、pip、Conda、Cargo 和现代 Yarn 的来源线索。
+在「软件源中心 → 工具能力」查看 18 种工具的支持范围和已验证内容。
+仅 Git、npm、pip、Conda、Cargo 和 Yarn 2+ 有原生编辑功能。
+新增工具只读。Conda 配置可能影响 Mamba 家族；NuGet 和 .NET CLI 共享配置。
 换源与追加 npm 镜像直连规则分开预览。私服和多重配置请在原工具中核对。
 双源实验会多次下载，建议先用单轮。仅按参数分组，不核实 Clash 出站。
 添加 Clash 前置规则建议先退出 Clash，写入后重启并核对。

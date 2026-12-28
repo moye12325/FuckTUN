@@ -43,6 +43,7 @@ fn pending(tool: &'static str, purpose: &'static str) -> Entry {
         "待核对",
         "配置受保护、存在覆盖或格式复杂，未推断实际设置。",
     )
+    .pending()
 }
 // The path is fixed; never follow caller-provided config paths or directory links.
 fn file(root: Option<&Path>, dir: &str, name: &str) -> Result<Option<String>, ()> {

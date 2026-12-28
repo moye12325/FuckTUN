@@ -6,13 +6,11 @@
 
 S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护逻辑。S8 候选包构建、离线回归和解压后桌面冒烟通过，[验证](VERIFICATION.md)和[公开单轮](BENCHMARK.md)记录了 3 个失败样本。`1b3e578` 已发布 [v0.3.0 Windows 预览](https://github.com/moye12325/FuckTUN/releases/tag/v0.3.0)，[CI](https://github.com/moye12325/FuckTUN/actions/runs/52061498541) 通过，GitHub 两份附件 SHA-256 与本地一致，不重复发布。
 
-`feat/v04-js` 包含 [E1](V04-JS.md) 和 [E2](V04-PYTHON.md) 第一段：pnpm/Bun 版本候选、uv/PDM 单一公共索引和 Poetry 发布配置提示。Windows 本地开发包 `portable/v0.4-dev/` 与 v0.3.0 分开放置，开发版还未发布，版本字段留到 E5 更新。
+`feat/v04-js` 包含 [E1](V04-JS.md) 和 [E2](V04-PYTHON.md) 第一段：pnpm/Bun 版本候选、uv/PDM 单一公共索引和 Poetry 发布配置提示。[E3](V04-GO-JVM.md) 增加 Go、Maven、Gradle；[E4a](V04-DOTNET.md) 和 [E4b](V04-MAMBA.md) 增加 NuGet / dotnet、Mamba / Micromamba。E5 补齐 18 工具矩阵和分组筛选，版本字段为 0.4.0。无独立 NuGet、Maven、Gradle、Mamba、Micromamba CLI 实测；新增 12 工具没有原生写入和专属测速。
 
 ## 下一步
 
-[E3 第一段](V04-GO-JVM.md) 已接入 Go、Maven、Gradle 只读卡片及工具生态筛选。Go 配置探针与桌面验收通过。缺可用 Maven/Gradle CLI，仅做文件合成测试。代码与文档在 [PR #10](https://github.com/moye12325/FuckTUN/pull/10)，以最新提交的 CI 为准。
-
-下一批 E4：先梳理 NuGet 和 dotnet 的共享用户文件、包源映射与认证保护，再做 Mamba/Micromamba 与 Conda 的共享和活动环境。仍按文档→隔离探针→反例→只读接入→桌面验收推进。E1–E3 未做原生写入、完整项目扫描、专属测速；持久历史和 Clash 实际出站也未验证。
+[PR #10](https://github.com/moye12325/FuckTUN/pull/10) 对照[验收门槛](overnight/2026-12-28/PLAN.md)复测，勿从版本号推断已发布；远端和包的实际状态见[断点](overnight/2026-12-28/PROGRESS.md)。随后另起分支：当前 npm 源保持不变对照、Claude Code 升级模拟和可比性；不要把隔离升级当本机全局升级。未验证出站保持未知。
 
 ## 换窗口或网络中断时
 
@@ -21,7 +19,7 @@ S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护
 
 ```powershell
 npm.cmd run build
-node --experimental-strip-types --test scripts/stats.test.mjs scripts/npm-route.test.mjs
+node --experimental-strip-types --test scripts/stats.test.mjs scripts/npm-route.test.mjs scripts/capabilities.test.mjs
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo test --offline --locked --manifest-path src-tauri/Cargo.toml
 # 版本兼容探针需先按 V04-JS.md / V04-PYTHON.md 准备隔离依赖：
@@ -29,7 +27,8 @@ node --test scripts/js-compat.probe.mjs
 python scripts/python-compat.probe.py -v
 # Go 1.27.5 需自行准备，路径可替换
 python scripts/go-compat.probe.py src-tauri/target/e3/go/bin/go.exe
-# 桌面验收时另执行：
+python scripts/dotnet-compat.probe.py
+# 桌面验收时另执行（取消前会发起公开 Git 浅克隆）：
 cargo build --locked --release --manifest-path src-tauri/Cargo.toml
 pwsh -NoProfile -File scripts/smoke.ps1
 ```

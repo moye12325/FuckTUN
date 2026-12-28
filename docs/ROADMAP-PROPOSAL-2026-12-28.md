@@ -1,6 +1,6 @@
-# FuckTUN · 从工具识别到可验证的分流（路线草案）
+# FuckTUN · 从工具识别到可验证的分流（已确认路线）
 
-2026-12-28 ｜ 讨论稿，不替代[已确认清单](superpowers/plans/2026-12-26-source-hub.md)和[接手页](HANDOFF.md)。基线：`feat/v04-js` 的 `9010eab`，PR #10 未合并，Windows CI 52120116138 通过。以下版本切分和优先级待确认，未勾选的项目均不是交付声明。
+2026-12-28 ｜ 已确认优先级，不替代[已确认清单](superpowers/plans/2026-12-26-source-hub.md)和[接手页](HANDOFF.md)。基线：`feat/v04-js` 的 `9010eab`，PR #10 未合并，Windows CI 52120116138 通过。以夜间执行清单记录进度，未勾选的项目均不是交付声明。
 
 ## 用户要能回答的四个问题
 
@@ -20,8 +20,8 @@
 
 | 批次 | 交付及文件入口 | 验收反例与停止条件 |
 |---|---|---|
-| [ ] E4a · NuGet / dotnet | 先写 `docs/V04-DOTNET.md`，按可用版本核对官方层级和隔离 CLI；在 `src-tauri/src/sources/` 建共享读取，`src/api.ts`、`src/SourceHub.tsx` 增加 .NET 筛选和两种入口。 | 单一公共源只标用户声明；清空、禁用、映射、附加文件、凭证、异常 XML 各自测试。无法还原时说明原因，不显示猜测的默认源，不重复写。 |
-| [ ] E4b · Mamba / Micromamba | 先写 `docs/V04-MAMBA.md`；复用 `sources.rs` 的 Conda 快照，核对独立声明、根目录与活动环境线索；`session.rs` 补发现，Conda 变更预览提示可能影响其他工具。 | 共享文件、独立配置冲突、环境重定向、多渠道、缺 CLI 各自测试。不跟随任意路径，不复制写入口；Conda 写入和撤销不碰独立文件。 |
+| [x] E4a · NuGet / dotnet | 先写 `docs/V04-DOTNET.md`，按可用版本核对官方层级和隔离 CLI；在 `src-tauri/src/sources/` 建共享读取，`src/api.ts`、`src/SourceHub.tsx` 增加 .NET 筛选和两种入口。 | 单一公共源只标用户声明；清空、禁用、映射、附加文件、凭证、异常 XML 各自测试。无法还原时说明原因，不显示猜测的默认源，不重复写。 |
+| [x] E4b · Mamba / Micromamba | 先写 `docs/V04-MAMBA.md`；复用 `sources.rs` 的 Conda 快照，核对独立声明、根目录与活动环境线索；`session.rs` 补发现，Conda 变更预览提示可能影响其他工具。 | 共享文件、独立配置冲突、环境重定向、多渠道、缺 CLI 各自测试。不跟随任意路径，不复制写入口；Conda 写入和撤销不碰独立文件。 |
 | [ ] E5 · 交付 | `src/SourceHub.tsx` 按工具列出识别、可改项目、可撤销、专属测速、实测版本与限制；README 同步矩阵，登记 E1–E3 遗留。 | PATH 不是验证；合成样本不是 CLI 实测。通过旧六工具及 Clash 回归、脱敏、冲突阻断、取消、Windows CI、解压后桌面冒烟，再决定是否发布。 |
 
 E4 的配置层级是待验证点，不是对特定版本的断言。每批先在临时用户目录跑正反例；缺少 CLI 时只交付标明限制的合成验证，不开放写入。E5 前复审 Maven / Gradle 的 CLI 覆盖，以及 JS / Python 写入、测速范围。
@@ -42,4 +42,4 @@ E4 的配置层级是待验证点，不是对特定版本的断言。每批先�
 
 ## 开发恢复点
 
-本轮仅整理草案。若认可，下一步是 E4a 文档与临时 CLI 探针，不是改用户文件。每批独立记录：问题 → 失败样例 → 最小实现 → 回归及未测项 → 更新 `docs/VERIFICATION.md`、任务清单和 `docs/HANDOFF.md`。按接手页命令复测，不把先前 CI 当作新改动的验证。
+已进入[分批执行](overnight/2026-12-28/PLAN.md)。每批独立记录：问题 → 失败样例 → 最小实现 → 回归及未测项 → 更新 `docs/VERIFICATION.md`、任务清单和 `docs/HANDOFF.md`。按接手页命令复测，不把先前 CI 当作新改动的验证。

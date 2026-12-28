@@ -61,7 +61,12 @@ impl Evidence {
                 },
             ),
         };
-        entry(tool, purpose, url, layer, note)
+        let row = entry(tool, purpose, url, layer, note);
+        if matches!(self, Self::Protected) {
+            row.pending()
+        } else {
+            row
+        }
     }
 }
 fn yaml(s: &str) -> Evidence {

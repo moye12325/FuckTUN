@@ -18,12 +18,90 @@ mod tests {
         }
     }
     #[test]
+    fn proxy_read_boundary() {
+        for v in [
+            "",
+            "http://127.0.0.1:1",
+            "https://localhost:65535/",
+            "socks5://localhost:1080",
+            "socks5h://127.0.0.1:1080",
+        ] {
+            assert!(row("git.lab.internal", v, true).editable);
+        }
+        assert!(row("noproxy", "localhost,*.lab.internal", true).editable);
+        for v in [
+            "http://proxy.internal:8080",
+            "https://192.168.1.2:443",
+            "socks5://localhost.example:1080",
+            "http://localhost:0",
+            "http://localhost:65536",
+        ] {
+            let r = row("proxy", v, true);
+            assert!(!r.editable && !r.value.contains(v));
+            assert!(npm_edit(&format!("proxy={v}"), "proxy", None).is_err());
+        }
+    }
+    #[test]
+    fn active_env_scan() {
+        let dirs = [
+            "HOME",
+            "USERPROFILE",
+            "APPDATA",
+            "LOCALAPPDATA",
+            "PROGRAMDATA",
+            "TMP",
+            "TEMP",
+        ];
+        if let Some(root) = env::var_os("FT_TEST_HOME") {
+            assert!(dirs.iter().all(|k| env::var_os(k).as_ref() == Some(&root)));
+            let scan = Scan::get(0, vec![]);
+            let conda = env::var_os("CONDA_PREFIX").is_some();
+            let pip = conda || env::var_os("VIRTUAL_ENV").is_some();
+            for (tool, src, blocked) in [("pip", &scan.pip, pip), ("conda", &scan.conda, conda)] {
+                assert_eq!(!src.error.is_empty(), blocked, "{tool}");
+                assert_eq!(
+                    tools::guard_sources(tool, &src.path).is_err(),
+                    blocked,
+                    "{tool}"
+                );
+            }
+            assert!(!scan.conda.rows[0].editable);
+            let json = serde_json::to_string(&scan).unwrap();
+            assert!(!json.contains("private-prefix") && !json.contains("proxy.internal"));
+            return;
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(
+            tmp.path().join(".condarc"),
+            "proxy_servers:\n  https: http://proxy.internal:8080\n",
+        )
+        .unwrap();
+        let exe = env::current_exe().unwrap();
+        for key in [None, Some("CONDA_PREFIX"), Some("VIRTUAL_ENV")] {
+            let mut child = Command::new(&exe);
+            child
+                .args(["--exact", std::thread::current().name().unwrap()])
+                .current_dir(tmp.path())
+                .env_clear()
+                .env("PATH", exe.ancestors().nth(2).unwrap()) // WebView2Loader.dll
+                .env("SystemRoot", env::var_os("SystemRoot").unwrap())
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("FT_TEST_HOME", tmp.path())
+                .envs(dirs.map(|name| (name, tmp.path())));
+            if let Some(key) = key {
+                child.env(key, tmp.path().join("private-prefix"));
+            }
+            assert!(child.status().unwrap().success(), "{key:?}");
+        }
+    }
+    #[test]
     fn git_round_trip() {
         let s = "[user]\n name = Example\n[http \"https://gitlab.com/\"]\n proxy =\n";
         let key = "http.https://github.com/.proxy";
         let p = "http://127.0.0.1:7897";
         let new = git_edit(s, key, Some(p)).unwrap();
         assert!(new.contains(p));
+        assert!(git_edit(&new.replace(p, "http://proxy.internal:8080"), key, None).is_err());
         assert!(new.contains("Example"));
         assert!(new.contains("gitlab.com"));
         let empty = git_edit(&new, key, Some("")).unwrap();
@@ -174,7 +252,7 @@ fn safe_proxy(s: &str) -> bool {
             s.strip_prefix(prefix)
                 .and_then(|s| s.trim_end_matches('/').rsplit_once(':'))
                 .is_some_and(|(host, port)| {
-                    (domain(host) || host == "localhost")
+                    matches!(host, "127.0.0.1" | "localhost")
                         && port.parse::<u16>().is_ok_and(|p| p > 0)
                 })
         })
@@ -232,7 +310,7 @@ fn git_edit(s: &str, key: &str, val: Option<&str>) -> Result<String> {
     let matched = matches.first().map(|(k, _)| k.clone());
     let key = matched.as_deref().unwrap_or(key);
     if matches.len() > 1 || matches.iter().any(|(_, v)| !safe_proxy(v)) {
-        return Err("重复配置或代理含认证信息，请手工处理".into());
+        return Err("重复配置或代理值受保护，请手工处理".into());
     }
     let mut c = git();
     c.args(["config", "--file"]).arg(&path).arg("--no-includes");

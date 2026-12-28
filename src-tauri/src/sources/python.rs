@@ -54,7 +54,7 @@ fn inspect(
                      blocked,
                      layer,
                      parse: fn(&DocumentMut) -> Option<&str>| {
-        let pending = |why| entry(tool, "默认索引候选", None, "待核对", why);
+        let pending = |why| entry(tool, "默认索引候选", None, "待核对", why).pending();
         if active {
             return pending("检测到活动环境，请在对应环境中核对索引。");
         }
@@ -100,7 +100,7 @@ fn inspect(
     };
     // Poetry's repositories are publication destinations, not installation indexes.
     let poetry_layer = if platform_override || redirected("POETRY_") {
-        "待核对"
+        None
     } else {
         match roaming
             .filter(|d| local_dir(d))
@@ -113,15 +113,22 @@ fn inspect(
                         .and_then(|v| v.as_table_like())
                         .is_some_and(|t| !t.is_empty()) =>
                 {
-                    "仅检测到发布配置"
+                    Some("仅检测到发布配置")
                 }
-                Ok(_) => "未扫描项目",
-                Err(_) => "待核对",
+                Ok(_) => Some("未扫描项目"),
+                Err(_) => None,
             },
-            Some(None) => "未扫描项目",
-            None => "待核对",
+            Some(None) => Some("未扫描项目"),
+            None => None,
         }
     };
+    let poetry = entry(
+        "poetry",
+        "项目安装源",
+        None,
+        poetry_layer.unwrap_or("待核对"),
+        "发布仓库不是安装源。请查看项目 pyproject.toml 的 tool.poetry.source。",
+    );
     [
         candidate("uv", roaming, UV, redirected("UV_"), "用户 uv.toml", uv),
         candidate(
@@ -132,13 +139,11 @@ fn inspect(
             "PDM 用户 config.toml",
             pdm,
         ),
-        entry(
-            "poetry",
-            "项目安装源",
-            None,
-            poetry_layer,
-            "发布仓库不是安装源。请查看项目 pyproject.toml 的 tool.poetry.source。",
-        ),
+        if poetry_layer.is_none() {
+            poetry.pending()
+        } else {
+            poetry
+        },
     ]
 }
 pub(super) fn scan(env: &Vars) -> [Entry; 3] {

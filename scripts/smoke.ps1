@@ -1,10 +1,11 @@
 # Run from a fresh pwsh process. All writes target disposable fixture files.
 param([string]$Executable='src-tauri/target/release/fucktun.exe')
 $ErrorActionPreference='Stop'
+$version=(Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw|ConvertFrom-Json).version
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
 $env:GIT_CONFIG_GLOBAL=$null
-foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(GO(ENV|PROXY|PRIVATE|NOPROXY|NOSUMDB|INSECURE|AUTH|SUMDB|FLAGS|VCS|111MODULE)$|MAVEN_|GRADLE_|JAVA_OPTS$|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$|_JAVA_OPTIONS$|PIP_|UV_|PDM_|POETRY_|WIN_PD_OVERRIDE_|CONDA_|PNPM_CONFIG_|BUN_CONFIG_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { [Environment]::SetEnvironmentVariable($key.Name,$null,'Process') }
+foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(GO(ENV|PROXY|PRIVATE|NOPROXY|NOSUMDB|INSECURE|AUTH|SUMDB|FLAGS|VCS|111MODULE)$|MAVEN_|GRADLE_|JAVA_OPTS$|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$|_JAVA_OPTIONS$|PIP_|UV_|PDM_|POETRY_|WIN_PD_OVERRIDE_|CONDA_|MAMBA|NUGET|ARTIFACTS_CREDENTIALPROVIDER_|VSS_NUGET_|RESTORE(SOURCES|CONFIGFILE|ADDITIONALPROJECTSOURCES)$|DOTNET_|PNPM_CONFIG_|BUN_CONFIG_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { Remove-Item -LiteralPath ('Env:' + $key.Name) }
 $env:PIP_CONFIG_FILE=$null
 $env:CONDARC=$null
 $env:VIRTUAL_ENV=$null
@@ -44,6 +45,8 @@ try {
  }
  function Save {Click '预览变更'; Click '确认写入'}
  if(!(AllElements|Where-Object {$_.Current.Name -eq 'http://127.0.0.1:40123'})){throw 'Fixture not active'}
+ if(!(AllElements|Where-Object {$_.Current.Name -like "*v$version*"})){throw 'Unexpected app version'}
+ $beforeClash=Get-Content "$dir/profiles/X.yaml" -Raw
  $before=Get-Content "$fixture/.gitconfig" -Raw
  Click '编辑'; Save
  if((Get-Content "$fixture/.gitconfig" -Raw) -notmatch '127.0.0.1:7897'){throw 'Git write'}
@@ -53,6 +56,7 @@ try {
  if((Get-Content "$dir/profiles/X.yaml" -Raw) -notmatch 'DOMAIN,github.com,Development'){throw 'Clash extension write'}
  Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
  if((Get-Content "$fixture/.gitconfig" -Raw) -ne $before){throw 'Git undo'}
+ if((Get-Content "$dir/profiles/X.yaml" -Raw) -cne $beforeClash){throw 'Clash undo'}
  Click '代理规则';Click 'npm';Click '编辑';Save
  if((Get-Content "$fixture/.npmrc" -Raw) -notmatch 'https-proxy=http://127.0.0.1:7897'){throw 'npm write'}
  foreach($pair in @(@('pip',"$env:APPDATA/pip/pip.ini"),@('Conda',"$fixture/.condarc"),@('Cargo',"$fixture/.cargo/config.toml"),@('Yarn',"$fixture/.yarnrc.yml"))){
@@ -84,6 +88,13 @@ try {
  'GOPROXY=https://goproxy.cn,direct' |Set-Content $goFile
  '<settings><mirrors><mirror><id>ftprivate</id><url>https://maven.aliyun.com/repository/public</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>' |Set-Content $mvnFile
  'systemProp.https.proxyHost=127.0.0.1','systemProp.https.proxyPort=7897','systemProp.http.nonProxyHosts=*.ftprivate|localhost' |Set-Content $gradleFile
+ $nugetFile=Join-Path $env:APPDATA 'NuGet/NuGet.Config'
+ $mambaFile=Join-Path $fixture '.mambarc'
+ New-Item -ItemType Directory -Force -Path (Split-Path $nugetFile) | Out-Null
+ '<configuration><packageSources><clear/><add key="ftprivate" value="https://api.nuget.org/v3/index.json" protocolVersion="3" /></packageSources></configuration>'|Set-Content $nugetFile
+ 'channels: [https://repo.anaconda.com/pkgs/main/]'|Set-Content $mambaFile
+ $e4Files=@($nugetFile,$mambaFile)
+ $beforeE4=(Get-FileHash -LiteralPath $e4Files).Hash -join ','
  $beforeE3=(Get-FileHash -LiteralPath $e3Files).Hash -join ','
  $beforePython=(Get-FileHash -LiteralPath $pythonFiles).Hash -join ','
  Click '软件源中心'; Click '重新扫描'
@@ -94,6 +105,20 @@ try {
  if($labels -match 'ftprivate'){throw 'Private repository or exclusion exposed'}
  if(@($labels|Where-Object {$_ -eq '切换默认源'}).Count -ne 1){throw 'Duplicate registry writer'}
  if(!(AllElements|Where-Object {$_.Current.Name -match 'registry.npmjs.org'})){throw 'Source Hub default npm'}
+ if(@($labels|Where-Object {$_ -eq '独立 .mambarc'}).Count -ne 2){throw 'Mamba pair missing'}
+ Click '工具能力'
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ foreach($label in @('18 个工具','NuGet','.NET CLI','Mamba','Micromamba','浅克隆','冷安装','索引下载')){if($labels -notcontains $label){throw "Missing capability: $label"}}
+ if(@($labels|Where-Object {$_ -eq '只读'}).Count -ne 12){throw 'Capability matrix does not match supported writers'}
+ Click '.NET'
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ if($labels -notcontains '2 个工具' -or $labels -contains 'Mamba'){throw 'Capability group filter'}
+ Click '返回软件源'
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ if(@($labels|Where-Object {$_ -eq 'https://api.nuget.org/v3/index.json'}).Count -ne 2 -or $labels -contains '切换默认源' -or $labels -match 'ftprivate'){throw 'Shared .NET group filter or redaction'}
+ Click '需复核'
+ if(!(AllElements |Where-Object {$_.Current.Name -eq '没有匹配的工具'})){throw 'Valid public NuGet should not require review'}
+ Click '清除筛选'
  Click 'Go / JVM'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  if($labels -notcontains '用户 go/env' -or $labels -contains '切换默认源' -or $labels -contains '用户 uv.toml'){throw 'Source group filter'}
@@ -129,20 +154,39 @@ try {
  Click '软件源中心';Click '重新扫描'
  Click '切换全局索引';Save
  if((Get-Content $pipFile -Raw) -cne $pipBefore.Replace('pypi.org','pypi.tuna.tsinghua.edu.cn')){throw 'pip source switch'}
- Click '切换 main 渠道';Save
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ if(@($labels|Where-Object {$_ -eq '多份配置'}).Count -ne 2 -or $labels -contains '独立 .mambarc'){throw 'Conda/Mamba conflict'}
+ Click '切换 main 渠道'
+ if(!(AllElements|Where-Object {$_.Current.Name -match 'Mamba 和 Micromamba'})){throw 'Missing shared config warning'}
+ Save
  if((Get-Content $condaFile -Raw) -cne $condaBefore.Replace('repo.anaconda.com','mirrors.tuna.tsinghua.edu.cn/anaconda')){throw 'Conda main switch'}
  Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
  if((Get-Content $condaFile -Raw) -cne $condaBefore -or (Get-Content $pipFile -Raw) -cne $pipBefore){throw 'Python source undo'}
  if(((Get-FileHash -LiteralPath $pythonFiles).Hash -join ',') -ne $beforePython){throw 'Independent Python settings changed'}
  if(((Get-FileHash -LiteralPath $e3Files).Hash -join ',') -ne $beforeE3){throw 'Go or JVM files changed'}
+ if(((Get-FileHash -LiteralPath $e4Files).Hash -join ',') -ne $beforeE4){throw 'Independent E4 files changed'}
+ '<configuration><packageSources><add key="ftprivate" value="https://ftprivate.invalid/" /></packageSources></configuration>'|Set-Content $nugetFile
+ Set-Content -LiteralPath $condaFile -Value '' -NoNewline
+ 'channels: [https://ftprivate.invalid/]'|Set-Content $mambaFile
  'GOPRIVATE=ftprivate.invalid' |Add-Content $goFile
  'systemProp.https.proxyPassword=ftprivate' |Add-Content $gradleFile
  '<settings><servers><server><password>ftprivate</password></server></servers></settings>' |Set-Content $mvnFile
  Click '软件源中心'; Click '重新扫描'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  if($labels -match 'ftprivate|goproxy.cn|maven.aliyun.com|HTTPS 声明了本机代理及排除列表'){throw 'E3 private data or stale evidence'}
+ if($labels -match 'api.nuget.org|独立 .mambarc'){throw 'E4 stale public data'}
+ Click 'Python / Conda';Click '需复核'
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ if(@($labels|Where-Object {$_ -eq '.mambarc 待核对'}).Count -ne 2 -or $labels -match 'repo.anaconda.com|ftprivate'){throw 'Independent Mamba redaction'}
+ Click '.NET'
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ if($labels -notcontains '2 个工具' -or $labels -match 'ftprivate'){throw 'Private .NET review or redaction'}
+ Click '变更记录';Click '撤销';Click '确认撤销'
+ if(Test-Path "$fixture/.npmrc"){throw 'npm proxy undo'}
  Click '临时终端'
  if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ foreach($label in @('pdm','mamba','micromamba','mvn','gradle')){if($labels -cnotcontains $label){throw "Missing terminal tool: $label"}}
  Click '网络实验室'; Click 'Claude Code'; Click '双源对照'
  if(!(AllElements|Where-Object {$_.Current.Name -match 'npmmirror 镜像'})){throw 'Missing npm mirror comparison'}
  Click '官方基准'; Click 'pip';Click 'Conda'; Click 'Git 对照';Click '开始对照测速';Click '停止测速'

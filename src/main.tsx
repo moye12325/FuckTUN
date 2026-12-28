@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -52,7 +53,7 @@ const modes = {
   npm: "用户级 .npmrc · 也可能影响 pnpm，项目配置可能覆盖这里的设置",
   pip: "%APPDATA%\\pip\\pip.ini · install / download 专项优先于 global，虚拟环境可能覆盖用户设置",
   conda:
-    "~/.condarc · proxy_servers 按目标协议分开设置。其他环境或渠道还可能覆盖",
+    "~/.condarc · proxy_servers 按目标协议分开设置。Mamba 和 Micromamba 也可能读取此文件，活动环境可能覆盖",
   yarn: "用户级 .yarnrc.yml · 仅适用于 Yarn 2+，项目配置和环境变量可能优先",
   cargo:
     "Cargo 用户 config.toml · http.proxy 影响所有源。项目配置或环境变量可能优先",
@@ -473,7 +474,7 @@ function App() {
           </div>
           <p>{info?.port ? `127.0.0.1:${info.port}` : "未检测到端口"}</p>
         </div>
-        <small>v0.4 dev &nbsp; / &nbsp; Windows</small>
+        <small>{`v${version}`} &nbsp; / &nbsp; Windows</small>
       </aside>
       <main>
         <header>
