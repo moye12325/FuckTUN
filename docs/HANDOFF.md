@@ -8,7 +8,7 @@
 
 - [x] `release/042-readiness`：[新候选验证与未测项](releases/v0.4.2.md)。等待试用反馈和发布门槛，不要从 v0.5 分支发布旧版本。
 
-- [x] `feat/project-diagnostics` · 0.5.0-dev.1：D01–04 npm 只读快照和隔离 CLI 对照，命令及边界见上方 v0.5 清单。下一步 D08 桌面接入。
+- [x] `feat/project-diagnostics` · 0.5.0-dev.1：D01–04 npm 只读快照和隔离 CLI 对照，命令及边界见上方 v0.5 清单。D08 双语入口已接入，`-SkipPublic -VerifyProject` 通过。下一步 D05 Git 普通工作树。
 
 ## 前期断点
 

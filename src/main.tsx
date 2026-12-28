@@ -1,5 +1,6 @@
 import { editorFailure, type Message, type Translate } from "./i18n";
 import { LanguagePicker, LanguageProvider, useText } from "./Language";
+import { ProjectDiagnostics } from "./ProjectDiagnostics";
 import { npmPreviewHint } from "./npmPreview";
 import { refreshResult } from "./evidence.ts";
 import { version } from "../package.json";
@@ -13,6 +14,7 @@ import {
   CircleAlert,
   CloudCog,
   FileCode2,
+  FolderSearch,
   GitBranch,
   GitFork,
   Gauge,
@@ -93,6 +95,7 @@ const hosts = {
 const pages = [
   ["rules", "代理规则", Route],
   ["sources", "软件源中心", Database],
+  ["project", "项目诊断", FolderSearch],
   ["bench", "网络实验室", Gauge],
   ["session", "临时终端", SquareTerminal],
   ["sync", "Clash 联动", CloudCog],
@@ -630,13 +633,15 @@ function App() {
         <header>
           <h1>{t(title)}</h1>
           <div className="actions">
-            <button
-              disabled={loading || testing || checking}
-              onClick={() => scan()}
-            >
-              <RefreshCw className={loading ? "rotate" : ""} />
-              {t("重新扫描")}
-            </button>
+            {page !== "project" && (
+              <button
+                disabled={loading || testing || checking}
+                onClick={() => scan()}
+              >
+                <RefreshCw className={loading ? "rotate" : ""} />
+                {t("重新扫描")}
+              </button>
+            )}
             {(page === "sync" || (page === "rules" && tool === "git")) && (
               <button
                 disabled={!data || !!data[selected].error}
@@ -666,7 +671,9 @@ function App() {
             </button>
           </div>
         )}
-        {!data ? (
+        {page === "project" ? (
+          <ProjectDiagnostics />
+        ) : !data ? (
           <p>
             {loading
               ? t("读取本机配置中…")

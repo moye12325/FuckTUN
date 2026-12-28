@@ -996,3 +996,20 @@ dialog h2 {
     margin-top: 10px;
   }
 }
+
+@media (max-height: 760px) {
+  aside {
+    gap: 12px;
+    padding-block: 16px;
+  }
+  .brand {
+    margin-bottom: 6px;
+  }
+  nav button {
+    padding-block: 9px;
+    margin-bottom: 3px;
+  }
+  .bottom {
+    padding-block: 12px;
+  }
+}

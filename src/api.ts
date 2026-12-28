@@ -1,3 +1,4 @@
+import type { ProjectReport } from "./project.ts";
 import { invoke } from "@tauri-apps/api/core";
 import type { EvidenceRow } from "./evidence.ts";
 export type Row = { key: string; value: string; editable: boolean };
@@ -61,6 +62,7 @@ export type Sample = {
   port: number | null;
 };
 export const api = {
+  chooseProject: () => invoke<ProjectReport | null>("choose_project"),
   terminal: (port: number, bypass: string) =>
     invoke("terminal", { port, bypass }),
   scan: () => invoke<Snapshot>("scan"),

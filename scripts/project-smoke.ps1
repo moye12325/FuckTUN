@@ -1,0 +1,96 @@
+# Invoked by smoke.ps1 -SkipPublic -VerifyProject inside a fresh fixture.
+if(!$VerifyProject -or !$SkipPublic -or !$fixture -or !$proc){throw 'Use smoke.ps1 -SkipPublic -VerifyProject'}
+$a=Join-Path $fixture 'private-canary-project'
+$b=Join-Path $fixture 'projectB'
+foreach($p in @($a,$b)){
+ New-Item -ItemType Directory $p | Out-Null
+ '{}'|Set-Content "$p/package.json"
+}
+"registry=https://registry.npmjs.org/`nhttps-proxy=http://127.0.0.1:7890"|Set-Content "$fixture/.npmrc"
+'registry=https://registry.npmmirror.com/'|Set-Content "$a/.npmrc"
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class ProjectDialog {
+ [DllImport("user32.dll")]public static extern IntPtr GetDlgItem(IntPtr window,int id);
+ [DllImport("user32.dll")]public static extern IntPtr GetLastActivePopup(IntPtr window);
+ [DllImport("user32.dll")]public static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
+ [DllImport("user32.dll", CharSet=CharSet.Unicode)]public static extern IntPtr SendMessage(IntPtr window,uint msg,IntPtr a,string value);
+ [DllImport("user32.dll")]public static extern bool PostMessage(IntPtr window,uint msg,IntPtr a,IntPtr b);
+}
+"@
+function PickFixture([string]$button,[string]$path){
+ $owner=$proc.MainWindowHandle
+ Click $button
+ $until=(Get-Date).AddSeconds(6)
+ do {
+   Start-Sleep -Milliseconds 250
+   $dlg=[ProjectDialog]::GetLastActivePopup($owner)
+   $targetPid=[uint32]0
+   $null=[ProjectDialog]::GetWindowThreadProcessId($dlg,[ref]$targetPid)
+   $ok=$dlg -ne $owner -and $targetPid -eq $proc.Id -and [ProjectDialog]::GetDlgItem($dlg,1) -ne [IntPtr]::Zero
+ } until($ok -or (Get-Date) -gt $until)
+ if(!$ok){throw 'Missing modal'}
+ if($path){
+    $edit=[ProjectDialog]::GetDlgItem($dlg,1152)
+    if($edit -eq [IntPtr]::Zero){throw 'Missing folder input'}
+    # WM_SETTEXT targets only the isolated app's native folder edit.
+    if([ProjectDialog]::SendMessage($edit,12,0,$path) -eq [IntPtr]::Zero){throw 'Cannot enter folder'}
+ }
+ $id=if($path){1}else{2}
+ $btn=[ProjectDialog]::GetDlgItem($dlg,$id)
+ if($btn -eq [IntPtr]::Zero -or ![ProjectDialog]::PostMessage($dlg,273,$id,$btn)){throw 'Missing dialog button'}
+ Start-Sleep -Milliseconds 1000
+ if($path -and [ProjectDialog]::GetLastActivePopup($owner) -eq $dlg){
+   # Some shell versions enter the folder before accepting it.
+   if(!((AllElements).Current.Name -match [regex]::Escape((Split-Path -Leaf $path)))){throw 'Fixture not selected'}
+   if(![ProjectDialog]::PostMessage($dlg,273,1,$btn)){throw 'Cannot select folder'}
+   Start-Sleep -Milliseconds 700
+ }
+}
+function CheckPrivate {
+ if((AllElements).Current.Name -match 'canary|ft-smoke-|private\.invalid|127\.0\.0\.1:7890'){throw 'Raw value visible in project report'}
+}
+function HashFixture {
+ (Get-FileHash -LiteralPath "$fixture/.npmrc","$a/.npmrc","$a/package.json","$b/package.json").Hash -join ':'
+}
+$original=HashFixture
+Click '项目诊断'
+Expect '待读取' 2
+PickFixture '选择项目' $a
+Expect '项目换了源，但仍继承用户层的代理设置。镜像不等于直连。'
+Expect '重新选择并扫描'
+CheckPrivate
+PickFixture '重新选择并扫描' $b
+Expect 'npm 官方源' 3
+Expect 'npmmirror 镜像源' 0
+PickFixture '重新选择并扫描' ''
+Expect '待读取' 2
+Expect '清除结果' 0
+PickFixture '选择项目' $a
+Expect '清除结果'
+Click '清除结果'
+Expect '待读取' 2
+if($original -ne (HashFixture) -or (Test-Path -LiteralPath "$b/.npmrc")){throw 'Fixture changed'}
+'//private.invalid/:_authToken=CANARY'|Set-Content "$a/.npmrc"
+$original=HashFixture
+PickFixture '选择项目' $a
+Expect '受保护或格式不支持'
+CheckPrivate
+New-Item -ItemType Directory (Join-Path $fixture 'empty-fixture')|Out-Null
+PickFixture '重新选择并扫描' (Join-Path $fixture 'empty-fixture')
+if([ProjectDialog]::GetLastActivePopup($proc.MainWindowHandle) -ne $proc.MainWindowHandle){throw 'Dialog still open'}
+Expect '无法读取有效的 package.json。请检查目录、权限及 64 KiB 大小限制。'
+Expect '清除结果' 0
+$box=AllElements |Where-Object {$_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox} |Select-Object -First 1
+$expand=$box.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern);$expand.Expand();Start-Sleep -Milliseconds 500
+$en=AllElements|Where-Object {$_.Current.Name -eq 'English' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem}|Select-Object -First 1
+$en.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select();Start-Sleep 1
+if($expand.Current.ExpandCollapseState -eq 'Expanded'){$expand.Collapse()}
+PickFixture 'Choose project' $b
+Expect 'Official npm registry' 3
+CheckPrivate
+Click 'Proxy rules'; Click 'Project diagnostics'
+Expect 'Awaiting selection' 2
+if($original -ne (HashFixture) -or (Test-Path -LiteralPath "$b/.npmrc")){throw 'Fixture changed'}
+'Offline project diagnostics passed (A/B, cancel, clear, protected, invalid, English, hashes)'

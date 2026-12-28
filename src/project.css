@@ -1,0 +1,81 @@
+.projectView .band,
+.projectView .actions {
+  flex-wrap: wrap;
+}
+.projectView .band > div:first-child {
+  flex: 1 1 320px;
+}
+.projectPair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+}
+.projectPair section {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px;
+}
+.projectPair h2 {
+  margin: 4px 0 0;
+}
+.projectPair section p {
+  flex: 1;
+  margin-bottom: 14px;
+}
+.projectPair dl {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.projectPair dl div,
+.registryChoice {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.projectPair dt {
+  color: var(--muted);
+  font-family: Consolas, monospace;
+}
+.projectPair dd {
+  margin: 0;
+}
+.registryChoice {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 16px;
+}
+.projectSources {
+  overflow-x: auto;
+  padding: 16px 20px;
+}
+.projectSources table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+}
+.projectSources th,
+.projectSources td {
+  padding: 6px 10px 6px 0;
+}
+.projectSources thead {
+  color: var(--muted);
+}
+.projectSources tr {
+  border-bottom: 1px solid var(--line);
+}
+.projectView p:is(.blue, .warn) {
+  margin: 12px 0 0;
+}
+.projectScope {
+  margin-top: 18px;
+  display: flex;
+  gap: 10px;
+  align-items: start;
+  font-size: 13px;
+}
+.projectScope svg {
+  color: var(--lime);
+}

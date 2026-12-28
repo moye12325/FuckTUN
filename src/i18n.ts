@@ -1,4 +1,48 @@
 export const english = {
+  项目诊断: "Project diagnostics",
+  选择项目: "Choose project",
+  重新选择并扫描: "Choose and rescan",
+  清除结果: "Clear report",
+  "npm 安装时会用哪个源？": "Which registry would npm use?",
+  "选择含 package.json 的独立项目根目录。只读本地配置，不运行安装脚本。":
+    "Choose a standalone project root with package.json. Reads local settings only; no install scripts run.",
+  项目安装: "Local install",
+  全局安装: "Global install",
+  "项目设置优先，缺少的键再看用户配置。":
+    "Project settings take priority; missing keys fall back to user settings.",
+  "跳过项目 .npmrc，仍读取用户配置。":
+    "Skips the project .npmrc but still reads user settings.",
+  待读取: "Awaiting selection",
+  用户层: "User",
+  项目层: "Project",
+  未声明: "Not declared",
+  已声明: "Declared",
+  "npmmirror 镜像源": "npmmirror registry",
+  受保护或格式不支持: "Protected or unsupported syntax",
+  文件不可安全读取: "Cannot safely read file",
+  "用户配置已重定向，未读取。":
+    "User configuration is redirected and was not read.",
+  "检测到 npm_config_*，文件优先级无法确认。":
+    "Found npm_config_* variables. File precedence is uncertain.",
+  "本进程存在代理或排除变量，无法确认代理路径。":
+    "This process has proxy or bypass variables. Routing is uncertain.",
+  "项目换了源，但仍继承用户层的代理设置。镜像不等于直连。":
+    "The project changes the registry but inherits a user proxy setting. A mirror does not imply a direct connection.",
+  "项目覆盖了用户源。两种命令使用不同的配置层，这本身不是冲突。":
+    "The project overrides the user registry. Different configuration layers are not a conflict by themselves.",
+  "npm 10 · 手动快照": "npm 10 · Manual snapshot",
+  "仅比较默认源与代理声明。未读 global 文件，不判断实际出站。本进程不代表其他终端。":
+    "Default registry and proxy declarations only. No global file or actual route checked. Other terminals may differ.",
+  "不支持工作区、作用域包或锁文件地址。配置变动后请重新选择。":
+    "Workspaces, scoped packages and lockfile URLs are out of scope. Reselect after changes.",
+  "请选择本机固定磁盘上的独立目录，避免链接和用户主目录。":
+    "Choose a standalone directory on a local fixed drive, not a link or your home directory.",
+  "无法读取有效的 package.json。请检查目录、权限及 64 KiB 大小限制。":
+    "No readable, valid package.json. Check the folder, permissions and 64 KiB size limit.",
+  "暂不支持工作区，请选择独立项目。":
+    "Workspaces are not supported. Choose a standalone project.",
+  "无法打开目录选择器，请在 Windows 桌面应用中重试。":
+    "Cannot open the folder picker. Retry in the Windows desktop app.",
   "Clash 规则": "Clash rules",
   "用户级 .gitconfig · 仅修改 HTTPS 精确域名，不影响 SSH":
     "User .gitconfig · Exact HTTPS hosts only. SSH is unaffected",

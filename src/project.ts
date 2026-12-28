@@ -56,3 +56,27 @@ export function compare({ project, user, environment }: ProjectReport) {
   }
   return { local: scenario(true), global: scenario(false) };
 }
+
+export type ProjectState = {
+  busy?: boolean;
+  failure?: "root" | "manifest" | "workspace" | "picker";
+  report?: ProjectReport;
+};
+// The picker is modal. Never keep the last report while waiting or on cancel.
+export async function openProject(
+  pick: () => Promise<ProjectReport | null>,
+  update: (state: ProjectState) => void,
+) {
+  update({ busy: true });
+  try {
+    const report = await pick();
+    update(report ? { report } : {});
+  } catch (error) {
+    update({
+      failure:
+        error === "root" || error === "manifest" || error === "workspace"
+          ? error
+          : "picker",
+    });
+  }
+}

@@ -1,7 +1,8 @@
 # Run from a fresh pwsh process. All writes target disposable fixture files.
-param([string]$Executable='src-tauri/target/release/fucktun.exe',[switch]$SkipPublic,[switch]$VerifyTools,[switch]$VerifyGit,[switch]$VerifyHistory)
+param([string]$Executable='src-tauri/target/release/fucktun.exe',[switch]$SkipPublic,[switch]$VerifyTools,[switch]$VerifyGit,[switch]$VerifyHistory,[switch]$VerifyProject)
 $ErrorActionPreference='Stop'
 if($VerifyHistory -and (!$SkipPublic -or $VerifyTools -or $VerifyGit)){throw 'VerifyHistory requires -SkipPublic and a dedicated run'}
+if($VerifyProject -and (!$SkipPublic -or $VerifyTools -or $VerifyGit -or $VerifyHistory)){throw 'VerifyProject requires -SkipPublic and a dedicated run'}
 $version=(Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw|ConvertFrom-Json).version
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
@@ -32,6 +33,7 @@ if($VerifyHistory){
  $env:PATH=Join-Path $env:ProgramFiles 'Git/cmd'
  if($env:PATH.Contains(';') -or !(Test-Path -LiteralPath "$env:PATH/git.exe") -or (Test-Path -LiteralPath "$env:PATH/node.exe")){throw 'Need a Git-only PATH for the history fixture'}
 }
+if($VerifyProject){New-Item -ItemType Directory -Path "$fixture/Desktop","$fixture/Documents"|Out-Null}
 $proc=Start-Process -FilePath (Resolve-Path -LiteralPath $Executable) -WindowStyle Hidden -PassThru
 $env:PATH=$originalPath
 try {
@@ -69,7 +71,7 @@ try {
  Start-Sleep -Milliseconds 800
  $beforeClash=Get-Content "$dir/profiles/X.yaml" -Raw
  $before=Get-Content "$fixture/.gitconfig" -Raw
- if($VerifyTools -or $VerifyGit -or $VerifyHistory){
+ if($VerifyTools -or $VerifyGit -or $VerifyHistory -or $VerifyProject){
   function Expect([string]$name,[int]$count=1){
    $until=(Get-Date).AddSeconds(12)
    do {
@@ -78,6 +80,10 @@ try {
     Start-Sleep -Milliseconds 200
    } while((Get-Date) -lt $until)
    throw "Evidence expected $name $count found $found"
+  }
+  if($VerifyProject){
+   . (Join-Path $PSScriptRoot 'project-smoke.ps1')
+   return
   }
   if($VerifyHistory){
    function ToggleHistory {
@@ -293,5 +299,5 @@ try {
  Start-Sleep 1
  if(!(AllElements |Where-Object {$_.Current.Name -eq '已取消'})){throw 'Cancel'}
  'Windows smoke passed'
-} catch {AllElements|ForEach-Object {$_.Current.Name}|Where-Object {$_}|Select-Object -Last 20; throw}
+} catch {if($VerifyProject){throw};AllElements|ForEach-Object {$_.Current.Name}|Where-Object {$_}|Select-Object -Last 20; throw}
 finally {if(!$proc.HasExited){Stop-Process -Id $proc.Id}}

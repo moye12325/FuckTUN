@@ -137,3 +137,25 @@ test(
     }
   },
 );
+
+test("fresh selections clear previous evidence and only fixed failure labels reach UI", async () => {
+  const { openProject } = await import("../src/project.ts");
+  let state = { report: input };
+  const update = (next) => {
+    state = next;
+  };
+  const selection = openProject(async () => null, update);
+  assert.deepEqual(state, { busy: true });
+  await selection;
+  assert.deepEqual(state, {});
+  await openProject(async () => input, update);
+  assert.deepEqual(state, { report: input });
+  await openProject(async () => {
+    throw Error("CANARY");
+  }, update);
+  assert.deepEqual(state, { failure: "picker" });
+  await openProject(async () => {
+    throw "workspace";
+  }, update);
+  assert.deepEqual(state, { failure: "workspace" });
+});

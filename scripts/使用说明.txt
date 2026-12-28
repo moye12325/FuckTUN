@@ -1,7 +1,12 @@
-FuckTUN v0.4.2 预览版 · Windows x64 · MIT
+FuckTUN v0.5.0-dev.1 本地开发版（未签名） · Windows x64 · MIT
 
 请完整解压，保留 WebView2Loader.dll。需要 Git for Windows 与 WebView2 运行时。
 双击 FuckTUN.exe。启动仅扫描；不需要管理员权限，不开 TUN。
+
+新功能「项目诊断」：选择可信本地独立 npm 项目根（含 package.json），
+对照 npm install 和 npm install -g 的默认源、代理与排除声明。只读，不运行安装。
+仅支持 npm 10 的有限配置。工作区（含子包）、scope、锁文件和实际出站不在范围内。
+配置改变后重新选择。此版尚未包含 Git 项目诊断。
 
 先看「配置检查」并备份重要配置，再用「网络实验室」对比两条路径。
 Git HTTPS：github.com 选本地代理；gitlab.com 可选直连。继承并不保证直连。
