@@ -102,3 +102,8 @@ test("individual discovery and the proof column retain version boundaries", () =
   assert.match(capabilities.pnpm.proof, /10\.30\.3.*11\.29\.1.*12\.31\.0/);
   assert.match(capabilities.dotnet.proof, /显式/);
 });
+
+test("npm capability discloses both experiments and verified runtime", () => {
+  assert.match(capabilities.npm.lab, /冷安装.*升级/);
+  assert.match(capabilities.npm.proof, /22\.22\.3.*10\.9\.8/);
+});

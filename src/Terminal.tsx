@@ -33,10 +33,12 @@ const groups = [
   ["命令行与 AI", "git", "gh", "curl", "wget", "claude", "codex", "gemini"],
 ];
 export function Terminal({
+  testing,
   installed,
   port,
   setPort,
 }: {
+  testing: boolean;
   installed: string[];
   port: string;
   setPort: (value: string) => void;
@@ -57,6 +59,7 @@ export function Terminal({
           <span>127.0.0.1 :</span>
           <input
             aria-label="临时代理端口"
+            disabled={testing}
             maxLength={5}
             value={port}
             onChange={(e) => setPort(e.target.value)}

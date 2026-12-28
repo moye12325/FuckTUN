@@ -26,6 +26,7 @@ export type Snapshot = Record<Tool, Source> & {
     review: boolean;
     bypass: boolean;
     switchable: boolean;
+    lab_registry?: string;
   }[];
   rev: number;
   history: string[];
@@ -51,6 +52,8 @@ export type Sample = {
   ms: number;
   bytes: number;
   commit: string;
+  start?: string;
+  setup_ms?: number;
   verified: boolean;
   port: number | null;
 };
@@ -64,8 +67,9 @@ export const api = {
   apply: (rev: number) => invoke("apply", { rev }),
   undo: (rev: number) => invoke("undo", { rev }),
   cancel: () => invoke("cancel"),
-  run: (id: string, port: number | null) =>
-    invoke<Sample>("benchmark", { id, port }),
+  ticket: () => invoke<number>("lab_ticket"),
+  run: (id: string, port: number | null, ticket: number) =>
+    invoke<Sample>("benchmark", { id, port, ticket }),
 };
 export function validPort(port: string) {
   return /^\d+$/.test(port) && Number(port) > 0 && Number(port) < 65536;

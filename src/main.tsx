@@ -36,6 +36,7 @@ import {
   type Row,
 } from "./api";
 import { Terminal } from "./Terminal";
+import { Activity, type LabMode } from "./lab";
 import { Bench, type Native } from "./Bench";
 import { SourceHub } from "./SourceHub";
 import "./style.css";
@@ -116,7 +117,13 @@ function Dialog({
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
       <button className="plain close" onClick={close} aria-label="关闭">
         <X />
       </button>
@@ -214,7 +221,11 @@ function Editor({
     }
   }
   return (
-    <Dialog close={close}>
+    <Dialog
+      close={() => {
+        if (!busy) close();
+      }}
+    >
       <h2>
         {diff
           ? "确认写入"
@@ -369,7 +380,10 @@ function Editor({
         </p>
       )}
       <footer>
-        <button onClick={() => (diff ? setDiff(undefined) : close())}>
+        <button
+          disabled={busy}
+          onClick={() => (diff ? setDiff(undefined) : close())}
+        >
           {diff ? "返回编辑" : "取消"}
         </button>
         <button className="primary" disabled={busy} onClick={action}>
@@ -384,18 +398,33 @@ function App() {
   const [data, set] = useState<Snapshot>();
   const [page, go] = useState<Page>("rules");
   const [tool, tab] = useState<Native>("git");
-  const [dual, setDual] = useState(false);
+  const [labMode, setLabMode] = useState<LabMode>("official");
   const [target, choose] = useState("all");
   const [q, search] = useState("");
-  const [edit, open] = useState<Edit>();
+  const [edit, setEdit] = useState<Edit>();
   const [message, notice] = useState("");
   const [undo, confirm] = useState(false);
   const [port, changePort] = useState("");
   const [loading, load] = useState(false);
   const [testing, setTesting] = useState(false);
-  async function scan(msg = "") {
+  const [activity] = useState(() => new Activity());
+  function setBench(on: boolean) {
+    if (on && !activity.begin("bench")) return false;
+    if (!on) activity.end("bench");
+    setTesting(on);
+    return true;
+  }
+  function open(item: Edit | undefined) {
+    if (loading && item) return notice("正在重新读取配置，请稍后编辑。");
+    if (testing && item)
+      return notice("测速期间暂不能编辑配置，请先停止测速。");
+    setEdit(item);
+  }
+  async function scan(msg = "", undoRev?: number) {
+    if (!activity.begin("scan")) return;
     load(true);
     try {
+      if (undoRev !== undefined) await api.undo(undoRev);
       let d = await api.scan();
       set(d);
       changePort(String(d.info.port || ""));
@@ -403,6 +432,7 @@ function App() {
     } catch (e) {
       notice(String(e));
     } finally {
+      activity.end("scan");
       load(false);
     }
   }
@@ -793,8 +823,8 @@ function App() {
                   tab(t);
                   nav("rules");
                 }}
-                lab={(id) => {
-                  setDual(id === "claude");
+                lab={(id, mode) => {
+                  setLabMode(mode ?? "official");
                   choose(id);
                   nav("bench");
                 }}
@@ -803,6 +833,7 @@ function App() {
             )}
             {page === "session" && (
               <Terminal
+                testing={testing}
                 installed={data.installed}
                 port={port}
                 setPort={changePort}
@@ -810,9 +841,11 @@ function App() {
             )}
             <div hidden={page !== "bench"}>
               <Bench
-                dual={dual}
-                setDual={setDual}
-                npmSource={data.sources.find((s) => s.tool === "npm")?.endpoint}
+                labMode={labMode}
+                setLabMode={setLabMode}
+                npmSource={
+                  data.sources.find((s) => s.tool === "npm")?.lab_registry
+                }
                 target={target}
                 choose={choose}
                 settings={(t) => {
@@ -822,7 +855,8 @@ function App() {
                 port={port}
                 setPort={changePort}
                 testing={testing}
-                busy={setTesting}
+                busy={setBench}
+                scanning={loading}
               />
             </div>
             {page === "audit" && (
@@ -875,7 +909,10 @@ function App() {
                     <Check />
                     <b>{h}</b>
                     {!i && (
-                      <button onClick={() => confirm(true)}>
+                      <button
+                        disabled={testing || loading}
+                        onClick={() => confirm(true)}
+                      >
                         <Undo2 />
                         撤销
                       </button>
@@ -909,12 +946,7 @@ function App() {
                     className="primary"
                     onClick={async () => {
                       confirm(false);
-                      try {
-                        await api.undo(data.rev);
-                        scan("已撤销，如涉及 Clash 请重载");
-                      } catch (e) {
-                        notice(String(e));
-                      }
+                      await scan("已撤销，如涉及 Clash 请重载", data.rev);
                     }}
                   >
                     确认撤销

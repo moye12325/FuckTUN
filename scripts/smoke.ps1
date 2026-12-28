@@ -1,5 +1,5 @@
 # Run from a fresh pwsh process. All writes target disposable fixture files.
-param([string]$Executable='src-tauri/target/release/fucktun.exe')
+param([string]$Executable='src-tauri/target/release/fucktun.exe',[switch]$SkipPublic)
 $ErrorActionPreference='Stop'
 $version=(Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw|ConvertFrom-Json).version
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
@@ -28,8 +28,13 @@ $proc=Start-Process -FilePath (Resolve-Path -LiteralPath $Executable) -WindowSty
 try {
  Add-Type -AssemblyName UIAutomationClient
  Add-Type -AssemblyName UIAutomationTypes
- Start-Sleep 3
- $proc.Refresh()
+ $deadline=(Get-Date).AddSeconds(25)
+ do {
+  Start-Sleep -Milliseconds 250
+  $proc.Refresh()
+  if($proc.HasExited){throw 'App closed during startup'}
+ } while($proc.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline)
+ if(!$proc.MainWindowHandle){throw 'No main window'}
  $uia=[System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
  function AllElements {$uia.FindAll('Descendants',[System.Windows.Automation.Condition]::TrueCondition)}
  function Click([string]$title){
@@ -44,7 +49,11 @@ try {
   Start-Sleep -Milliseconds 650
  }
  function Save {Click '预览变更'; Click '确认写入'}
- if(!(AllElements|Where-Object {$_.Current.Name -eq 'http://127.0.0.1:40123'})){throw 'Fixture not active'}
+ do {
+  Start-Sleep -Milliseconds 250
+  $ready=AllElements|Where-Object {$_.Current.Name -eq 'http://127.0.0.1:40123'}
+ } until($ready -or (Get-Date) -ge $deadline)
+ if(!$ready){throw 'Fixture not active'}
  if(!(AllElements|Where-Object {$_.Current.Name -like "*v$version*"})){throw 'Unexpected app version'}
  $beforeClash=Get-Content "$dir/profiles/X.yaml" -Raw
  $before=Get-Content "$fixture/.gitconfig" -Raw
@@ -104,11 +113,12 @@ try {
  foreach($label in @('用户 go/env','用户 settings.xml','用户 gradle.properties','https://goproxy.cn/','https://maven.aliyun.com/repository/public/','HTTPS 声明了本机代理及排除列表。')){if($labels -notcontains $label){throw "Missing E3 evidence: $label"}}
  if($labels -match 'ftprivate'){throw 'Private repository or exclusion exposed'}
  if(@($labels|Where-Object {$_ -eq '切换默认源'}).Count -ne 1){throw 'Duplicate registry writer'}
+ if($labels -contains '保持当前源测速'){throw 'Cannot infer registry from default'}
  if(!(AllElements|Where-Object {$_.Current.Name -match 'registry.npmjs.org'})){throw 'Source Hub default npm'}
  if(@($labels|Where-Object {$_ -eq '独立 .mambarc'}).Count -ne 2){throw 'Mamba pair missing'}
  Click '工具能力'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
- foreach($label in @('18 个工具','NuGet','.NET CLI','Mamba','Micromamba','浅克隆','冷安装','索引下载')){if($labels -notcontains $label){throw "Missing capability: $label"}}
+ foreach($label in @('18 个工具','NuGet','.NET CLI','Mamba','Micromamba','浅克隆','冷安装 / 模拟升级','索引下载')){if($labels -notcontains $label){throw "Missing capability: $label"}}
  if(@($labels|Where-Object {$_ -eq '只读'}).Count -ne 12){throw 'Capability matrix does not match supported writers'}
  Click '.NET'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
@@ -134,7 +144,11 @@ try {
  Click '重新扫描'; Click '切换默认源'; Save
  $mirror=Get-Content "$fixture/.npmrc" -Raw
  if(!$mirror.Contains($original) -or !$mirror.Contains('registry=https://registry.npmmirror.com/')){throw 'npm source switch'}
- Click '追加镜像直连'; Save
+ Click '保持当前源测速';Click '模拟升级'
+ $labels=AllElements | ForEach-Object {$_.Current.Name}
+ if(!($labels -match 'npmmirror 镜像') -or ($labels -match 'npm 官方源') -or !($labels -match '2.1.357 → 2.1.358')){throw 'Expected only mirror upgrade'}
+ if((Get-Content "$fixture/.npmrc" -Raw) -cne $mirror){throw 'Bench modified user config'}
+ Click '软件源中心'; Click '追加镜像直连'; Save
  $bypass=Get-Content "$fixture/.npmrc" -Raw
  if(!$bypass.Contains($mirror) -or !$bypass.Contains('noproxy=registry.npmmirror.com')){throw 'npm bypass'}
  Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
@@ -187,9 +201,13 @@ try {
  if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  foreach($label in @('pdm','mamba','micromamba','mvn','gradle')){if($labels -cnotcontains $label){throw "Missing terminal tool: $label"}}
- Click '网络实验室'; Click 'Claude Code'; Click '双源对照'
+ Click '网络实验室'; Click 'Claude Code'
+ if(!(AllElements|Where-Object {$_.Current.Name -eq '开始对照测速' -and !$_.Current.IsEnabled})){throw 'No silent fallback from current registry'}
+ Click '隔离冷安装'; Click '双源对照'
  if(!(AllElements|Where-Object {$_.Current.Name -match 'npmmirror 镜像'})){throw 'Missing npm mirror comparison'}
- Click '官方基准'; Click 'pip';Click 'Conda'; Click 'Git 对照';Click '开始对照测速';Click '停止测速'
+ Click '官方基准'; Click 'pip';Click 'Conda'; Click 'Git 对照'
+ if($SkipPublic){'Windows smoke passed (public cancellation step skipped)';return}
+ Click '开始对照测速';Click '停止测速'
  Start-Sleep 1
  if(!(AllElements |Where-Object {$_.Current.Name -eq '已取消'})){throw 'Cancel'}
  'Windows smoke passed'

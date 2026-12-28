@@ -10,6 +10,44 @@ mod tests {
         npm(s, &Vars::new())
     }
     #[test]
+    fn lone_cr_cannot_hide_a_protected_npm_directive() {
+        for directive in [
+            "@org:registry=private",
+            "//example.invalid/:_authToken=x",
+            "registry=other",
+        ] {
+            let s = format!("registry={NPM}\r\n# comment\r{directive}\n");
+            let e = scan(&s);
+            assert!(e.lab_registry.is_none() && e.review && !e.switchable);
+        }
+        assert_eq!(scan(&format!("registry={NPM}\r\n")).lab_registry, Some(NPM));
+    }
+    #[test]
+    fn lab_requires_explicit_unprotected_user_registry() {
+        let eligible = |e: Entry| serde_json::to_value(e).unwrap()["lab_registry"].clone();
+        for raw in [
+            "",
+            "registry=https://example.invalid/",
+            "registry=https://registry.npmjs.org/\n@org:registry=https://example.invalid/",
+            "registry=https://registry.npmjs.org/\n//example.invalid/:_authToken=x",
+            "registry=https://registry.npmjs.org/\nregistry=https://registry.npmjs.org/",
+        ] {
+            assert!(eligible(scan(raw)).is_null());
+        }
+        assert!(eligible(npm(
+            &format!("registry={NPM}"),
+            &Vars::from([("NPM_CONFIG_REGISTRY".into(), MIRROR.into())])
+        ))
+        .is_null());
+        assert_eq!(eligible(scan("registry=https://registry.npmjs.org")), NPM);
+        assert_eq!(
+            eligible(scan(&format!(
+                "registry={MIRROR}\nhttps-proxy=http://127.0.0.1:7897"
+            ))),
+            MIRROR
+        );
+    }
+    #[test]
     fn review_is_not_inferred_from_missing_endpoint_or_label() {
         let required = |e: Entry| serde_json::to_value(e).unwrap()["review"] == true;
         assert!(!required(scan("")));
@@ -129,6 +167,8 @@ pub struct Entry {
     review: bool,
     pub bypass: bool,
     pub switchable: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lab_registry: Option<&'static str>,
 }
 impl Entry {
     // Only adapters expecting a single public endpoint should flag its absence.
@@ -158,6 +198,7 @@ fn entry(
         review: false,
         bypass: false,
         switchable: false,
+        lab_registry: None,
     }
 }
 fn unknown(tool: &'static str) -> Entry {
@@ -196,6 +237,9 @@ fn covered(list: &str, host: &str) -> Option<bool> {
     Some(matched)
 }
 fn npm(s: &str, env: &Vars) -> Entry {
+    if s.lines().any(|line| line.contains('\r')) {
+        return unknown("npm");
+    }
     let mut keys = BTreeMap::new();
     let (mut scoped, mut protected) = (false, false);
     for line in s
@@ -269,6 +313,9 @@ fn npm(s: &str, env: &Vars) -> Entry {
         "含其他配置或非标准代理项，已暂停快捷修改。"
     } else {
         e.switchable = true;
+        if keys.contains_key("registry") {
+            e.lab_registry = source;
+        }
         if excluded == Some(true) {
             "用户 noproxy 已覆盖该域名，无需重复添加。"
         } else if local_proxy && source == Some(MIRROR) {

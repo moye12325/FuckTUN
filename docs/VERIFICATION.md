@@ -82,3 +82,7 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 - ZIP `797a2992f846b844412b3c3f9fe9c2c212e2c623ef62cfacd3068da0582156ce` 已在独立目录解压并核对四个文件摘要。`scripts/smoke.ps1 -Executable <解压后的程序>` 通过。首次注入 .NET 环境夹具时发现 PowerShell 传空值并未删除环境键，修正测试隔离方式后使用同一 ZIP 重跑通过。覆盖六工具编辑与撤销、模拟订阅恢复、npm 外部冲突、换源与排除拆分、pip/Conda 恢复、独立文件摘要、矩阵筛选、私有内容降级和测速取消。未改真实代理文件或订阅。
 
 - [主线 Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52202375518) 通过；[v0.4.0 Windows 预览版](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.0) 已发布。标签指向 `c08c0de`，ZIP 和校验文件的 GitHub SHA-256 均与本地一致。
+
+## v0.4.1 · 网络实验室
+
+[隔离协议和边界](LAB-V041.md) · [验证、原始阶段结果与流量预留](overnight/2026-12-28/TEST-RESULTS.md) · [本轮实拍](images/upgrade.png)。与之前的冷安装数据不可混排。回环测试不表明公网可达，公开单轮失败不自动重试。

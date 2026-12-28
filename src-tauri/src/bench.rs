@@ -1,3 +1,5 @@
+mod upgrade;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -18,14 +20,59 @@ use crate::{cmd, Result};
 use serde::Serialize;
 use std::{
     env, fs,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::Mutex,
     time::{Duration, Instant},
 };
 use wait_timeout::ChildExt;
-pub static STOP: AtomicBool = AtomicBool::new(false);
-static RUNNING: AtomicBool = AtomicBool::new(false);
+// Get a ticket before queuing the worker. A stop invalidates both queued and
+// running work; starting a delayed worker must never clear a previous stop.
+#[derive(Default)]
+struct Jobs {
+    ticket: u32,
+    active: Option<u32>,
+}
+impl Jobs {
+    fn enter(&mut self, ticket: u32) -> Result<()> {
+        if ticket != self.ticket {
+            return Err("已取消".into());
+        }
+        if self.active.is_some() {
+            return Err("已有测速任务".into());
+        }
+        self.active = Some(ticket);
+        Ok(())
+    }
+    fn cancel(&mut self) {
+        self.ticket = self.ticket.wrapping_add(1);
+    }
+    fn check(&self, elapsed: Duration, limit: Duration) -> Result<()> {
+        if self.active.is_some_and(|t| t != self.ticket) {
+            return Err("已取消".into());
+        }
+        if elapsed >= limit {
+            return Err("测速超时".into());
+        }
+        Ok(())
+    }
+}
+static JOBS: Mutex<Jobs> = Mutex::new(Jobs {
+    ticket: 0,
+    active: None,
+});
+fn jobs() -> std::sync::MutexGuard<'static, Jobs> {
+    JOBS.lock().unwrap_or_else(|err| err.into_inner())
+}
+pub fn ticket() -> u32 {
+    jobs().ticket
+}
+pub fn cancel() {
+    jobs().cancel();
+}
+fn check_cancel() -> Result<()> {
+    jobs().check(Duration::ZERO, Duration::MAX)
+}
 fn pack_size(dir: &Path) -> u64 {
     fs::read_dir(dir)
         .into_iter()
@@ -50,22 +97,21 @@ pub struct Sample {
     port: Option<u16>,
     verified: bool,
     commit: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    start: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    setup_ms: Option<u64>,
 }
 struct Guard;
 impl Drop for Guard {
     fn drop(&mut self) {
-        RUNNING.store(false, Ordering::SeqCst)
+        jobs().active = None;
     }
 }
 fn measure(id: &str, port: Option<u16>, limit: Duration) -> Result<Sample> {
     if port == Some(0) {
         return Err("请先选择有效端口".into());
     }
-    if RUNNING.swap(true, Ordering::SeqCst) {
-        return Err("已有测速任务".into());
-    }
-    let _guard = Guard;
-    STOP.store(false, Ordering::SeqCst);
     let tmp = tempfile::tempdir().map_err(|_| "临时目录创建失败")?;
     let path = tmp.path();
     let proxy = port
@@ -124,6 +170,8 @@ fn measure(id: &str, port: Option<u16>, limit: Duration) -> Result<Sample> {
         .filter(|c| c.is_ascii_hexdigit())
         .collect();
     Ok(Sample {
+        start: None,
+        setup_ms: None,
         bytes,
         ms,
         port,
@@ -131,15 +179,19 @@ fn measure(id: &str, port: Option<u16>, limit: Duration) -> Result<Sample> {
         commit,
     })
 }
-pub fn run(id: &str, port: Option<u16>) -> Result<Sample> {
-    measure(id, port, Duration::from_secs(120))
+pub fn run(id: &str, port: Option<u16>, ticket: u32) -> Result<Sample> {
+    jobs().enter(ticket)?;
+    let _guard = Guard;
+    let sample = measure(id, port, Duration::from_secs(120))?;
+    check_cancel()?;
+    Ok(sample)
 }
 #[test]
 #[ignore = "downloads public sources"]
 fn network() {
     for id in ["github", "gitlab"] {
         for port in [None, Some(7897)] {
-            println!("{id} {port:?} {:?}", run(id, port));
+            println!("{id} {port:?} {:?}", run(id, port, ticket()));
         }
     }
 }
@@ -185,19 +237,20 @@ fn isolate(c: &mut Command, path: &Path) {
         .stdout(Stdio::null());
 }
 fn execute(mut c: Command, log: &Path, limit: Duration, name: &str) -> Result<u64> {
+    check_cancel()?;
     let now = Instant::now();
     let mut child = c
         .spawn()
         .map_err(|_| format!("无法启动 {name}，请检查 PATH"))?;
     let status = loop {
-        let cancel = STOP.load(Ordering::SeqCst);
-        if cancel || now.elapsed() >= limit {
+        let status = jobs().check(now.elapsed(), limit);
+        if let Err(reason) = status {
             let _ = cmd("taskkill.exe")
                 .args(["/PID", &child.id().to_string(), "/T", "/F"])
                 .output();
             let _ = child.kill();
             let _ = child.wait();
-            return Err(if cancel { "已取消" } else { "测速超时" }.into());
+            return Err(reason);
         }
         match child.wait_timeout(Duration::from_millis(150)) {
             Ok(Some(s)) => break s,
@@ -209,7 +262,15 @@ fn execute(mut c: Command, log: &Path, limit: Duration, name: &str) -> Result<u6
             }
         }
     };
-    let ms = (now.elapsed().as_millis() as u64).max(1);
+    let elapsed = now.elapsed();
+    jobs().check(elapsed, limit)?;
+    let ms = (elapsed.as_millis() as u64).max(1);
+    if name == "Node.js / npm" && status.code() == Some(86) {
+        return Err("已阻止非预设请求或子进程".into());
+    }
+    if name == "Node.js / npm" && status.code() == Some(87) {
+        return Err("实验仅验证 Node 22.22.3 / npm 10.9.8，其他版本暂不运行".into());
+    }
     if !status.success() {
         let raw = fs::read_to_string(log).unwrap_or_default().to_lowercase();
         return Err(if raw.contains("resolve") {
@@ -230,19 +291,16 @@ fn execute(mut c: Command, log: &Path, limit: Duration, name: &str) -> Result<u6
 #[derive(Clone, Copy)]
 enum Package {
     Npm(&'static str, &'static str),
+    Upgrade(&'static str),
     Pip,
     Conda,
 }
 fn package(id: &str) -> Result<Package> {
     match id {
-        "claude" => Ok(Package::Npm(
-            "@anthropic-ai/claude-code",
-            crate::sources::NPM,
-        )),
-        "claude-mirror" => Ok(Package::Npm(
-            "@anthropic-ai/claude-code",
-            crate::sources::MIRROR,
-        )),
+        "claude" => Ok(Package::Npm(CLAUDE, crate::sources::NPM)),
+        "claude-mirror" => Ok(Package::Npm(CLAUDE, crate::sources::MIRROR)),
+        "claude-upgrade" => Ok(Package::Upgrade(crate::sources::NPM)),
+        "claude-upgrade-mirror" => Ok(Package::Upgrade(crate::sources::MIRROR)),
         "codex" => Ok(Package::Npm("@openai/codex", crate::sources::NPM)),
         "codex-mirror" => Ok(Package::Npm("@openai/codex", crate::sources::MIRROR)),
         "gemini" => Ok(Package::Npm("@google/gemini-cli", crate::sources::NPM)),
@@ -255,6 +313,9 @@ fn package(id: &str) -> Result<Package> {
 // Mirrors rewrite tarball URLs. Compare installed paths, versions and npm integrity
 // metadata in deterministic order, never including a URL in the result.
 fn npm_identity(lock: &[u8], package: &str, version: &str) -> Result<String> {
+    installed_identity(lock, &[(package, version)])
+}
+fn installed_identity(lock: &[u8], required: &[(&str, &str)]) -> Result<String> {
     use sha2::{Digest, Sha256};
     let lock: serde_json::Value = serde_json::from_slice(lock).map_err(|_| "安装清单无效")?;
     let packages = lock["packages"].as_object().ok_or("安装清单不完整")?;
@@ -273,12 +334,14 @@ fn npm_identity(lock: &[u8], package: &str, version: &str) -> Result<String> {
             .ok_or("缺少依赖完整性信息")?;
         installed.insert(path, (v, integrity));
     }
-    if installed
-        .get(&format!("node_modules/{package}"))
-        .map(|i| i.0)
-        != Some(version)
-    {
-        return Err("目标包与安装清单不一致".into());
+    for &(package, version) in required {
+        if installed
+            .get(&format!("node_modules/{package}"))
+            .map(|i| i.0)
+            != Some(version)
+        {
+            return Err("目标包与安装清单不一致".into());
+        }
     }
     let canonical = serde_json::to_vec(&installed).map_err(|_| "无法核对安装清单")?;
     Ok(Sha256::digest(canonical)
@@ -292,6 +355,148 @@ fn fingerprint(data: &[u8]) -> String {
     h.write(data);
     format!("{:016x}", h.finish())
 }
+fn request_command(program: &Path, path: &Path, proxy: &str, log: &Path) -> Result<Command> {
+    let mut c = cmd(program.to_str().ok_or("无效路径")?);
+    isolate(&mut c, path);
+    c.stderr(fs::File::create(log).map_err(|_| "无法创建日志")?);
+    if !proxy.is_empty() {
+        c.env("HTTP_PROXY", proxy).env("HTTPS_PROXY", proxy);
+    } else {
+        c.env("NO_PROXY", "*");
+    }
+    Ok(c)
+}
+
+const CLAUDE: &str = "@anthropic-ai/claude-code";
+struct Npm<'a> {
+    node: PathBuf,
+    path: PathBuf,
+    registry: &'a str,
+    proxy: &'a str,
+}
+impl<'a> Npm<'a> {
+    fn new(path: &Path, registry: &'a str, proxy: &'a str) -> Result<Self> {
+        Ok(Self {
+            node: crate::session::find("node.exe").ok_or("未在 PATH 找到 Node.js / npm")?,
+            path: path.to_owned(),
+            registry,
+            proxy,
+        })
+    }
+    fn init(&self) -> Result<()> {
+        let path = &self.path;
+        fs::write(
+            path.join("package.json"),
+            r#"{"name":"ft-lab","private":true}"#,
+        )
+        .map_err(|_| "无法初始化隔离项目".into())
+    }
+    fn command(&self, log: &Path, cache: &Path) -> Result<Command> {
+        let path = &self.path;
+        let proxy = self.proxy;
+        let mut c = request_command(&self.node, path, proxy, log)?;
+        let cli = self
+            .node
+            .parent()
+            .ok_or("Node 路径无效")?
+            .join("node_modules/npm/bin/npm-cli.js");
+        if !cli.is_file() {
+            return Err("未找到 Node 随附的 npm-cli.js".into());
+        }
+        let guard = path.join("registry-guard.cjs");
+        fs::write(&guard, include_bytes!("bench/registry-guard.cjs"))
+            .map_err(|_| "无法初始化请求限制")?;
+        c.args(["--no-global-search-paths", "--require"])
+            .arg(guard)
+            .arg(cli)
+            .env("FT_REGISTRY", self.registry)
+            .env("FT_PROXY", proxy)
+            .env("npm_config_userconfig", path.join("user.rc"))
+            .env("npm_config_globalconfig", path.join("global.rc"))
+            .env("npm_config_cache", cache)
+            .env("npm_config_prefix", path.join("prefix"))
+            .args([
+                "install",
+                "--ignore-scripts",
+                "--include=optional",
+                "--no-fund",
+                "--no-audit",
+                "--fetch-retries=0",
+                &format!("--registry={}", self.registry),
+                "--package-lock=true",
+                "--bin-links=false",
+                "--no-update-notifier",
+                "--workspaces=false",
+                "--global=false",
+                "--prefix",
+            ])
+            .arg(path);
+        if !proxy.is_empty() {
+            c.env("npm_config_https_proxy", proxy)
+                .env("npm_config_proxy", proxy);
+        }
+        Ok(c)
+    }
+    fn cold(
+        &self,
+        package: &str,
+        port: Option<u16>,
+        limit: Duration,
+        execute: impl FnOnce(Command, &Path, Duration, &str) -> Result<u64>,
+    ) -> Result<Sample> {
+        let path = &self.path;
+        let log = path.join("request.log");
+        let mut c = self.command(&log, &path.join("cache"))?;
+        self.init()?;
+        c.arg(package);
+        let ms = execute(c, &log, limit, "Node.js / npm")?;
+        let root = path.join("node_modules");
+        let meta = fs::read(root.join(package).join("package.json")).map_err(|_| "未安装目标包")?;
+        let info: serde_json::Value = serde_json::from_slice(&meta).map_err(|_| "包信息无效")?;
+        let version = info["version"].as_str().ok_or("版本未知")?;
+        if !version.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+            return Err("非稳定版本".into());
+        }
+        // npm may report success even if the large native optional package failed.
+        let platform = if cfg!(target_arch = "aarch64") {
+            "win32-arm64"
+        } else {
+            "win32-x64"
+        };
+        let dependency = match package {
+            "@google/gemini-cli" => "@lydell/node-pty",
+            "@openai/codex" => "@openai/codex",
+            CLAUDE => CLAUDE,
+            _ => return Err("未知平台包".into()),
+        };
+        let native = format!("{dependency}-{platform}");
+        if package == CLAUDE {
+            upgrade::check_claude(path, version, &native)?;
+        }
+        if info["optionalDependencies"].get(&native).is_some()
+            && !root.join(&native).join("package.json").is_file()
+        {
+            return Err("平台包下载不完整，不纳入对比".into());
+        }
+        // Use npm's installed tree, not the project lock with uninstalled optional packages.
+        let lock = fs::read(root.join(".package-lock.json")).map_err(|_| "缺少实际安装清单")?;
+        let digest = if package == CLAUDE {
+            installed_identity(&lock, &[(package, version), (&native, version)])?
+        } else {
+            npm_identity(&lock, package, version)?
+        };
+        Ok(Sample {
+            ms,
+            port,
+            bytes: 0,
+            verified: false,
+            commit: format!("{version} · {digest}"),
+            start: None,
+            setup_ms: None,
+        })
+    }
+}
+
 fn download(
     pkg: Package,
     port: Option<u16>,
@@ -299,161 +504,85 @@ fn download(
     path: &Path,
     limit: Duration,
 ) -> Result<Sample> {
-    let log = path.join("request.log");
     let (exe, name) = match pkg {
-        Package::Npm(..) => ("node.exe", "Node.js / npm"),
+        Package::Npm(package, registry) => {
+            return Npm::new(path, registry, proxy)?.cold(package, port, limit, execute)
+        }
+        Package::Upgrade(registry) => {
+            let npm = Npm::new(path, registry, proxy).map_err(|e| format!("准备阶段：{e}"))?;
+            return upgrade::run(&npm, port, limit, execute);
+        }
         Package::Pip => ("python.exe", "Python / pip"),
         Package::Conda => ("curl.exe", "Windows curl"),
     };
     let program = crate::session::find(exe).ok_or_else(|| format!("未在 PATH 找到 {name}"))?;
-    let mut c = cmd(program.to_str().ok_or("无效路径")?);
-    isolate(&mut c, path);
-    c.stderr(fs::File::create(&log).map_err(|_| "无法创建日志")?);
-    if port.is_some() {
-        c.env("HTTP_PROXY", proxy).env("HTTPS_PROXY", proxy);
+    let log = path.join("request.log");
+    let mut c = request_command(&program, path, proxy, &log)?;
+    let pip = matches!(pkg, Package::Pip);
+    if pip {
+        c.env("PIP_CONFIG_FILE", "nul").args([
+            "-I",
+            "-m",
+            "pip",
+            "download",
+            "--disable-pip-version-check",
+            "--no-input",
+            "--no-cache-dir",
+            "--only-binary=:all:",
+            "--no-deps",
+            "--retries=0",
+            "--timeout=45",
+            "--index-url=https://pypi.org/simple",
+            "numpy",
+        ]);
+        if port.is_some() {
+            c.args(["--proxy", proxy]);
+        }
     } else {
-        c.env("NO_PROXY", "*");
-    }
-    match pkg {
-        Package::Npm(package, registry) => {
-            let cli = program
-                .parent()
-                .ok_or("Node 路径无效")?
-                .join("node_modules/npm/bin/npm-cli.js");
-            if !cli.is_file() {
-                return Err("未找到 Node 随附的 npm-cli.js".into());
-            }
-            fs::write(
-                path.join("package.json"),
-                r#"{"name":"ft-lab","private":true}"#,
-            )
-            .map_err(|_| "无法初始化隔离项目")?;
-            c.arg(cli)
-                .env("npm_config_userconfig", path.join("user.rc"))
-                .env("npm_config_globalconfig", path.join("global.rc"))
-                .env("npm_config_cache", path.join("cache"))
-                .env("npm_config_prefix", path.join("prefix"))
-                .args([
-                    "install",
-                    "--ignore-scripts",
-                    "--include=optional",
-                    "--no-fund",
-                    "--no-audit",
-                    "--fetch-retries=0",
-                    &format!("--registry={registry}"),
-                    "--package-lock=true",
-                    "--bin-links=false",
-                    "--no-update-notifier",
-                    package,
-                ]);
-            if port.is_some() {
-                c.env("npm_config_https_proxy", proxy)
-                    .env("npm_config_proxy", proxy);
-            }
-        }
-        Package::Pip => {
-            c.env("PIP_CONFIG_FILE", "nul").args([
-                "-I",
-                "-m",
-                "pip",
-                "download",
-                "--disable-pip-version-check",
-                "--no-input",
-                "--no-cache-dir",
-                "--only-binary=:all:",
-                "--no-deps",
-                "--retries=0",
-                "--timeout=45",
-                "--index-url=https://pypi.org/simple",
-                "numpy",
-            ]);
-            if port.is_some() {
-                c.args(["--proxy", proxy]);
-            }
-        }
-        Package::Conda => {
-            c.args([
-                "-q",
-                "--silent",
-                "--show-error",
-                "--fail",
-                "--proxy",
-                proxy,
-                "--output",
-                "index.bz2",
-                "--write-out",
-                "%{remote_ip}:%{remote_port}",
-                "https://repo.anaconda.com/pkgs/main/win-64/current_repodata.json.bz2",
-            ])
-            .stdout(fs::File::create(path.join("peer")).map_err(|_| "无法记录首跳")?);
-        }
+        c.args([
+            "-q",
+            "--silent",
+            "--show-error",
+            "--fail",
+            "--proxy",
+            proxy,
+            "--output",
+            "index.bz2",
+            "--write-out",
+            "%{remote_ip}:%{remote_port}",
+            "https://repo.anaconda.com/pkgs/main/win-64/current_repodata.json.bz2",
+        ])
+        .stdout(fs::File::create(path.join("peer")).map_err(|_| "无法记录首跳")?);
     }
     let ms = execute(c, &log, limit, name)?;
     let mut verified = false;
-    let (commit, bytes) = match pkg {
-        Package::Npm(package, _) => {
-            let root = path.join("node_modules");
-            let meta =
-                fs::read(root.join(package).join("package.json")).map_err(|_| "未安装目标包")?;
-            let info: serde_json::Value =
-                serde_json::from_slice(&meta).map_err(|_| "包信息无效")?;
-            let version = info["version"].as_str().ok_or("版本未知")?;
-            if !version.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
-                return Err("非稳定版本".into());
-            }
-            // npm may report success even if the large native optional package failed.
-            let platform = if cfg!(target_arch = "aarch64") {
-                "win32-arm64"
-            } else {
-                "win32-x64"
-            };
-            let dependency = match package {
-                "@google/gemini-cli" => "@lydell/node-pty",
-                "@openai/codex" => "@openai/codex",
-                "@anthropic-ai/claude-code" => "@anthropic-ai/claude-code",
-                _ => return Err("未知平台包".into()),
-            };
-            let native = format!("{dependency}-{platform}");
-            if info["optionalDependencies"].get(&native).is_some()
-                && !root.join(native).join("package.json").is_file()
-            {
-                return Err("平台包下载不完整，不纳入对比".into());
-            }
-            // Use npm's installed tree, not the project lock with uninstalled optional packages.
-            let lock = fs::read(root.join(".package-lock.json")).map_err(|_| "缺少实际安装清单")?;
-            (
-                format!("{version} · {}", npm_identity(&lock, package, version)?),
-                0,
-            )
-        }
-        Package::Pip | Package::Conda => {
-            let f = if matches!(pkg, Package::Pip) {
-                fs::read_dir(path)
-                    .map_err(|_| "下载目录不可用")?
-                    .flatten()
-                    .map(|e| e.path())
-                    .find(|p| p.extension().is_some_and(|e| e == "whl"))
-                    .ok_or("未下载到 wheel")?
-            } else {
-                let peer = fs::read_to_string(path.join("peer")).unwrap_or_default();
-                verified = port.map_or_else(
-                    || peer.ends_with(":443") && !peer.starts_with("127."),
-                    |n| peer == format!("127.0.0.1:{n}"),
-                );
-                path.join("index.bz2")
-            };
-            let data = fs::read(f).map_err(|_| "下载产物不可读")?;
-            if !data.starts_with(if matches!(pkg, Package::Pip) {
-                b"PK".as_slice()
-            } else {
-                b"BZh".as_slice()
-            }) {
-                return Err("下载产物格式错误".into());
-            }
-            (fingerprint(&data), data.len() as u64)
-        }
+    let f = if pip {
+        fs::read_dir(path)
+            .map_err(|_| "下载目录不可用")?
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|e| e == "whl"))
+            .ok_or("未下载到 wheel")?
+    } else {
+        let peer = fs::read_to_string(path.join("peer")).unwrap_or_default();
+        verified = port.map_or_else(
+            || peer.ends_with(":443") && !peer.starts_with("127."),
+            |n| peer == format!("127.0.0.1:{n}"),
+        );
+        path.join("index.bz2")
     };
+    let data = fs::read(f).map_err(|_| "下载产物不可读")?;
+    if !data.starts_with(if pip {
+        b"PK".as_slice()
+    } else {
+        b"BZh".as_slice()
+    }) {
+        return Err("下载产物格式错误".into());
+    }
+    let (commit, bytes) = (fingerprint(&data), data.len() as u64);
     Ok(Sample {
+        start: None,
+        setup_ms: None,
         ms,
         bytes,
         commit,
@@ -470,7 +599,7 @@ fn lab_network() {
         .split(',')
     {
         for port in [Some(7897), None] {
-            let result = run(id, port);
+            let result = run(id, port, ticket());
             println!("{id} {port:?} {result:?}");
             failed |= result.is_err();
         }
@@ -515,4 +644,46 @@ fn only_fixed_mirrors_are_selectable() {
     ] {
         assert!(package(id).is_err());
     }
+}
+
+#[test]
+fn upgrade_targets_are_fixed() {
+    for (id, registry) in [
+        ("claude-upgrade", crate::sources::NPM),
+        ("claude-upgrade-mirror", crate::sources::MIRROR),
+    ] {
+        assert!(
+            matches!(package(id), Ok(Package::Upgrade(r)) if r == registry),
+            "{id}"
+        );
+    }
+    for id in [
+        "claude-mirror-upgrade",
+        "claude-upgrade-mirror-mirror",
+        "codex-upgrade",
+        "claude-upgrade@latest",
+        "claude-upgrade --registry=https://example.org",
+    ] {
+        assert!(package(id).is_err(), "{id}");
+    }
+}
+
+#[test]
+fn cancelled_queue_and_late_completion_do_not_qualify() {
+    let mut state = Jobs::default();
+    let ticket = state.ticket;
+    state.cancel();
+    assert_eq!(state.enter(ticket).unwrap_err(), "已取消");
+    state.enter(state.ticket).unwrap();
+    assert!(state.enter(state.ticket).is_err());
+    let limit = Duration::from_secs(120);
+    assert!(state.check(Duration::ZERO, limit).is_ok());
+    assert_eq!(
+        state
+            .check(limit + Duration::from_millis(1), limit)
+            .unwrap_err(),
+        "测速超时"
+    );
+    state.cancel();
+    assert_eq!(state.check(Duration::ZERO, limit).unwrap_err(), "已取消");
 }

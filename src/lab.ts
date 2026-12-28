@@ -1,0 +1,47 @@
+const official = "https://registry.npmjs.org/";
+const mirror = "https://registry.npmmirror.com/";
+export type LabMode = "official" | "current" | "dual";
+
+// Never pass a scanned address to the runner: select a static backend preset.
+export function labCases(
+  target: string,
+  mode: LabMode,
+  source: string | null | undefined,
+  upgrade: boolean,
+  port: string,
+  rounds: number,
+) {
+  const npm = ["claude", "codex", "gemini"].includes(target);
+  if (!npm && !["github", "gitlab", "pip", "conda"].includes(target)) return [];
+  const registries = !npm
+    ? [""]
+    : mode === "dual"
+      ? [official, mirror]
+      : mode === "official"
+        ? [official]
+        : source === official || source === mirror
+          ? [source]
+          : [];
+  return registries.map((registry) => {
+    const task = upgrade && target === "claude" ? "claude-upgrade" : target;
+    const id = registry === mirror ? `${task}-mirror` : task;
+    return {
+      id,
+      registry,
+      key: `${npm ? mode : "base"}:${id}:${port}:${rounds}`,
+    };
+  });
+}
+
+// Render state alone cannot arbitrate two actions in the same event turn.
+export class Activity {
+  private current?: "scan" | "bench";
+  begin(kind: "scan" | "bench") {
+    if (this.current) return false;
+    this.current = kind;
+    return true;
+  }
+  end(kind: "scan" | "bench") {
+    if (this.current === kind) this.current = undefined;
+  }
+}
