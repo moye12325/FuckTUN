@@ -1,3 +1,4 @@
+import { useText } from "./Language";
 import { useState } from "react";
 import {
   Database,
@@ -25,17 +26,18 @@ function Matrix({
   ids: ReturnType<typeof selectTools>;
   installed: string[];
 }) {
+  const t = useText();
   return (
     <div className="capTable">
-      <table aria-label="工具能力矩阵">
+      <table aria-label={t("工具能力矩阵")}>
         <thead>
           <tr>
-            <th>开发工具</th>
+            <th>{t("开发工具")}</th>
             <th>PATH</th>
-            <th>读取范围</th>
-            <th>可修改并撤销</th>
-            <th>专属测速</th>
-            <th>开发验证</th>
+            <th>{t("读取范围")}</th>
+            <th>{t("可修改并撤销")}</th>
+            <th>{t("专属测速")}</th>
+            <th>{t("开发验证")}</th>
           </tr>
         </thead>
         <tbody>
@@ -46,13 +48,15 @@ function Matrix({
                 <th scope="row">{item.name}</th>
                 <td>
                   {installed.includes(id) ? (
-                    <span className="green">已发现</span>
+                    <span className="green">{t("已发现")}</span>
                   ) : (
-                    <span className="muted">未发现</span>
+                    <span className="muted">{t("未发现")}</span>
                   )}
                 </td>
                 <td>{item.read}</td>
-                <td>{item.edit ?? <span className="muted">只读</span>}</td>
+                <td>
+                  {item.edit ?? <span className="muted">{t("只读")}</span>}
+                </td>
                 <td>{item.lab ?? <span className="muted">—</span>}</td>
                 <td className="muted">{item.proof}</td>
               </tr>
@@ -82,6 +86,7 @@ export function SourceHub({
     key: "registry" | "mirror-bypass" | "public-source",
   ) => void;
 }) {
+  const t = useText();
   const [group, setGroup] = useState<Group>("全部工具");
   const [matrix, showMatrix] = useState(false);
   const [facet, setFacet] = useState<Facet>("all");
@@ -94,24 +99,28 @@ export function SourceHub({
         <div>
           <h2>
             {matrix ? <ListChecks /> : <Database />}
-            {matrix ? "工具能力矩阵" : "软件源与网络路径"}
+            {matrix ? t("工具能力矩阵") : t("软件源与网络路径")}
           </h2>
           <p>
             {matrix
-              ? "列出本版支持上限，并非当前配置都可写。开发验证不代表本机版本或实际出站。"
-              : "只读识别用户文件与本进程环境。项目、全局配置、其他终端和命令参数可能改变结果。"}
+              ? t(
+                  "列出本版支持上限，并非当前配置都可写。开发验证不代表本机版本或实际出站。",
+                )
+              : t(
+                  "只读识别用户文件与本进程环境。项目、全局配置、其他终端和命令参数可能改变结果。",
+                )}
           </p>
         </div>
         <button onClick={() => showMatrix(!matrix)}>
           {matrix ? <Database /> : <ListChecks />}
-          {matrix ? "返回软件源" : "工具能力"}
+          {matrix ? t("返回软件源") : t("工具能力")}
         </button>
       </div>
       <div className="hubFilters">
         <div
           className="tabs hubGroups"
           role="group"
-          aria-label="按工具生态筛选"
+          aria-label={t("按工具生态筛选")}
         >
           {groups.map((name) => (
             <button
@@ -121,7 +130,7 @@ export function SourceHub({
               className={group === name ? "active" : ""}
               onClick={() => setGroup(name)}
             >
-              {name}
+              {name === "全部工具" ? t(name) : name}
             </button>
           ))}
         </div>
@@ -130,19 +139,19 @@ export function SourceHub({
           <input
             type="search"
             value={query}
-            aria-label="搜索工具"
-            placeholder="搜索工具"
+            aria-label={t("搜索工具")}
+            placeholder={t("搜索工具")}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
       </div>
       <div className="hubFacets">
-        <div className="tabs" role="group" aria-label="按识别结果筛选">
+        <div className="tabs" role="group" aria-label={t("按识别结果筛选")}>
           {(
             [
-              ["all", "不限状态"],
-              ["found", "PATH 已发现"],
-              ["review", "需复核"],
+              ["all", t("不限状态")],
+              ["found", t("PATH 已发现")],
+              ["review", t("需复核")],
             ] as const
           ).map(([id, title]) => (
             <button
@@ -155,16 +164,20 @@ export function SourceHub({
             </button>
           ))}
         </div>
-        <small role="status">{`${ids.length} 个工具`}</small>
+        <small role="status">
+          {t("{count} 个工具", { count: ids.length })}
+        </small>
       </div>
       {facet === "review" && (
         <p>
-          筛选受保护、覆盖待核对或有镜像绕行提示的工具，保留相关配置供对照。未列出不代表已生效。
+          {t(
+            "筛选受保护、覆盖待核对或有镜像绕行提示的工具，保留相关配置供对照。未列出不代表已生效。",
+          )}
         </p>
       )}
       {!ids.length ? (
         <div className="hubEmpty">
-          <p>没有匹配的工具</p>
+          <p>{t("没有匹配的工具")}</p>
           <button
             onClick={() => {
               setQuery("");
@@ -172,7 +185,7 @@ export function SourceHub({
               setFacet("all");
             }}
           >
-            清除筛选
+            {t("清除筛选")}
           </button>
         </div>
       ) : matrix ? (
@@ -202,11 +215,11 @@ export function SourceHub({
                   <div className={endpoint ? "hubUrl" : "hubUrl muted"}>
                     {endpoint ??
                       (tool === "gradle"
-                        ? "未扫描项目仓库"
-                        : "未确认单一公共地址")}
+                        ? t("未扫描项目仓库")
+                        : t("未确认单一公共地址"))}
                   </div>
                   <p className={differs ? "warn" : ""}>
-                    {differs && "与 npm 默认源不同。"}
+                    {differs && t("与 npm 默认源不同。")}
                     {row.note}
                   </p>
                   {row.route && (
@@ -216,11 +229,11 @@ export function SourceHub({
                     </div>
                   )}
                   <small>
-                    只读 ·{" "}
+                    {t("只读 ·")}{" "}
                     {data.installed.includes(tool)
-                      ? "PATH 中已发现"
-                      : "PATH 中未发现"}{" "}
-                    · 未核实本机版本和实际路径
+                      ? t("PATH 中已发现")
+                      : t("PATH 中未发现")}{" "}
+                    {t("· 未核实本机版本和实际路径")}
                   </small>
                 </section>
               );
@@ -238,21 +251,21 @@ export function SourceHub({
                   </small>
                 </div>
                 <div className={endpoint ? "hubUrl" : "hubUrl muted"}>
-                  {endpoint ?? "未确认单一公共地址"}
+                  {endpoint ?? t("未确认单一公共地址")}
                 </div>
                 <p className={row.bypass ? "warn" : ""}>{row.note}</p>
                 {data[tool].rows.length > 0 && (
                   <small>
-                    用户代理相关项：
-                    {data[tool].rows.map((r) => r.key).join("、")} ·
-                    未核实实际路径
+                    {t("用户代理相关项：")}
+                    {data[tool].rows.map((r) => r.key).join(t("、"))}{" "}
+                    {t("· 未核实实际路径")}
                   </small>
                 )}
                 {data[tool].error && <small>{data[tool].error}</small>}
                 <div className="hubButtons">
                   <button onClick={() => settings(tool)}>
                     <Route />
-                    代理规则
+                    {t("代理规则")}
                   </button>
                   {tool === "npm" && row.lab_registry && (
                     <button
@@ -260,7 +273,7 @@ export function SourceHub({
                       onClick={() => lab("claude", "current")}
                     >
                       <FlaskConical />
-                      保持当前源测速
+                      {t("保持当前源测速")}
                     </button>
                   )}
                   {canTest && (endpoint || row.purpose === "defaults") && (
@@ -271,7 +284,7 @@ export function SourceHub({
                       }
                     >
                       <FlaskConical />
-                      {tool === "npm" ? "双源实验" : "官方基准"}
+                      {tool === "npm" ? t("双源实验") : t("官方基准")}
                     </button>
                   )}
                   {host && (
@@ -281,7 +294,7 @@ export function SourceHub({
                       onClick={() => clash(host)}
                     >
                       <CloudCog />
-                      Clash 规则
+                      {t("Clash 规则")}
                     </button>
                   )}
                   {row.bypass && (
@@ -290,7 +303,7 @@ export function SourceHub({
                       className="primary"
                       onClick={() => edit(tool, "mirror-bypass")}
                     >
-                      追加镜像直连
+                      {t("追加镜像直连")}
                     </button>
                   )}
                   {row.switchable && (
@@ -304,10 +317,10 @@ export function SourceHub({
                       }
                     >
                       {tool === "pip"
-                        ? "切换全局索引"
+                        ? t("切换全局索引")
                         : tool === "conda"
-                          ? "切换 main 渠道"
-                          : "切换默认源"}
+                          ? t("切换 main 渠道")
+                          : t("切换默认源")}
                     </button>
                   )}
                 </div>
@@ -318,8 +331,12 @@ export function SourceHub({
       )}
       <p>
         {matrix
-          ? "“—”表示无专属测速；仅本次运行可撤销。合成配置仅验证样例文件，PATH 中未发现不代表未安装。"
-          : "源地址不等于全部下载域名。内置实验只使用公开预设，不复现项目访问，也不验证 Clash 最终出站。"}
+          ? t(
+              "“—”表示无专属测速；仅本次运行可撤销。合成配置仅验证样例文件，PATH 中未发现不代表未安装。",
+            )
+          : t(
+              "源地址不等于全部下载域名。内置实验只使用公开预设，不复现项目访问，也不验证 Clash 最终出站。",
+            )}
       </p>
     </div>
   );

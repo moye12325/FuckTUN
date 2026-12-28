@@ -1,3 +1,4 @@
+import { useText } from "./Language";
 import { useState, useRef } from "react";
 import { BenchmarkHistory } from "./BenchmarkHistory";
 import { createBrowserHistoryStore } from "./historyStore";
@@ -30,7 +31,7 @@ const desc = {
   pip: "python -m pip download · 只下载 NumPy wheel，不装依赖，不影响当前环境。",
   conda:
     "Windows curl 下载 Anaconda 官方压缩索引 · 不含 conda install 的求解和安装。",
-};
+} as const;
 const shortId = (id: string) => (id.length > 44 ? id.slice(0, 24) + "…" : id);
 const seconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
 type Pair = {
@@ -65,6 +66,13 @@ export function Bench({
   choose: (s: string) => void;
   settings: (tool: Native) => void;
 }) {
+  const t = useText();
+  const failure = (value: string) =>
+    value === "已取消" ||
+    value === "测速服务不可用" ||
+    value === "样本与预设或参数组不一致"
+      ? t(value)
+      : t("测速失败");
   const [history] = useState(createBrowserHistoryStore);
   const [simulate, setSimulate] = useState(false);
   const [rounds, repeat] = useState(1);
@@ -125,8 +133,8 @@ export function Bench({
                 expected,
                 await api.run(id, expected, ticket),
               );
-            } catch (e) {
-              sample = String(e);
+            } catch {
+              sample = "测速失败";
             }
             if (cancel.current) sample = "已取消";
             else capture?.push(id, mode, sample);
@@ -152,7 +160,7 @@ export function Bench({
     <>
       <div className="tabs labTabs">
         {[
-          ["all", "Git 对照"],
+          ["all", t("Git 对照")],
           ...targets.map(([id, , name]) => [id, name]),
         ].map(([id, name]) => (
           <button
@@ -167,12 +175,12 @@ export function Bench({
       </div>
       {npm && (
         <div className="labChoices">
-          <div className="tabs labTabs" role="group" aria-label="软件源">
+          <div className="tabs labTabs" role="group" aria-label={t("软件源")}>
             {(
               [
-                ["official", "官方基准"],
-                ["current", "当前源对照"],
-                ["dual", "双源对照"],
+                ["official", t("官方基准")],
+                ["current", t("当前源对照")],
+                ["dual", t("双源对照")],
               ] as const
             ).map(([id, name]) => (
               <button
@@ -187,7 +195,11 @@ export function Bench({
             ))}
           </div>
           {target === "claude" && (
-            <div className="tabs labTabs" role="group" aria-label="实验任务">
+            <div
+              className="tabs labTabs"
+              role="group"
+              aria-label={t("实验任务")}
+            >
               {([false, true] as const).map((on) => (
                 <button
                   key={String(on)}
@@ -196,7 +208,7 @@ export function Bench({
                   className={upgrade === on ? "active" : ""}
                   onClick={() => setSimulate(on)}
                 >
-                  {on ? "模拟升级" : "隔离冷安装"}
+                  {on ? t("模拟升级") : t("隔离冷安装")}
                 </button>
               ))}
             </div>
@@ -205,21 +217,21 @@ export function Bench({
       )}
       <div className="controls">
         <select
-          aria-label="轮数"
+          aria-label={t("轮数")}
           value={rounds}
           disabled={testing}
           onChange={(e) => repeat(Number(e.target.value))}
         >
-          <option value="1">快速 · 1 轮</option>
-          <option value="3">中位数 · 3 轮</option>
+          <option value="1">{t("快速 · 1 轮")}</option>
+          <option value="3">{t("中位数 · 3 轮")}</option>
         </select>
         <div className="address">
           <span>127.0.0.1 :</span>
           <input
-            aria-label="测速代理端口"
+            aria-label={t("测速代理端口")}
             value={port}
             maxLength={5}
-            placeholder="端口"
+            placeholder={t("端口")}
             disabled={testing}
             onChange={(e) => setPort(e.target.value)}
           />
@@ -232,7 +244,7 @@ export function Bench({
             }}
           >
             <Square />
-            停止测速
+            {t("停止测速")}
           </button>
         ) : (
           <button
@@ -241,34 +253,46 @@ export function Bench({
             disabled={scanning || !validPort(port) || !cases.length}
           >
             <Play />
-            开始对照测速
+            {t("开始对照测速")}
           </button>
         )}
       </div>
       <p>
         {upgrade
-          ? `Claude Code 2.1.357 → 2.1.358 · 独立准备旧版，换空缓存后只计升级耗时。${rounds} 轮共 ${rounds * cases.length * 2} 次准备和同样次数的升级，可能超过 1 GB。禁用脚本，不改本机 CLI。`
+          ? t(
+              "Claude Code 2.1.357 → 2.1.358 · 独立准备旧版，换空缓存后只计升级耗时。{rounds} 轮共 {count} 次准备和同样次数的升级，可能超过 1 GB。禁用脚本，不改本机 CLI。",
+              { rounds, count: rounds * cases.length * 2 },
+            )
           : paired
-            ? `npm 隔离冷安装 · 每轮下载四份依赖，${rounds} 轮共 ${rounds * 4} 次，可能超过 1 GB。禁用脚本，不更新本机 CLI。`
-            : desc[visible[0][1]]}
+            ? t(
+                "npm 隔离冷安装 · 每轮下载四份依赖，{rounds} 轮共 {count} 次，可能超过 1 GB。禁用脚本，不更新本机 CLI。",
+                { rounds, count: rounds * 4 },
+              )
+            : t(desc[visible[0][1]])}
       </p>
       {npm && (
         <div className="labEvidence">
           <span>
             {npmSource
-              ? `上次扫描 · 用户默认源：${new URL(npmSource).hostname}`
-              : "当前源不可用：需在用户 .npmrc 明确指定受支持的公共源，且无作用域、覆盖或受保护项。"}
+              ? t("上次扫描 · 用户默认源：{host}", {
+                  host: new URL(npmSource).hostname,
+                })
+              : t(
+                  "当前源不可用：需在用户 .npmrc 明确指定受支持的公共源，且无作用域、覆盖或受保护项。",
+                )}
             {cases.length
-              ? " · 限 Node 22.22.3 / npm 10.9.8，跨站下载会被阻止。按参数分组，不复现项目配置，不证明首跳或 Clash 出站。"
-              : " 请重新扫描或手动选择基准。"}
+              ? t(
+                  " · 限 Node 22.22.3 / npm 10.9.8，跨站下载会被阻止。按参数分组，不复现项目配置，不证明首跳或 Clash 出站。",
+                )
+              : t(" 请重新扫描或手动选择基准。")}
           </span>
           {paired && (
             <b role="status">
               {testing
-                ? "正在对照…"
+                ? t("正在对照…")
                 : batch
                   ? matrix(series, batch.rounds)
-                  : "单轮仅供参考，3 轮均成功且产物一致才排名。"}
+                  : t("单轮仅供参考，3 轮均成功且产物一致才排名。")}
             </b>
           )}
         </div>
@@ -290,12 +314,12 @@ export function Bench({
               {registry && (
                 <small>
                   {registry.includes("npmmirror")
-                    ? "npmmirror 镜像"
-                    : "npm 官方源"}
-                  {npmSource === registry ? " · 与用户默认源一致" : ""}
+                    ? t("npmmirror 镜像")
+                    : t("npm 官方源")}
+                  {npmSource === registry ? t(" · 与用户默认源一致") : ""}
                 </small>
               )}
-              <strong>{active ? "测试中" : verdict}</strong>
+              <strong>{active ? t("测试中") : verdict}</strong>
             </h2>
             {(["direct", "proxy"] as const).map((mode, i) => {
               const data = pair?.[mode] ?? [];
@@ -303,19 +327,23 @@ export function Bench({
               const live = current === id + mode;
               return (
                 <div key={mode} className={"series " + mode}>
-                  <b>{i ? "代理参数" : "直连参数"}</b>
+                  <b>{i ? t("代理参数") : t("直连参数")}</b>
                   <div>
                     <div className={"track " + (live ? "running" : "")}>
                       <div style={{ width: `${((s.ms ?? 0) / max) * 100}%` }} />
                     </div>
                     <small>
                       {live
-                        ? `第 ${data.length + 1} 轮 · 正在请求…`
+                        ? t("第 {round} 轮 · 正在请求…", {
+                            round: data.length + 1,
+                          })
                         : !data.length
-                          ? "等待测试"
+                          ? t("等待测试")
                           : data
                               .map((x) =>
-                                typeof x === "string" ? x : seconds(x.ms),
+                                typeof x === "string"
+                                  ? failure(x)
+                                  : seconds(x.ms),
                               )
                               .join("  /  ")}
                     </small>
@@ -324,10 +352,10 @@ export function Bench({
                     {s.ms ? seconds(s.ms) : "—"}
                     <small>
                       {pair
-                        ? `${s.success}/${pair.rounds} 成功${pair.rounds === 3 && s.success === 3 ? " · 中位数" : ""}`
+                        ? `${s.success}/${pair.rounds} ${t("成功")}${pair.rounds === 3 && s.success === 3 ? t(" · 中位数") : ""}`
                         : upgrade
-                          ? "升级耗时"
-                          : "总耗时"}
+                          ? t("升级耗时")
+                          : t("总耗时")}
                     </small>
                   </div>
                 </div>
@@ -335,14 +363,14 @@ export function Bench({
             })}
             {pair && (
               <div className="record">
-                {pair.stamp} · :{pair.port} · {pair.rounds} 轮 ·{" "}
+                {pair.stamp} · :{pair.port} · {pair.rounds} {t("轮 ·")}{" "}
                 {tool === "conda" && b.verified && b.success === pair.rounds
-                  ? "代理组对端与指定端口一致，直连组首跳未知"
-                  : "按参数分组，首跳未知"}
-                {" · Clash 出站未知"}
+                  ? t("代理组对端与指定端口一致，直连组首跳未知")
+                  : t("按参数分组，首跳未知")}
+                {t(" · Clash 出站未知")}
                 {!testing && (
                   <button className="plain" onClick={() => settings(tool)}>
-                    查看代理规则
+                    {t("查看代理规则")}
                     <ArrowRight />
                   </button>
                 )}
@@ -350,17 +378,18 @@ export function Bench({
             )}
             {pair && (
               <details>
-                <summary>每轮详情</summary>
+                <summary>{t("每轮详情")}</summary>
                 {(["direct", "proxy"] as const).flatMap((mode) =>
                   pair[mode].map((x, i) => (
                     <p key={mode + i}>
-                      {i + 1} · {mode === "proxy" ? "代理参数" : "直连参数"} ·{" "}
+                      {i + 1} ·{" "}
+                      {mode === "proxy" ? t("代理参数") : t("直连参数")} ·{" "}
                       {typeof x !== "string" &&
                         x.start &&
                         x.setup_ms !== undefined &&
                         `准备 ${seconds(x.setup_ms)} · ${shortId(x.start)} → 升级 `}
                       {typeof x === "string"
-                        ? x
+                        ? failure(x)
                         : `${seconds(x.ms)} · ${shortId(x.commit)} ${x.bytes ? ` · ${(x.bytes / 1048576).toFixed(2)} MiB · ${(((x.bytes / 1048576) * 1000) / x.ms).toFixed(2)} MiB/s` : ""}`}
                     </p>
                   )),
@@ -372,13 +401,14 @@ export function Bench({
       })}
       <p className="help">
         <Clock3 />
-        条形越短越快。每轮交替顺序，每阶段上限 120 秒。仅按参数分组，Clash
-        出站未知。单轮仅供参考；三轮成功、起点与产物一致才比较。
+        {t(
+          "条形越短越快。每轮交替顺序，每阶段上限 120 秒。仅按参数分组，Clash 出站未知。单轮仅供参考；三轮成功、起点与产物一致才比较。",
+        )}
       </p>
       {Object.keys(results).length > 0 && !testing && (
         <button className="plain clear" onClick={() => update({})}>
           <Trash2 />
-          清空本次记录
+          {t("清空本次记录")}
         </button>
       )}
       <BenchmarkHistory store={history} />

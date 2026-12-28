@@ -1,5 +1,7 @@
+import { editorFailure, type Message, type Translate } from "./i18n";
+import { LanguagePicker, LanguageProvider, useText } from "./Language";
 import { npmPreviewHint } from "./npmPreview";
-import { refreshResult, type WriteReport } from "./evidence";
+import { refreshResult } from "./evidence.ts";
 import { version } from "../package.json";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -62,7 +64,7 @@ const modes = {
   cargo:
     "Cargo 用户 config.toml · http.proxy 影响所有源。项目配置或环境变量可能优先",
   clash: "当前订阅前置规则 · 仅新增精确域名，不修改订阅下载文件",
-};
+} as const;
 const native = ["git", "npm", "pip", "conda", "cargo", "yarn"] as const;
 const files = {
   git: ".gitconfig",
@@ -97,15 +99,16 @@ const pages = [
   ["audit", "配置检查", ShieldCheck],
   ["history", "变更记录", History],
 ] as const;
+type WriteReport = { matched: boolean; message: Message };
 type Page = (typeof pages)[number][0];
 type Edit = { tool: Tool; key: string; value?: string };
-function text(v: string | null, tool: Tool) {
+function text(t: Translate, v: string | null, tool: Tool) {
   return v === null
-    ? "未设置 · 继承"
+    ? t("未设置 · 继承")
     : v === ""
       ? tool === "git"
-        ? "禁用 Git 代理（空值）"
-        : "空值"
+        ? t("禁用 Git 代理（空值）")
+        : t("空值")
       : v;
 }
 function Dialog({
@@ -115,6 +118,7 @@ function Dialog({
   children: React.ReactNode;
   close: () => void;
 }) {
+  const t = useText();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -127,7 +131,7 @@ function Dialog({
         close();
       }}
     >
-      <button className="plain close" onClick={close} aria-label="关闭">
+      <button className="plain close" onClick={close} aria-label={t("关闭")}>
         <X />
       </button>
       {children}
@@ -147,6 +151,7 @@ function Editor({
   close: () => void;
   done: (s: WriteReport) => void;
 }) {
+  const t = useText();
   const { tool } = edit;
   const [host, setHost] = useState(edit.key);
   const [mode, setMode] = useState(
@@ -217,11 +222,11 @@ function Editor({
           !exclude &&
           !validPort(p)
         )
-          throw "端口必须在 1 到 65535 之间";
+          return error(t("端口必须在 1 到 65535 之间"));
         setDiff(await api.preview(tool, key, value, data.rev));
       }
     } catch (e) {
-      error(String(e));
+      error(t(editorFailure(e, !!diff)));
       setDiff(undefined);
     } finally {
       setBusy(false);
@@ -235,21 +240,33 @@ function Editor({
     >
       <h2>
         {diff
-          ? "确认写入"
+          ? t("确认写入")
           : clash
-            ? "添加 Clash 前置规则"
-            : `配置 ${names[tool]}`}
+            ? t("添加 Clash 前置规则")
+            : t("配置 {tool}", { tool: names[tool] })}
       </h2>
-      <p>{hint ? `用户级 .npmrc · 项目可覆盖。上次扫描：${hint}` : modes[tool]}</p>
+      <p>
+        {hint
+          ? t("用户级 .npmrc · 项目可覆盖。上次扫描：{hint}", { hint })
+          : t(modes[tool])}
+      </p>
       {sourceAction && (
         <div className="callout">
           {tool === "pip"
-            ? "只改用户 pip.ini 的 global.index-url，可能影响 install、download 等命令。不会更改证书或代理。"
+            ? t(
+                "只改用户 pip.ini 的 global.index-url，可能影响 install、download 等命令。不会更改证书或代理。",
+              )
             : tool === "conda"
-              ? "只替换 .condarc 中唯一的 main 地址，不展开 defaults，不改代理或排序。请确认镜像可信度和同步状态。"
+              ? t(
+                  "只替换 .condarc 中唯一的 main 地址，不展开 defaults，不改代理或排序。请确认镜像可信度和同步状态。",
+                )
               : key === "registry"
-                ? "只改用户 .npmrc 默认 registry。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。"
-                : "只追加 noproxy，镜像域名及其子域可绕过本地代理，不改变 registry。"}
+                ? t(
+                    "只改用户 .npmrc 默认 registry。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。",
+                  )
+                : t(
+                    "只追加 noproxy，镜像域名及其子域可绕过本地代理，不改变 registry。",
+                  )}
         </div>
       )}
       {diff ? (
@@ -257,20 +274,25 @@ function Editor({
           <h3>{diff.label}</h3>
           {tool === "git" && (
             <p>
-              仅修改 {key} 的 HTTPS 代理项，其他域名、通用代理和 SSH 配置不变。
+              {t(
+                "仅修改 {key} 的 HTTPS 代理项，其他域名、通用代理和 SSH 配置不变。",
+                { key },
+              )}
             </p>
           )}
           {tool === "npm" && !sourceAction && (
             <p>
-              仅修改用户 .npmrc 的 {key}，不改变 registry
-              或其他代理项。共用该文件的工具也可能受影响。
+              {t(
+                "仅修改用户 .npmrc 的 {key}，不改变 registry 或其他代理项。共用该文件的工具也可能受影响。",
+                { key },
+              )}
             </p>
           )}
           <code>{diff.file}</code>
           <pre className="diff">
-            − {text(diff.from, tool)}
+            − {text(t, diff.from, tool)}
             <br />
-            <strong>+ {text(diff.to, tool)}</strong>
+            <strong>+ {text(t, diff.to, tool)}</strong>
             {exclude && diff.to?.startsWith("自定义排除列表") && (
               <>
                 <br />
@@ -279,14 +301,16 @@ function Editor({
             )}
           </pre>
           <p>
-            本次会修改原配置文件。可在本次运行期间撤销，关闭软件后不保留备份。
+            {t(
+              "本次会修改原配置文件。可在本次运行期间撤销，关闭软件后不保留备份。",
+            )}
           </p>
         </>
       ) : (
         <>
           <fieldset disabled={busy} style={{ display: "contents" }}>
             <label>
-              {tool === "git" || clash ? "精确域名" : "配置项"}
+              {tool === "git" || clash ? t("精确域名") : t("配置项")}
               <input
                 placeholder="example.com"
                 value={
@@ -307,29 +331,33 @@ function Editor({
             {sourceAction ? (
               <p>
                 {tool === "pip"
-                  ? "在 PyPI 与清华镜像之间切换。请先确认团队允许使用该索引。"
+                  ? t(
+                      "在 PyPI 与清华镜像之间切换。请先确认团队允许使用该索引。",
+                    )
                   : tool === "conda"
-                    ? "在官方 main 与清华镜像之间切换。仅修改用户文件。"
+                    ? t("在官方 main 与清华镜像之间切换。仅修改用户文件。")
                     : key === "registry"
-                      ? "在 npm 官方源与 npmmirror 之间切换。预览会显示具体地址。"
-                      : "保留既有排除项，追加 registry.npmmirror.com。"}
+                      ? t(
+                          "在 npm 官方源与 npmmirror 之间切换。预览会显示具体地址。",
+                        )
+                      : t("保留既有排除项，追加 registry.npmmirror.com。")}
               </p>
             ) : clash ? (
               <>
                 <label>
-                  出站策略
+                  {t("出站策略")}
                   <select
                     value={group}
                     onChange={(e) => setGroup(e.target.value)}
                   >
-                    <option value="">选择当前订阅中的策略组</option>
+                    <option value="">{t("选择当前订阅中的策略组")}</option>
                     {data.info.groups.map((g) => (
                       <option key={g}>{g}</option>
                     ))}
                   </select>
                 </label>
                 <p>
-                  快选：
+                  {t("快选：")}
                   {data.info.groups.slice(0, 3).map((g) => (
                     <button
                       key={g}
@@ -341,8 +369,9 @@ function Editor({
                   ))}
                 </p>
                 <p>
-                  运行配置中首条相关域名规则：{hit || "未找到"}
-                  。不包含规则集、进程、IP 等动态匹配。
+                  {t("运行配置中首条相关域名规则：")}
+                  {hit || t("未找到")}
+                  {t("。不包含规则集、进程、IP 等动态匹配。")}
                 </p>
                 <code>
                   DOMAIN,{key},{group || "…"}
@@ -351,24 +380,26 @@ function Editor({
             ) : (
               <>
                 <label>
-                  应用策略
+                  {t("应用策略")}
                   <select
                     value={mode}
                     onChange={(e) => setMode(e.target.value)}
                   >
                     <option value="proxy">
-                      {exclude ? "排除列表" : "使用本地代理"}
+                      {exclude ? t("排除列表") : t("使用本地代理")}
                     </option>
                     {tool === "git" && (
-                      <option value="direct">禁用 Git 代理（空值）</option>
+                      <option value="direct">
+                        {t("禁用 Git 代理（空值）")}
+                      </option>
                     )}
-                    <option value="inherit">继承 · 移除此项</option>
+                    <option value="inherit">{t("继承 · 移除此项")}</option>
                   </select>
                 </label>
                 {mode === "proxy" &&
                   (exclude ? (
                     <label>
-                      域名或地址，用逗号隔开
+                      {t("域名或地址，用逗号隔开")}
                       <input
                         value={list}
                         onChange={(e) => setList(e.target.value)}
@@ -376,7 +407,7 @@ function Editor({
                     </label>
                   ) : (
                     <label>
-                      HTTP 代理端口 · 127.0.0.1
+                      {t("HTTP 代理端口 · 127.0.0.1")}
                       <input
                         value={p}
                         inputMode="numeric"
@@ -391,20 +422,27 @@ function Editor({
       )}
       {clash && (
         <div className="callout">
-          插入当前订阅前置规则首位，可能覆盖其他应用的出站策略。建议先退出
-          Clash，写入后重启核对。
+          {t(
+            "插入当前订阅前置规则首位，可能覆盖其他应用的出站策略。建议先退出 Clash，写入后重启核对。",
+          )}
         </div>
       )}
       {tool === "git" && (
         <div className="callout">
-          含条件引用时不写入。仓库、环境变量和 URL
-          重写仍可能影响结果；空值不证明实际直连。
+          {t(
+            "含条件引用时不写入。仓库、环境变量和 URL 重写仍可能影响结果；空值不证明实际直连。",
+          )}
         </div>
       )}
       {tool !== "git" && !clash && !sourceAction && (
         <div className="callout">
-          这是工具级配置，不仅限于官方源。请先核对私有源和环境变量。
-          {data.env.length > 0 && <p>检测到：{data.env.join(" · ")}</p>}
+          {t("这是工具级配置，不仅限于官方源。请先核对私有源和环境变量。")}
+          {data.env.length > 0 && (
+            <p>
+              {t("检测到：")}
+              {data.env.join(" · ")}
+            </p>
+          )}
         </div>
       )}
       {err && (
@@ -417,10 +455,10 @@ function Editor({
           disabled={busy}
           onClick={() => (diff ? setDiff(undefined) : close())}
         >
-          {diff ? "返回编辑" : "取消"}
+          {diff ? t("返回编辑") : t("取消")}
         </button>
         <button className="primary" disabled={busy} onClick={action}>
-          {diff ? "确认写入" : "预览变更"}
+          {diff ? t("确认写入") : t("预览变更")}
           <ArrowRight />
         </button>
       </footer>
@@ -428,6 +466,7 @@ function Editor({
   );
 }
 function App() {
+  const t = useText();
   const [data, set] = useState<Snapshot>();
   const [page, go] = useState<Page>("rules");
   const [tool, tab] = useState<Native>("git");
@@ -435,8 +474,8 @@ function App() {
   const [target, choose] = useState("all");
   const [q, search] = useState("");
   const [edit, setEdit] = useState<Edit>();
-  const [warning, warn] = useState("");
-  const [message, notice] = useState("");
+  const [warning, warn] = useState<Message[]>([]);
+  const [message, notice] = useState<Message | "">("");
   const [undo, confirm] = useState(false);
   const [port, changePort] = useState("");
   const [loading, load] = useState(false);
@@ -453,7 +492,11 @@ function App() {
     } catch (e) {
       set(undefined);
       notice("");
-      warn(String(e));
+      warn([
+        e === "配置已变化，复核结果失效，请重新扫描。"
+          ? e
+          : "复核失败，请重新扫描。",
+      ]);
     } finally {
       activity.end("verify");
       setChecking(false);
@@ -490,12 +533,22 @@ function App() {
       const result = await refreshResult(api.scan, report);
       set(result.data);
       if (result.data) changePort(String(result.data.info.port || ""));
-      notice(result.message);
-      warn(result.warning);
+      notice(result.message && report ? report.message : "");
+      const issues: Message[] = [];
+      if (result.warning && report) issues.push(report.message);
+      if (!result.data)
+        issues.push(
+          "扫描失败，旧快照已停用。请在 Windows 桌面应用中重新扫描。",
+        );
+      warn(issues);
     } catch (e) {
       set(undefined);
       notice("");
-      warn(String(e));
+      warn([
+        e === "配置已在外部变更，已阻止覆盖。请重新扫描。"
+          ? e
+          : "撤销失败，请核对文件并重新扫描。",
+      ]);
     } finally {
       activity.end("scan");
       load(false);
@@ -506,8 +559,8 @@ function App() {
   }, []);
   useEffect(() => {
     if (message && data) {
-      const t = setTimeout(() => notice(""), 6500);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => notice(""), 6500);
+      return () => clearTimeout(timer);
     }
   }, [message, data]);
   const nav = (p: Page) => {
@@ -553,11 +606,12 @@ function App() {
           {pages.map(([id, label, Icon]) => (
             <button
               key={id}
+              aria-current={page === id ? "page" : undefined}
               className={page === id ? "selected" : ""}
               onClick={() => nav(id)}
             >
               <Icon />
-              {label}
+              {t(label)}
               {id === "bench" && testing && <i />}
             </button>
           ))}
@@ -567,20 +621,21 @@ function App() {
             <i className={info?.online ? "" : "off"} />
             Clash Verge Rev
           </div>
-          <p>{info?.port ? `127.0.0.1:${info.port}` : "未检测到端口"}</p>
+          <p>{info?.port ? `127.0.0.1:${info.port}` : t("未检测到端口")}</p>
         </div>
+        <LanguagePicker />
         <small>{`v${version}`} &nbsp; / &nbsp; Windows</small>
       </aside>
       <main>
         <header>
-          <h1>{title}</h1>
+          <h1>{t(title)}</h1>
           <div className="actions">
             <button
               disabled={loading || testing || checking}
               onClick={() => scan()}
             >
               <RefreshCw className={loading ? "rotate" : ""} />
-              重新扫描
+              {t("重新扫描")}
             </button>
             {(page === "sync" || (page === "rules" && tool === "git")) && (
               <button
@@ -589,27 +644,33 @@ function App() {
                 onClick={() => open({ tool: selected, key: "" })}
               >
                 <Plus />
-                添加规则
+                {t("添加规则")}
               </button>
             )}
           </div>
         </header>
-        {warning && (
+        {warning.length > 0 && (
           <p className="warn" role="alert">
-            {warning}
+            {warning.map((key) => t(key)).join(" ")}
           </p>
         )}
         {message && (
           <div className="toast" role="status">
-            {message}
-            <button className="plain" onClick={() => notice("")}>
+            {t(message)}
+            <button
+              className="plain"
+              aria-label={t("关闭")}
+              onClick={() => notice("")}
+            >
               <X />
             </button>
           </div>
         )}
         {!data ? (
           <p>
-            {loading ? "读取本机配置中…" : "请点击右上角的“重新扫描”后再操作。"}
+            {loading
+              ? t("读取本机配置中…")
+              : t("请点击右上角的“重新扫描”后再操作。")}
           </p>
         ) : (
           <>
@@ -619,21 +680,31 @@ function App() {
                   <div>
                     <h2>
                       <Network />
-                      {page === "sync" ? "当前订阅 · 前置规则" : "本地代理入口"}
+                      {page === "sync"
+                        ? t("当前订阅 · 前置规则")
+                        : t("本地代理入口")}
                     </h2>
                     <p>
                       {page === "sync"
-                        ? `运行文件 ${data.info.count.toLocaleString()} 条规则 · ${info?.mode || "未知"} 模式 · 仅展示可识别的前置域名规则`
-                        : "用于新规则、临时终端和测速，不修改 Windows 系统代理。"}
+                        ? t(
+                            "运行文件 {count} 条规则 · {mode} 模式 · 仅展示可识别的前置域名规则",
+                            {
+                              count: data.info.count.toLocaleString(),
+                              mode: info?.mode || t("未知"),
+                            },
+                          )
+                        : t(
+                            "用于新规则、临时终端和测速，不修改 Windows 系统代理。",
+                          )}
                     </p>
                   </div>
                   <div className="address">
                     <span>127.0.0.1 :</span>
                     <input
-                      aria-label="本地代理端口"
+                      aria-label={t("本地代理端口")}
                       disabled={testing}
                       value={port}
-                      placeholder="端口"
+                      placeholder={t("端口")}
                       maxLength={5}
                       onChange={(e) => changePort(e.target.value)}
                     />
@@ -645,14 +716,14 @@ function App() {
                       }
                     >
                       {info?.online && port === String(info.port)
-                        ? "已监听"
-                        : "未验证"}
+                        ? t("已监听")
+                        : t("未验证")}
                     </span>
                   </div>
                 </div>
                 {page === "sync" && linked.length > 0 && (
                   <div className="links">
-                    <b>从 Git 添加到 Clash</b>
+                    <b>{t("从 Git 添加到 Clash")}</b>
                     {linked.map((r) => (
                       <button
                         key={r.key}
@@ -682,14 +753,17 @@ function App() {
                       ))}
                     </div>
                   ) : (
-                    <h2>前置规则 · {raw.length}</h2>
+                    <h2>
+                      {t("前置规则 ·")} {raw.length}
+                    </h2>
                   )}
                   <label className="search">
                     <Search />
                     <input
                       value={q}
                       onChange={(e) => search(e.target.value)}
-                      placeholder="搜索域名或配置项"
+                      aria-label={t("搜索域名或配置项")}
+                      placeholder={t("搜索域名或配置项")}
                     />
                   </label>
                 </div>
@@ -699,12 +773,12 @@ function App() {
                 {(!data[selected].error || raw.length > 0) && (
                   <div className="table">
                     <div className="tr head">
-                      <span>{isPackage ? "配置项" : "目标域名"}</span>
+                      <span>{isPackage ? t("配置项") : t("目标域名")}</span>
                       <span>
-                        {selected === "clash" ? "出站策略" : "当前配置"}
+                        {selected === "clash" ? t("出站策略") : t("当前配置")}
                       </span>
-                      <span>来源</span>
-                      <span>操作</span>
+                      <span>{t("来源")}</span>
+                      <span>{t("操作")}</span>
                     </div>
                     {rows.map(({ key, value, editable }, i) => (
                       <div className="tr" key={i}>
@@ -718,10 +792,10 @@ function App() {
                           )}
                           <b>
                             {key === "*"
-                              ? "默认代理"
+                              ? t("默认代理")
                               : key
                                   .replace("DOMAIN-SUFFIX:", "*.")
-                                  .replace("DOMAIN-KEYWORD:", "关键词 · ")}
+                                  .replace("DOMAIN-KEYWORD:", t("关键词 · "))}
                           </b>
                         </div>
                         <span
@@ -735,18 +809,18 @@ function App() {
                           }
                         >
                           {value === undefined
-                            ? "继承默认"
+                            ? t("继承默认")
                             : value === ""
                               ? selected === "git"
-                                ? "禁用 Git 代理"
-                                : "空值"
+                                ? t("禁用 Git 代理")
+                                : t("空值")
                               : value}
                         </span>
                         <span className="muted">
                           {value === undefined
-                            ? "未设置"
+                            ? t("未设置")
                             : selected === "clash"
-                              ? "当前订阅"
+                              ? t("当前订阅")
                               : files[tool]}
                         </span>
                         <div className="rowActions">
@@ -758,7 +832,7 @@ function App() {
                               }
                             >
                               <PenLine />
-                              编辑
+                              {t("编辑")}
                             </button>
                           ) : selected === "clash" &&
                             !key.includes(":") &&
@@ -775,51 +849,57 @@ function App() {
                                 })
                               }
                             >
-                              转 Git
+                              {t("转 Git")}
                               <ChevronRight />
                             </button>
                           ) : (
-                            <small>只读</small>
+                            <small>{t("只读")}</small>
                           )}
                           {selected === "git" && editable && value && (
                             <button
                               className="plain"
                               onClick={() => open({ tool: "clash", key })}
                             >
-                              联动
+                              {t("联动")}
                               <ArrowUpRight />
                             </button>
                           )}
                         </div>
                       </div>
                     ))}
-                    {!rows.length && <p className="empty">没有匹配的规则</p>}
+                    {!rows.length && (
+                      <p className="empty">{t("没有匹配的规则")}</p>
+                    )}
                   </div>
                 )}
                 <p className="help">
                   <CircleAlert />
-                  {modes[selected]}。
+                  {t(modes[selected])}
+                  {t("。")}
                   {selected === "git"
-                    ? "未设置的常用域名只作快捷入口。继承不保证直连。"
+                    ? t("未设置的常用域名只作快捷入口。继承不保证直连。")
                     : selected === "clash"
-                      ? "保存后需在客户端重载核对，不代表已命中。"
+                      ? t("保存后需在客户端重载核对，不代表已命中。")
                       : ""}
                 </p>
                 {page === "rules" && overrides.length > 0 && (
                   <div className="callout">
-                    检测到 {overrides.join("、")}，当前环境的设置可能覆盖文件。
+                    {t("检测到 {keys}，当前环境的设置可能覆盖文件。", {
+                      keys: overrides.join(t("、")),
+                    })}
                   </div>
                 )}
                 {selected === "pip" &&
                   raw.some((x) => x.key !== "global.proxy") && (
                     <div className="callout">
-                      已配置 pip 子命令代理。修改 global.proxy 不会替换 install
-                      或 download 的专项设置。
+                      {t(
+                        "已配置 pip 子命令代理。修改 global.proxy 不会替换 install 或 download 的专项设置。",
+                      )}
                     </div>
                   )}
                 {isPackage && (
                   <div className="links">
-                    <b>常用源 · 添加到 Clash</b>
+                    <b>{t("常用源 · 添加到 Clash")}</b>
                     {hosts[selected].map((h) => (
                       <button
                         key={h}
@@ -861,18 +941,18 @@ function App() {
                     <div>
                       <b>
                         {tool === "cargo" || tool === "yarn"
-                          ? "只给这次构建使用代理？"
-                          : "直连和代理，哪条更快？"}
+                          ? t("只给这次构建使用代理？")
+                          : t("直连和代理，哪条更快？")}
                       </b>
                       <p>
                         {
                           {
-                            git: "GitHub / GitLab 浅克隆对照",
-                            npm: "隔离安装 Claude Code、Codex 或 Gemini CLI",
-                            pip: "对比 NumPy wheel 下载耗时",
-                            conda: "对比官方 win-64 索引下载耗时",
-                            cargo: "打开临时终端，不改 Cargo 配置",
-                            yarn: "打开临时终端，不改 Yarn 配置",
+                            git: t("GitHub / GitLab 浅克隆对照"),
+                            npm: t("隔离安装 Claude Code、Codex 或 Gemini CLI"),
+                            pip: t("对比 NumPy wheel 下载耗时"),
+                            conda: t("对比官方 win-64 索引下载耗时"),
+                            cargo: t("打开临时终端，不改 Cargo 配置"),
+                            yarn: t("打开临时终端，不改 Yarn 配置"),
                           }[tool]
                         }
                       </p>
@@ -936,19 +1016,23 @@ function App() {
                   busy={checking}
                   disabled={loading || testing}
                 />
-                <h2>配置来源</h2>
+                <h2>{t("配置来源")}</h2>
                 <p>
-                  只读检查当前进程与用户级文件。未扫描项目、系统级
-                  Git、命令行参数或 SSH。
+                  {t(
+                    "只读检查当前进程与用户级文件。未扫描项目、系统级 Git、命令行参数或 SSH。",
+                  )}
                 </p>
-                {([...native, "clash"] as const).map((t) => (
-                  <article key={t}>
+                {([...native, "clash"] as const).map((id) => (
+                  <article key={id}>
                     <FileCode2 />
                     <div>
-                      <b>{names[t]}</b>
+                      <b>{id === "clash" ? t("Clash 规则") : names[id]}</b>
                       <p>
-                        {data[t].error ||
-                          `${data[t].rows.length} 条已识别 · ${modes[t]}`}
+                        {data[id].error ||
+                          t("{count} 条已识别 · {scope}", {
+                            count: data[id].rows.length,
+                            scope: t(modes[id]),
+                          })}
                       </p>
                     </div>
                   </article>
@@ -956,28 +1040,31 @@ function App() {
                 <article>
                   <SquareTerminal />
                   <div>
-                    <b>{data.git_version || "未找到 Git"}</b>
+                    <b>{data.git_version || t("未找到 Git")}</b>
                     <p>{data.git_context}</p>
                   </div>
                 </article>
                 <article>
                   <Server />
                   <div>
-                    <b>当前进程代理变量</b>
-                    <p>{data.env.join(" · ") || "未检测到常用代理变量"}</p>
+                    <b>{t("当前进程代理变量")}</b>
+                    <p>{data.env.join(" · ") || t("未检测到常用代理变量")}</p>
                   </div>
                 </article>
                 <p className="callout">
-                  同一项可能被多处配置覆盖。重复键、含账号或不支持的值将拒绝写入。外部编辑后请重新扫描。
+                  {t(
+                    "同一项可能被多处配置覆盖。重复键、含账号或不支持的值将拒绝写入。外部编辑后请重新扫描。",
+                  )}
                 </p>
               </section>
             )}
             {page === "history" && (
               <section>
-                <h2>本次运行</h2>
+                <h2>{t("本次运行")}</h2>
                 <p>
-                  按时间倒序保存最近 20
-                  次写入，只能依次撤销。退出软件后内存备份清空，原生配置继续生效。
+                  {t(
+                    "按时间倒序保存最近 20 次写入，只能依次撤销。退出软件后内存备份清空，原生配置继续生效。",
+                  )}
                 </p>
                 {data.history.map((h, i) => (
                   <article key={i}>
@@ -989,13 +1076,13 @@ function App() {
                         onClick={() => confirm(true)}
                       >
                         <Undo2 />
-                        撤销
+                        {t("撤销")}
                       </button>
                     )}
                   </article>
                 ))}
                 {!data.history.length && (
-                  <p className="empty">还没有写入记录</p>
+                  <p className="empty">{t("还没有写入记录")}</p>
                 )}
               </section>
             )}
@@ -1013,13 +1100,17 @@ function App() {
             )}
             {undo && (
               <Dialog close={() => confirm(false)}>
-                <h2>撤销最近一次写入？</h2>
+                <h2>{t("撤销最近一次写入？")}</h2>
                 {data.history[0] === "npm · registry" && (
-                  <p>恢复用户默认源也可能影响共用 .npmrc 的 pnpm、Bun。</p>
+                  <p>
+                    {t("恢复用户默认源也可能影响共用 .npmrc 的 pnpm、Bun。")}
+                  </p>
                 )}
-                <p>{data.history[0]} · 若文件已被外部修改，将拒绝覆盖。</p>
+                <p>
+                  {data.history[0]} {t("· 若文件已被外部修改，将拒绝覆盖。")}
+                </p>
                 <footer>
-                  <button onClick={() => confirm(false)}>取消</button>
+                  <button onClick={() => confirm(false)}>{t("取消")}</button>
                   <button
                     className="primary"
                     onClick={async () => {
@@ -1027,7 +1118,7 @@ function App() {
                       await scan(undefined, data.rev);
                     }}
                   >
-                    确认撤销
+                    {t("确认撤销")}
                   </button>
                 </footer>
               </Dialog>
@@ -1038,4 +1129,8 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <LanguageProvider>
+    <App />
+  </LanguageProvider>,
+);
