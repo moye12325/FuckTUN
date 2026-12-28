@@ -1,0 +1,90 @@
+.benchHistory {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.benchHistory :is(h2, p, ol) {
+  margin: 0;
+}
+.benchHistory p {
+  margin-top: 10px;
+}
+.benchHistory :is(.bhHeader, .bhControls, label) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.benchHistory [role="status"] {
+  color: var(--muted);
+  font-size: 13px;
+}
+.benchHistory [data-warning="true"] {
+  color: #ffbd92;
+}
+.benchHistory .bhControls {
+  margin-top: 14px;
+}
+.benchHistory label {
+  gap: 8px;
+}
+.benchHistory input {
+  accent-color: var(--lime);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.benchHistory .bhClear {
+  margin-inline-start: auto;
+}
+.benchHistory details {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+}
+.benchHistory summary {
+  cursor: pointer;
+  padding-top: 12px;
+  font-weight: 600;
+}
+.benchHistory summary:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+.benchHistory ol {
+  padding: 0;
+  list-style: none;
+}
+.benchHistory li {
+  display: grid;
+  grid-template-columns: 9em 5em minmax(0, 1fr) 5em;
+  align-items: center;
+  gap: 5px 12px;
+  padding-top: 10px;
+  font-size: 13px;
+}
+.benchHistory time {
+  color: var(--muted);
+}
+.benchHistory li > :last-child {
+  text-align: end;
+}
+.benchHistory .bhBar:not(:empty) {
+  background: var(--line);
+  border-radius: 6px;
+}
+.benchHistory .bhBar span {
+  display: block;
+  height: 8px;
+  background: var(--lime);
+  border-radius: inherit;
+}
+@container (width < 470px) {
+  .benchHistory li {
+    grid-template-columns: 1fr auto auto;
+  }
+  .benchHistory .bhBar {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .benchHistory .bhClear {
+    margin-inline-start: 0;
+  }
+}

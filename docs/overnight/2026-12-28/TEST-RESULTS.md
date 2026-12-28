@@ -53,3 +53,11 @@ PR CI `52233446434` 和合并后 Windows CI `52234434106` 成功，合并提交 
 - uv：单一声明提示先失败后通过，隔离版本实测和负控见 `scripts/uv-research/RESULTS.txt`，迁入仓库后再次以受信任工具链执行 14 项通过。未开放生产写入。
 - `node --experimental-strip-types --test scripts/*.test.mjs` 60 通过；`npm.cmd run build`、Rust `cargo test --offline --locked` 104 通过 / 9 忽略、release 构建、隔离 UIA `-SkipPublic` 均通过。桌面包含默认推断、混合共享预览、单一 uv 候选及已有写入撤销。未跑新公网下载。
 - 交叉复核后补回归：2 个 junction、2 个提示反例先红；共用 Mamba 的固定盘与父目录句柄检查后，新 JS/Python 独立文件遇重解析点退回待核对（不是所有主配置均已接入）。补 XDG 别名、上次扫描、项目覆盖、绕行前后提示一致、撤销提醒与 uv 语义/严格字节区分。独立复审通过；Rust 107 通过 / 9 忽略，Node 61 通过，前端构建、release、隔离 UIA 和[实拍](../../images/impact.png)复验通过。研究新增临时 APPDATA/pip/pip.ini 哨兵，每步验证通过，未运行下载。
+
+## 0.4.2 候选 · 本地测速历史
+
+- [约束和数据结构](../../LAB-HISTORY.md)。先用缺失或不一致的产物、未知工具版本及陈旧授权做失败用例，再接入收集器和存储。独立评审指出关闭写入失败后旧票仍能提交、旧窗口可关闭新授权、跨批图表易误读、清空残留标签。三组新增用例先红，修复后复审通过，历史与采集专项 35/35。
+- `node --experimental-strip-types --test scripts/*.test.mjs` 96 通过；`npm.cmd run build`、`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`、`cargo test --offline --locked --manifest-path src-tauri/Cargo.toml` 107 过 / 9 忽略。单独筛选 `config::evidence::replay -- --ignored` 5 过。`cargo build --release --offline --locked --manifest-path src-tauri/Cargo.toml` 通过。
+- UIA 首次出现 Git 专项首个配置检查导航未切页，跟踪确认按钮已可见且可用，仍停在初始页。隔离对照把历史场景已有的 800 ms 启动等待移至共用入口，未重放写入。`pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic` 和分别追加 `-VerifyGit` / `-VerifyTools` / `-VerifyHistory` 全部通过。后者限制子进程 PATH 不带 Node，完整六次失败尝试、区分当前与历史、关闭及清空验证通过。[实拍](../../images/history.png)只用于界面验收，非下载成绩。
+- 未跑公网、控制器、多进程桌面、实时时钟七天或满三轮公网成功。跨窗口、过期、并发、配额、成功中位数与条形比例由合成用例覆盖。未增加公开实验下载预留。
+- 本地 ZIP `FuckTUN-v0.4.2-windows-x64.zip` SHA-256 `4f9bcebb02b1f9d2f5c24863208df29d76142522e99f973a0617cdccd4672df1`。独立解压比对 EXE / WebView2Loader.dll / 使用说明 / MIT LICENSE 后，以 `-Executable` 指向解压副本再次运行上列四项离线桌面脚本，均通过。未重新运行公网取消。

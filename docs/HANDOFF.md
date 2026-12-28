@@ -16,20 +16,22 @@ S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护
 
 [v0.4.1](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1) 随 [#13](https://github.com/moye12325/FuckTUN/pull/13) 合入 `d8947e4` 后已发布；[主线 CI](https://github.com/moye12325/FuckTUN/actions/runs/52234434106)、本地独立解压及两项附件摘要核对通过。见[验收进度](overnight/2026-12-28/MORNING-REPORT.md)。
 
-`feat/evidence` 对应 [#14](https://github.com/moye12325/FuckTUN/issues/14)：Git/npm 用户层声明、写入/撤销字节回读和离线工具子集回放。配置不等于实际首跳或 Clash 出站，保持未知。[#15](https://github.com/moye12325/FuckTUN/pull/15) 首轮独立评审八项修复后复审和离线回归通过，[最新 PR CI](https://github.com/moye12325/FuckTUN/actions/runs/52243369427) 通过后已合入 `6129e53`，尚未打包。[路径证据边界](LAB-PATHS.md)经 [#16](https://github.com/moye12325/FuckTUN/pull/16) 合入 `f5f604d`。
+`feat/evidence` 对应 [#14](https://github.com/moye12325/FuckTUN/issues/14)：Git/npm 用户层声明、写入/撤销字节回读和离线工具子集回放。配置不等于实际首跳或 Clash 出站，保持未知。[#15](https://github.com/moye12325/FuckTUN/pull/15) 首轮独立评审八项修复后复审和离线回归通过，[最新 PR CI](https://github.com/moye12325/FuckTUN/actions/runs/52243369427) 通过后已合入 `6129e53`。[路径证据边界](LAB-PATHS.md)经 [#16](https://github.com/moye12325/FuckTUN/pull/16) 合入 `f5f604d`。
 
-`feat/shared-impact`：[npm 换源影响](V04-JS.md)、[uv 用户文件提示](V04-PYTHON.md)，不开放新写入。专项夹具见 `scripts/{pnpm,uv}-research/README.md`。下一批：默认关闭的本地测速历史，然后独立解压验收。
+`feat/shared-impact`：[npm 换源影响](V04-JS.md)、[uv 用户文件提示](V04-PYTHON.md)，不开放新写入。专项夹具见 `scripts/{pnpm,uv}-research/README.md`。[#17](https://github.com/moye12325/FuckTUN/pull/17) 已合入 `5c7e33c`，主线 CI 通过。
+
+`feat/bench-history`：0.4.2 候选包含上述三批和[本地测速历史](LAB-HISTORY.md)。默认关闭；用 `-SkipPublic -VerifyHistory` 做无 Node 离线负控。打包与 CI 核对见[进度](overnight/2026-12-28/PROGRESS.md)。
 
 `feat/v041-lab` [#11](https://github.com/moye12325/FuckTUN/issues/11)：当前 npm 源保持不变对照、Claude Code 升级模拟和可比性；不要把隔离升级当本机全局升级。未验证出站保持未知。
 
 ## 换窗口或网络中断时
 
-1. 在仓库执行 `git worktree list`、`git status -sb`、`git log -6 --oneline --all`、`git diff --stat`。若主目录只有旧提交，先看 `feat/evidence` 所在工作树。保留未提交修改，不自动 reset/clean。核对已勾选任务与真实代码、测试。
+1. 在仓库执行 `git worktree list`、`git status -sb`、`git log -6 --oneline --all`、`git diff --stat`。若主目录只有旧提交，先看 `feat/bench-history` 所在工作树。保留未提交修改，不自动 reset/clean。核对已勾选任务与真实代码、测试。
 2. 在含 node_modules 和 Rust 缓存的工作树执行以下 PowerShell 命令。缺依赖时记录阻塞，联网后再装；不要为了通过检查关闭 TLS。GNU 环境如需要先把本机 MinGW bin 放在进程 PATH 前面。测试版本固定以 lock 文件为准。
 
 ```powershell
 npm.cmd run build
-node --experimental-strip-types --test scripts/stats.test.mjs scripts/npm-route.test.mjs scripts/capabilities.test.mjs scripts/lab.test.mjs scripts/registry-guard.test.mjs
+node --experimental-strip-types --test scripts/*.test.mjs
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo test --offline --locked --manifest-path src-tauri/Cargo.toml
 # 版本兼容探针需先按 V04-JS.md / V04-PYTHON.md 准备隔离依赖：
@@ -38,9 +40,12 @@ python scripts/python-compat.probe.py -v
 # Go 1.27.5 需自行准备，路径可替换
 python scripts/go-compat.probe.py src-tauri/target/e3/go/bin/go.exe
 python scripts/dotnet-compat.probe.py
-# 桌面验收时另执行（取消前会发起公开 Git 浅克隆）：
+# 桌面离线验收（省略 -SkipPublic 会发起公开 Git 浅克隆）：
 cargo build --locked --release --manifest-path src-tauri/Cargo.toml
-pwsh -NoProfile -File scripts/smoke.ps1
+pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic
+pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -VerifyGit
+pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -VerifyTools
+pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -VerifyHistory
 ```
 
 3. 一次推进一个可复测断点。`--ignored` 可能联网、下载大量依赖，不能混入离线测试。测试配置使用临时 HOME/AppData，不要在真实订阅写入。提交前检查 diff、脱敏、验证记录和任务状态。网络恢复后先核对远端 HEAD、草稿及附件摘要再重试推送或发布。
