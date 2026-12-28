@@ -4,6 +4,7 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 mod files;
+mod git;
 #[cfg(not(test))]
 mod picker;
 #[cfg(test)]
@@ -50,6 +51,8 @@ struct Environment {
     override_config: bool,
     redirected: bool,
     route: bool,
+    #[serde(skip)]
+    git_override: bool,
 }
 impl Environment {
     fn from_keys<'a>(keys: impl IntoIterator<Item = &'a str>) -> Self {
@@ -57,6 +60,7 @@ impl Environment {
         for key in keys {
             match key.to_ascii_lowercase().as_str() {
                 "http_proxy" | "https_proxy" | "all_proxy" | "no_proxy" => env.route = true,
+                k if k.starts_with("git_") || k == "xdg_config_home" => env.git_override = true,
                 "npm_config_userconfig" => env.redirected = true,
                 k if k.starts_with("npm_config_") => env.override_config = true,
                 _ => {}
@@ -66,7 +70,12 @@ impl Environment {
     }
 }
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Report {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    git: Option<git::Report>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    npm_unavailable: bool,
     project: Layer,
     user: Layer,
     environment: Environment,
@@ -126,12 +135,7 @@ fn read_layer(dir: &files::Directory) -> Layer {
 fn npm_home(home: Option<PathBuf>, profile: Option<PathBuf>) -> Option<PathBuf> {
     home.filter(|path| !path.as_os_str().is_empty()).or(profile)
 }
-fn inspect(root: &Path, home: Option<&Path>, environment: Environment) -> Result<Report, Failure> {
-    // npm does not load the user file twice as a project file.
-    if home.is_some_and(|h| root.as_os_str().eq_ignore_ascii_case(h.as_os_str())) {
-        return Err(Failure::Root);
-    }
-    let project_dir = files::Directory::open(root).map_err(|_| Failure::Root)?;
+fn manifest(project_dir: &files::Directory) -> Result<(), Failure> {
     let manifest = project_dir
         .read("package.json")
         .ok()
@@ -142,6 +146,27 @@ fn inspect(root: &Path, home: Option<&Path>, environment: Environment) -> Result
     if package.contains_key("workspaces") {
         return Err(Failure::Workspace);
     }
+    Ok(())
+}
+fn inspect(root: &Path, home: Option<&Path>, environment: Environment) -> Result<Report, Failure> {
+    // npm does not load the user file twice as a project file.
+    if home.is_some_and(|h| root.as_os_str().eq_ignore_ascii_case(h.as_os_str())) {
+        return Err(Failure::Root);
+    }
+    let project_dir = files::Directory::open(root).map_err(|_| Failure::Root)?;
+    let git = git::inspect(root, home, &environment);
+    if let Err(problem) = manifest(&project_dir) {
+        if git.is_none() {
+            return Err(problem);
+        }
+        return Ok(Report {
+            git,
+            npm_unavailable: true,
+            user: Layer::unavailable(Status::Unreadable),
+            project: Layer::unavailable(Status::Unreadable),
+            environment,
+        });
+    }
     let project = read_layer(&project_dir);
     let user = if environment.redirected {
         Layer::unavailable(Status::Redirected)
@@ -151,6 +176,8 @@ fn inspect(root: &Path, home: Option<&Path>, environment: Environment) -> Result
             .unwrap_or_else(|| Layer::unavailable(Status::Unreadable))
     };
     Ok(Report {
+        git,
+        npm_unavailable: false,
         user,
         project,
         environment,

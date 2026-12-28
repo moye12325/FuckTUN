@@ -1,3 +1,5 @@
+import { NpmSummary } from "./NpmSummary";
+import { npmSummary } from "./npmPreview";
 import { useText } from "./Language";
 import { useState } from "react";
 import {
@@ -253,7 +255,16 @@ export function SourceHub({
                 <div className={endpoint ? "hubUrl" : "hubUrl muted"}>
                   {endpoint ?? t("未确认单一公共地址")}
                 </div>
-                <p className={row.bypass ? "warn" : ""}>{row.note}</p>
+                {tool === "npm" && (
+                  <NpmSummary insight={npmSummary(data.sources, data.npm)} />
+                )}
+                {(tool !== "npm" ||
+                  !row.lab_registry ||
+                  !row.switchable ||
+                  (!row.bypass &&
+                    data.npm.rows.some((r) => r.key === "noproxy"))) && (
+                  <p className={row.bypass ? "warn" : ""}>{row.note}</p>
+                )}
                 {data[tool].rows.length > 0 && (
                   <small>
                     {t("用户代理相关项：")}

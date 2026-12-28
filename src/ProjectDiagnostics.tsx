@@ -4,16 +4,20 @@ import { useText } from "./Language";
 import { api } from "./api";
 import {
   compare,
+  npmInsight,
   openProject,
   type ProjectState,
   type ProjectReport,
   type Scenario,
 } from "./project";
 import "./project.css";
+import { GitProject } from "./GitProject";
+import { NpmSummary } from "./NpmSummary";
 
 const errors = {
   root: "请选择本机固定磁盘上的独立目录，避免链接和用户主目录。",
-  manifest: "无法读取有效的 package.json。请检查目录、权限及 64 KiB 大小限制。",
+  manifest:
+    "未识别普通 Git 工作树或独立 npm 项目。请检查目录、权限和 64 KiB 限制。",
   workspace: "暂不支持工作区，请选择独立项目。",
   picker: "无法打开目录选择器，请在 Windows 桌面应用中重试。",
 } as const;
@@ -87,6 +91,7 @@ function Installation({
               </div>
             ))}
           </dl>
+          <NpmSummary insight={npmInsight(result)} />
         </>
       ) : (
         <div className="muted">{t("待读取")}</div>
@@ -149,7 +154,7 @@ function Sources({ report }: { report: ProjectReport }) {
 export function ProjectDiagnostics() {
   const t = useText();
   const [{ busy, failure, report }, setState] = useState<ProjectState>({});
-  const result = report && compare(report);
+  const result = report && !report.npmUnavailable ? compare(report) : undefined;
   const changed =
     result &&
     result.local.source === "project" &&
@@ -161,11 +166,11 @@ export function ProjectDiagnostics() {
         <div>
           <h2>
             <FolderSearch />
-            {t("npm 安装时会用哪个源？")}
+            {t("项目会覆盖用户设置吗？")}
           </h2>
           <p>
             {t(
-              "选择含 package.json 的独立项目根目录。只读本地配置，不运行安装脚本。",
+              "选择普通 Git 工作树或独立 npm 项目根目录。只读，不运行项目命令。",
             )}
           </p>
         </div>
@@ -188,36 +193,52 @@ export function ProjectDiagnostics() {
         </p>
       )}
       <div aria-live="polite" aria-busy={!!busy}>
-        <div className="projectPair">
-          <Installation result={result?.local} />
-          <Installation global result={result?.global} />
-        </div>
-        {changed && (
-          <p className="blue">
-            {t(
-              result.local.httpsProxy === "user" ||
-                result.local.proxy === "user"
-                ? "项目换了源，但仍继承用户层的代理设置。镜像不等于直连。"
-                : "项目覆盖了用户源。两种命令使用不同的配置层，这本身不是冲突。",
-            )}
+        {report?.git && <GitProject git={report.git} />}
+        {report && !report.git && (
+          <p className="muted">
+            {t("未识别可读取的普通 Git 工作树，不能排除 Git 覆盖。")}
           </p>
         )}
-        {report && <Sources report={report} />}
-      </div>
-      <div className="projectScope">
-        <ShieldCheck />
-        <div>
-          <b>{t("npm 10 · 手动快照")}</b>
+        {report?.npmUnavailable ? (
           <p>
-            {t(
-              "仅比较默认源与代理声明。未读 global 文件，不判断实际出站。本进程不代表其他终端。",
+            {t("未读取 npm 层：缺少支持的独立 package.json 或项目属于工作区。")}
+          </p>
+        ) : (
+          <>
+            <div className="projectPair">
+              <Installation result={result?.local} />
+              <Installation global result={result?.global} />
+            </div>
+            {changed && (
+              <p className="blue">
+                {t(
+                  result.local.httpsProxy === "user" ||
+                    result.local.proxy === "user"
+                    ? "项目换了源，但仍继承用户层的代理设置。镜像不等于直连。"
+                    : "项目覆盖了用户源。两种命令使用不同的配置层，这本身不是冲突。",
+                )}
+              </p>
             )}
-          </p>
-          <p>
-            {t("不支持工作区、作用域包或锁文件地址。配置变动后请重新选择。")}
-          </p>
-        </div>
+            {report && <Sources report={report} />}
+          </>
+        )}
       </div>
+      {!report?.npmUnavailable && (
+        <div className="projectScope">
+          <ShieldCheck />
+          <div>
+            <b>{t("npm 10 · 手动快照")}</b>
+            <p>
+              {t(
+                "仅比较默认源与代理声明。未读 global 文件，不判断实际出站。本进程不代表其他终端。",
+              )}
+            </p>
+            <p>
+              {t("不支持工作区、作用域包或锁文件地址。配置变动后请重新选择。")}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

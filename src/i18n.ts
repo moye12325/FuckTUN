@@ -1,4 +1,46 @@
 export const english = {
+  "信息不足，请核对源、代理和环境变量。":
+    "Not enough evidence. Check the registry, proxy and environment.",
+  "有排除声明，请核对是否覆盖实际下载域名。":
+    "Exclusions declared. Check whether they cover the actual download host.",
+  "未见代理声明，不等于网络直连。":
+    "No proxy declared. A direct connection is not guaranteed.",
+  "有代理声明，实际路径未确认。":
+    "Proxy declared. The actual route is unconfirmed.",
+  "镜像与代理并存，可能绕行。先比较同一源，再考虑排除。":
+    "A proxy could slow this mirror down. Compare routes to the same registry before adding exclusions.",
+  显式清空代理: "Explicitly empty",
+  本地代理声明: "Local proxy declared",
+  "origin 声明为 SSH，不套用 HTTPS 规则。":
+    "Origin declares SSH. HTTPS rules do not apply to SSH.",
+  "远程地址或配置无法安全判定。请在本机核对引用、改写及认证。":
+    "Remote or configuration unclear. Check includes, rewrites and authentication locally.",
+  "检测到环境覆盖线索，无法判断最终设置。":
+    "Environment overrides are possible. Effective settings are unknown.",
+  "这两层未声明代理，不代表直连。":
+    "Neither layer declares a proxy. Direct access is not guaranteed.",
+  "项目层未声明该目标或通用代理。请核对其他配置层。":
+    "No site or general proxy declaration in the project. Check other layers.",
+  "项目单独声明了代理规则，其他仓库可能不同。":
+    "Only the project declares proxy rules. Other repositories may differ.",
+  "通用和站点规则范围不同，不能只按文件顺序判断。":
+    "General and site rules differ in scope. File order alone cannot resolve them.",
+  "两层同范围声明不同，请核对项目是否有意覆盖用户设置。":
+    "Declarations differ for the same scope. Check whether the project override is intentional.",
+  "两层都有同类声明，具体地址和实际路径未比对。":
+    "Both layers have similar declarations. Addresses and actual routes were not compared.",
+  "只看现有仓库的 fetch 声明，不代表新 clone。未读系统、XDG 或命令行设置。":
+    "Fetch declarations for this checkout only, not a new clone. System, XDG and CLI settings are not read.",
+  "未识别普通 Git 工作树或独立 npm 项目。请检查目录、权限和 64 KiB 限制。":
+    "No supported Git checkout or standalone npm project found. Check the directory, permissions and 64 KiB limit.",
+  "项目会覆盖用户设置吗？": "Does the project override your settings?",
+  "选择普通 Git 工作树或独立 npm 项目根目录。只读，不运行项目命令。":
+    "Select a regular Git checkout or standalone npm project root. Read-only; no project commands run.",
+  "未识别可读取的普通 Git 工作树，不能排除 Git 覆盖。":
+    "No readable standard Git checkout found. Overrides remain possible.",
+  "未读取 npm 层：缺少支持的独立 package.json 或项目属于工作区。":
+    "npm skipped: missing or unsupported standalone package.json, or a workspace.",
+
   "Git 网络设置": "Git network settings",
   "GitLab 保持不变。此设置适用于当前用户的所有项目。":
     "GitLab stays unchanged. This setting applies across projects for this user.",

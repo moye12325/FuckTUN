@@ -7,7 +7,10 @@ if($VerifyProject -and (!$SkipPublic -or $VerifyTools -or $VerifyGit -or $Verify
 $version=(Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw|ConvertFrom-Json).version
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
-if($VerifyGit -or $VerifyGuided){$env:XDG_CONFIG_HOME=$null}
+if($VerifyGit -or $VerifyGuided -or $VerifyProject){
+ $env:XDG_CONFIG_HOME=$null
+ foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -like 'GIT_*' })){Remove-Item -LiteralPath ('Env:' + $key.Name)}
+}
 $env:GIT_CONFIG_GLOBAL=$null
 foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(GO(ENV|PROXY|PRIVATE|NOPROXY|NOSUMDB|INSECURE|AUTH|SUMDB|FLAGS|VCS|111MODULE)$|MAVEN_|GRADLE_|JAVA_OPTS$|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$|_JAVA_OPTIONS$|PIP_|UV_|PDM_|POETRY_|WIN_PD_OVERRIDE_|CONDA_|MAMBA|NUGET|ARTIFACTS_CREDENTIALPROVIDER_|VSS_NUGET_|RESTORE(SOURCES|CONFIGFILE|ADDITIONALPROJECTSOURCES)$|DOTNET_|PNPM_CONFIG_|BUN_CONFIG_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { Remove-Item -LiteralPath ('Env:' + $key.Name) }
 $env:PIP_CONFIG_FILE=$null
@@ -254,6 +257,7 @@ $img.Dispose()
  Click '重新扫描'; Click '切换默认源'; Save
  $mirror=Get-Content "$fixture/.npmrc" -Raw
  if(!$mirror.Contains($original) -or !$mirror.Contains('registry=https://registry.npmmirror.com/')){throw 'npm source switch'}
+ if(!((AllElements).Current.Name -contains '镜像与代理并存，可能绕行。先比较同一源，再考虑排除。')){throw 'Missing registry and proxy summary'}
  Click '保持当前源测速';Click '模拟升级'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  if(!($labels -match 'npmmirror 镜像') -or ($labels -match 'npm 官方源') -or !($labels -match '2.1.357 → 2.1.358')){throw 'Expected only mirror upgrade'}

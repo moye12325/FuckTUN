@@ -79,3 +79,15 @@
 .projectScope svg {
   color: var(--lime);
 }
+.gitProject p:last-child,
+.projectPair section p:last-child {
+  margin-bottom: 0;
+  flex: 0;
+}
+.gitProject p:last-child {
+  margin-top: 4px;
+}
+.projectView .projectPair section > p:last-child {
+  font-size: 12px;
+  margin-top: 9px;
+}

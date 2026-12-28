@@ -32,9 +32,12 @@ function registryHint(rows: readonly Candidate[]): string {
     npm.layer !== "用户 .npmrc" ||
     npm.switchable !== true ||
     // sources::npm marks a switchable mirror for route review, not a registry conflict.
-    !(publicRow(npm) ||
-      (npm.review === true && npm.bypass === true &&
-       npm.endpoint === "https://registry.npmmirror.com/"))
+    !(
+      publicRow(npm) ||
+      (npm.review === true &&
+        npm.bypass === true &&
+        npm.endpoint === "https://registry.npmmirror.com/")
+    )
   )
     return unknown;
 
@@ -110,4 +113,49 @@ export function npmPreviewHint(
     default:
       return `pnpm、Bun 联动待核对。${limit}`;
   }
+}
+
+// Combine only the explicitly identified user registry with its own declarations.
+// Project diagnostics have a separate snapshot, never a lab authorization.
+export function npmSummary(
+  sources: readonly (Candidate & { lab_registry?: string })[],
+  config: {
+    error: string;
+    rows: { key: string; editable: boolean; value: string }[];
+  },
+) {
+  const matches = sources.filter((s) => s.tool === "npm");
+  const row = matches[0];
+  if (
+    matches.length !== 1 ||
+    row.purpose !== "默认 registry" ||
+    row.layer !== "用户 .npmrc" ||
+    !row.switchable ||
+    row.lab_registry !== row.endpoint ||
+    ![
+      "https://registry.npmjs.org/",
+      "https://registry.npmmirror.com/",
+    ].includes(row.lab_registry) ||
+    row.review !== row.bypass ||
+    config.error
+  )
+    return "unknown";
+  const seen = new Set<string>();
+  for (const item of config.rows) {
+    if (
+      !item.editable ||
+      !item.value ||
+      seen.has(item.key) ||
+      !["proxy", "https-proxy", "noproxy"].includes(item.key)
+    )
+      return "unknown";
+    seen.add(item.key);
+  }
+  const proxy = seen.has("proxy") || seen.has("https-proxy");
+  if (row.bypass)
+    return proxy && row.endpoint === "https://registry.npmmirror.com/"
+      ? "mirrorProxy"
+      : "unknown";
+  if (seen.has("noproxy")) return "checkExclusion";
+  return proxy ? "proxy" : "noProxy";
 }

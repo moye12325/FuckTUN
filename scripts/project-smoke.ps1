@@ -8,6 +8,15 @@ foreach($p in @($a,$b)){
 }
 "registry=https://registry.npmjs.org/`nhttps-proxy=http://127.0.0.1:7890"|Set-Content "$fixture/.npmrc"
 'registry=https://registry.npmmirror.com/'|Set-Content "$a/.npmrc"
+$g=Join-Path $fixture 'git-only'
+$h=Join-Path $fixture 'git-hidden'
+foreach($path in @($g,$h)){
+ New-Item -ItemType Directory -Path "$path/.git" -Force|Out-Null
+ 'ref: refs/heads/canary'|Set-Content "$path/.git/HEAD"
+}
+$origin='[remote "origin"]'
+$origin,' url = https://github.com/test/canary.git','[http "https://github.com/"]',' proxy ='|Set-Content "$g/.git/config"
+$origin,' url = https://canary@private.invalid/private'|Set-Content "$h/.git/config"
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -52,7 +61,7 @@ function CheckPrivate {
  if((AllElements).Current.Name -match 'canary|ft-smoke-|private\.invalid|127\.0\.0\.1:7890'){throw 'Raw value visible in project report'}
 }
 function HashFixture {
- (Get-FileHash -LiteralPath "$fixture/.npmrc","$a/.npmrc","$a/package.json","$b/package.json").Hash -join ':'
+ (Get-FileHash -LiteralPath "$fixture/.npmrc","$a/.npmrc","$a/package.json","$b/package.json","$g/.git/config","$h/.git/config","$g/.git/HEAD","$h/.git/HEAD","$fixture/.gitconfig").Hash -join ':'
 }
 $original=HashFixture
 Click '网络诊断';Click '项目诊断'
@@ -60,7 +69,14 @@ Expect '待读取' 2
 PickFixture '选择项目' $a
 Expect '项目换了源，但仍继承用户层的代理设置。镜像不等于直连。'
 Expect '重新选择并扫描'
+Expect '镜像与代理并存，可能绕行。先比较同一源，再考虑排除。'
 CheckPrivate
+Capture '05-npm'
+PickFixture '重新选择并扫描' $g
+Expect '显式清空代理'; Expect '本地代理声明'; Expect '两层同范围声明不同，请核对项目是否有意覆盖用户设置。'
+Expect 'npm install' 0;CheckPrivate; Capture '06-project'
+PickFixture '重新选择并扫描' $h
+Expect '远程地址或配置无法安全判定。请在本机核对引用、改写及认证。';Expect '显式清空代理' 0;CheckPrivate
 PickFixture '重新选择并扫描' $b
 Expect 'npm 官方源' 3
 Expect 'npmmirror 镜像源' 0
@@ -80,7 +96,7 @@ CheckPrivate
 New-Item -ItemType Directory (Join-Path $fixture 'empty-fixture')|Out-Null
 PickFixture '重新选择并扫描' (Join-Path $fixture 'empty-fixture')
 if([ProjectDialog]::GetLastActivePopup($proc.MainWindowHandle) -ne $proc.MainWindowHandle){throw 'Dialog still open'}
-Expect '无法读取有效的 package.json。请检查目录、权限及 64 KiB 大小限制。'
+Expect '未识别普通 Git 工作树或独立 npm 项目。请检查目录、权限和 64 KiB 限制。'
 Expect '清除结果' 0
 $box=AllElements |Where-Object {$_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox} |Select-Object -First 1
 $expand=$box.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern);$expand.Expand()
@@ -98,4 +114,4 @@ CheckPrivate
 Click 'Developer tools'; Click 'Proxy rules'; Click 'Diagnostics'; Click 'Project diagnostics'
 Expect 'Awaiting selection' 2
 if($original -ne (HashFixture) -or (Test-Path -LiteralPath "$b/.npmrc")){throw 'Fixture changed'}
-'Offline project diagnostics passed (A/B, cancel, clear, protected, invalid, English, hashes)'
+'Offline project diagnostics passed (A/B, Git-only, protected origin, cancel, clear, protected, invalid, English, hashes)'

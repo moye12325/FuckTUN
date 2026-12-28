@@ -159,3 +159,41 @@ test("fresh selections clear previous evidence and only fixed failure labels rea
   }, update);
   assert.deepEqual(state, { failure: "workspace" });
 });
+
+import { npmInsight, gitInsight } from "../src/project.ts";
+test("npm mirror plus proxy is a review prompt; bypass presence never proves a route", () => {
+  const s = compare(input);
+  assert.equal(npmInsight(s.local), "checkExclusion");
+  assert.equal(npmInsight(s.global), "proxy");
+  assert.equal(npmInsight({ ...s.local, bypass: "none" }), "mirrorProxy");
+  assert.equal(
+    npmInsight({ ...s.local, bypass: "none", httpsProxy: "none" }),
+    "noProxy",
+  );
+  for (const key of ["registry", "proxy", "httpsProxy", "bypass"])
+    assert.equal(npmInsight({ ...s.local, [key]: "unknown" }), "unknown");
+});
+test("Git describes origin-specific differences without inferring effective route", () => {
+  const layer = { general: "none", github: "none", gitlab: "none" };
+  const g = {
+    origin: "github",
+    environment: false,
+    user: { ...layer, github: "local" },
+    project: { ...layer, github: "empty" },
+  };
+  assert.equal(gitInsight(g), "different");
+  assert.equal(gitInsight({ ...g, origin: "gitlab" }), "unconfigured");
+  assert.equal(gitInsight({ ...g, origin: "ssh" }), "ssh");
+  assert.equal(gitInsight({ ...g, origin: "unknown" }), "unknown");
+  assert.equal(gitInsight({ ...g, environment: true }), "environment");
+  assert.equal(
+    gitInsight({ ...g, user: { ...layer, github: "unknown" } }),
+    "unknown",
+  );
+  assert.equal(gitInsight({ ...g, project: layer }), "userOnly");
+  assert.equal(
+    gitInsight({ ...g, project: { ...layer, general: "empty" } }),
+    "mixedScopes",
+  );
+  assert.equal(gitInsight({ ...g, project: g.user }), "both");
+});

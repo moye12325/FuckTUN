@@ -136,3 +136,107 @@ fn home_priority_and_same_root_do_not_double_count_user_file() {
     let env = Environment::from_keys(["HTTPS_PROXY"]);
     assert!(env.route && !env.override_config && !env.redirected);
 }
+
+fn checkout(root: &Path, config: &str) {
+    let dot = root.join(".git");
+    fs::create_dir_all(&dot).unwrap();
+    fs::write(dot.join("HEAD"), "ref: refs/heads/private-branch\n").unwrap();
+    fs::write(dot.join("config"), config).unwrap();
+}
+const ORIGIN:&str="[core]\n repositoryformatversion = 0\n bare = false\n[remote \"origin\"]\n url = https://github.com/team/CANARY.git\n fetch = +refs/heads/*:refs/remotes/origin/*\n";
+#[test]
+fn ordinary_git_layers_do_not_leak_or_write() {
+    let (_dir, home, root) = fixture();
+    let config = format!("{ORIGIN}[http \"https://github.com/\"]\n proxy =\n");
+    checkout(&root, &config);
+    fs::write(home.join(".gitconfig"),"[user]\n name=CANARY\n[http]\n proxy=http://127.0.0.1:7890\n[http \"https://gitlab.com/\"]\n proxy=\n").unwrap();
+    let scan = || {
+        serde_json::to_value(inspect(&root, Some(&home), Environment::default()).unwrap()).unwrap()
+    };
+    let report = scan();
+    assert_eq!(
+        report["git"],
+        json!({"origin":"github","project":{"general":"none","github":"empty","gitlab":"none"},"user":{"general":"local","github":"none","gitlab":"empty"},"environment":false})
+    );
+    assert_eq!(report["user"]["registry"], "official");
+    for private in [
+        "CANARY",
+        "private-branch",
+        "team",
+        "127.0.0.1",
+        "7890",
+        "private-project",
+    ] {
+        assert!(!report.to_string().contains(private));
+    }
+    assert_eq!(
+        fs::read_to_string(root.join(".git/config")).unwrap(),
+        config
+    );
+    fs::remove_file(root.join("package.json")).unwrap();
+    assert_eq!(scan()["npmUnavailable"], true);
+    checkout(
+        &root,
+        &ORIGIN.replace("https://github.com/", "git@gitlab.com:"),
+    );
+    let report = scan();
+    assert_eq!(report["git"]["origin"], "ssh");
+    assert_eq!(report["git"]["user"]["general"], "unknown");
+    checkout(&root, &ORIGIN.replace("github.com", "gitlab.com"));
+    assert_eq!(scan()["git"]["origin"], "gitlab");
+}
+#[test]
+fn unsafe_git_inputs_do_not_partially_classify_or_follow_links() {
+    let (_dir, home, root) = fixture();
+    let scan = |env| serde_json::to_value(inspect(&root, Some(&home), env).unwrap()).unwrap();
+    for config in [
+        ORIGIN.replace("github.com", "CANARY@github.com"),
+        ORIGIN.replace("github.com", "github.com.private.invalid"),
+        ORIGIN.replace("false", "true"),
+        ORIGIN.replace("team", "../team"),
+        ORIGIN.replace("team", "team?key"),
+        format!("{ORIGIN} proxy =\n"),
+        format!("{ORIGIN}[includeIf \"gitdir:~/\"]\n path=CANARY"),
+        format!("{ORIGIN}[url \"CANARY\"]\n insteadOf=https://github.com/"),
+        format!("{ORIGIN}[http]\n proxy=\n proxy=http://127.0.0.1:1"),
+        format!("{ORIGIN}[http]\n proxy=http://CANARY"),
+        format!("{ORIGIN}[extensions]\n worktreeConfig=true"),
+        format!("{ORIGIN}url=https://gitlab.com/another/repo"),
+        format!("{ORIGIN}[http \"https://github.com/team\"]\n proxy="),
+    ] {
+        checkout(&root, &config);
+        let report = scan(Environment::default());
+        assert_eq!(report["git"]["origin"], "unknown");
+        assert!(!report.to_string().contains("CANARY"));
+    }
+    checkout(&root, ORIGIN);
+    for key in [
+        "Git_CONFIG_GLOBAL",
+        "GIT_WORK_TREE",
+        "XDG_CONFIG_HOME",
+        "HTTPS_PROXY",
+    ] {
+        let r = scan(Environment::from_keys([key]));
+        assert_eq!(r["git"]["environment"], true);
+    }
+    fs::write(home.join(".gitconfig"), "[include]\n path=CANARY").unwrap();
+    assert_eq!(
+        scan(Environment::default())["git"]["user"]["github"],
+        "unknown"
+    );
+    fs::hard_link(root.join(".git/config"), home.join("linked")).unwrap();
+    assert!(scan(Environment::default())["git"].is_null());
+}
+#[test]
+fn gitfile_and_unbounded_metadata_are_not_followed() {
+    let (_dir, home, root) = fixture();
+    let scan = || {
+        serde_json::to_value(inspect(&root, Some(&home), Environment::default()).unwrap()).unwrap()
+    };
+    fs::write(root.join(".git"), "gitdir: ../private").unwrap();
+    assert!(scan()["git"].is_null());
+    fs::remove_file(root.join(".git")).unwrap();
+    checkout(&root, ORIGIN);
+    fs::write(root.join(".git/HEAD"), vec![b' '; LIMIT + 1]).unwrap();
+    assert!(scan()["git"].is_null());
+}
