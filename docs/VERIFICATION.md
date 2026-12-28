@@ -98,3 +98,7 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 ### 共享源影响与单一 uv 声明
 
 `node --experimental-strip-types --test scripts/npmPreview.test.mjs` 验证未知层、重复、冲突、代际和分流隔离。`pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic` 使用临时用户目录，核对换源影响和 uv 声明，撤销后检查独立文件。专项夹具及 CLI 边界见 [pnpm](../scripts/pnpm-research/README.md) 和 [uv](../scripts/uv-research/README.md)。
+
+## 0.4.2 本地候选
+
+[历史设计与实拍](LAB-HISTORY.md) · [本批命令与未测项](overnight/2026-12-28/TEST-RESULTS.md)。离线 Rust 107 通过、9 忽略，另单跑 5 个隔离工具复核；Node 96 通过。历史专项必须以 `pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -VerifyHistory` 单独运行，不把离线失败样本当作网络证据。

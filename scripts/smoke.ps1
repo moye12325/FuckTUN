@@ -1,6 +1,7 @@
 # Run from a fresh pwsh process. All writes target disposable fixture files.
-param([string]$Executable='src-tauri/target/release/fucktun.exe',[switch]$SkipPublic,[switch]$VerifyTools,[switch]$VerifyGit)
+param([string]$Executable='src-tauri/target/release/fucktun.exe',[switch]$SkipPublic,[switch]$VerifyTools,[switch]$VerifyGit,[switch]$VerifyHistory)
 $ErrorActionPreference='Stop'
+if($VerifyHistory -and (!$SkipPublic -or $VerifyTools -or $VerifyGit)){throw 'VerifyHistory requires -SkipPublic and a dedicated run'}
 $version=(Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw|ConvertFrom-Json).version
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
@@ -25,7 +26,14 @@ New-Item -ItemType Directory -Force -Path (Join-Path $dir profiles),$env:LOCALAP
 "current: A`nitems:`n- {uid: A, option: {rules: X}}`n- {uid: X, type: rules, file: X.yaml}" | Set-Content "$dir/profiles.yaml"
 "prepend: []`nappend: []`ndelete: []" | Set-Content "$dir/profiles/X.yaml"
 "mixed-port: 7897`nmode: rule`nproxy-groups:`n- name: Development`nrules:`n- MATCH,DIRECT" | Set-Content "$dir/clash-verge.yaml"
+# In this fixture even an explicit npm test stops at session::find before any request.
+$originalPath=$env:PATH
+if($VerifyHistory){
+ $env:PATH=Join-Path $env:ProgramFiles 'Git/cmd'
+ if($env:PATH.Contains(';') -or !(Test-Path -LiteralPath "$env:PATH/git.exe") -or (Test-Path -LiteralPath "$env:PATH/node.exe")){throw 'Need a Git-only PATH for the history fixture'}
+}
 $proc=Start-Process -FilePath (Resolve-Path -LiteralPath $Executable) -WindowStyle Hidden -PassThru
+$env:PATH=$originalPath
 try {
  Add-Type -AssemblyName UIAutomationClient
  Add-Type -AssemblyName UIAutomationTypes
@@ -56,9 +64,12 @@ try {
  } until($ready -or (Get-Date) -ge $deadline)
  if(!$ready){throw 'Fixture not active'}
  if(!(AllElements|Where-Object {$_.Current.Name -like "*v$version*"})){throw 'Unexpected app version'}
+ # The initial UIA tree can appear before WebView2 dispatches its first Invoke.
+ # Allow startup to settle once. Never automatically retry writes or benchmarks.
+ Start-Sleep -Milliseconds 800
  $beforeClash=Get-Content "$dir/profiles/X.yaml" -Raw
  $before=Get-Content "$fixture/.gitconfig" -Raw
- if($VerifyTools -or $VerifyGit){
+ if($VerifyTools -or $VerifyGit -or $VerifyHistory){
   function Expect([string]$name,[int]$count=1){
    $until=(Get-Date).AddSeconds(12)
    do {
@@ -67,6 +78,37 @@ try {
     Start-Sleep -Milliseconds 200
    } while((Get-Date) -lt $until)
    throw "Evidence expected $name $count found $found"
+  }
+  if($VerifyHistory){
+   function ToggleHistory {
+    $box=AllElements|Where-Object {$_.Current.ControlType -eq [System.Windows.Automation.ControlType]::CheckBox -and $_.Current.Name -eq '保存本地历史'}|Select-Object -First 1
+    if(!$box){throw 'Missing history opt-in'}
+    $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+   }
+   Click '网络实验室';Expect '本地测速历史' 2;Expect '已关闭 · 0 条'
+   ToggleHistory;Expect '已开启 · 0 条';Expect '清空全部历史'
+   Click '代理规则';Click '网络实验室';Expect '已开启 · 0 条'
+   Click 'Claude Code';Click '官方基准';Expect '模拟升级'
+   $rounds=AllElements|Where-Object {$_.Current.Name -eq '轮数' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox}|Select-Object -First 1
+   $expand=$rounds.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+   $expand.Expand()
+   $until=(Get-Date).AddSeconds(5)
+   do {
+    Start-Sleep -Milliseconds 200
+    $three=$rounds.FindAll('Descendants',[System.Windows.Automation.Condition]::TrueCondition)|Where-Object {$_.Current.Name -eq '中位数 · 3 轮' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem}|Select-Object -First 1
+   } until($three -or (Get-Date) -ge $until)
+   if(!$three){throw 'No 3-round option'}
+   $three.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+   Start-Sleep -Milliseconds 500
+   if($expand.Current.ExpandCollapseState -eq 'Expanded'){$expand.Collapse()}
+   Expect '模拟升级';Click '开始对照测速';Expect '已开启 · 2 条'
+   Click '清空本次记录';Expect '已开启 · 2 条'
+   if(!(AllElements|Where-Object {$_.Current.Name -match '0/3 成功.*不计时'})){throw 'Missing incomplete group'}
+   ToggleHistory; Expect '已关闭 · 2 条'
+   Click '清空全部历史'; Expect '已关闭 · 0 条'
+   ToggleHistory; Expect '已开启 · 0 条'
+   ToggleHistory; Expect '已关闭 · 0 条'
+   'Offline history opt-in smoke passed';return
   }
   if($VerifyGit){
    Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3

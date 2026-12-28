@@ -25,3 +25,5 @@ E4 双家族只读解析已集成。E5 补充独立评审发现的遗漏，待�
 15:02：[#15 PR CI](https://github.com/moye12325/FuckTUN/actions/runs/52243369427) 核对 `f935ea7` 后合入主线 `6129e53`。路径证据批次已通过本地回归、合成反例和独立复核，另按建议校验端口和标识；#7 仅部分推进，实测出站仍未知。其后接 pnpm、uv 与历史，不修改已发布附件。
 
 15:14：[#16 PR CI](https://github.com/moye12325/FuckTUN/actions/runs/52244500102) 通过后按原 SHA 合入 `f5f604d`。共享源批次的本机回归和实拍已完成，等待交叉复核。
+
+15:50：[共享影响 PR CI](https://github.com/moye12325/FuckTUN/actions/runs/52248525749) 通过后合入 `5c7e33c`，[主线 CI](https://github.com/moye12325/FuckTUN/actions/runs/52249598443) 通过。0.4.2 历史批次离线回归和独立复审通过，ZIP 四文件独立解压摘要核对、常规桌面和三项专项再验通过。下一步核对 PR 和 CI，不覆盖已有发布。

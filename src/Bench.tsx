@@ -1,4 +1,7 @@
 import { useState, useRef } from "react";
+import { BenchmarkHistory } from "./BenchmarkHistory";
+import { createBrowserHistoryStore } from "./historyStore";
+import { collectHistory } from "./collectHistory";
 import { api, validPort, type Tool } from "./api";
 import {
   Clock3,
@@ -62,6 +65,7 @@ export function Bench({
   choose: (s: string) => void;
   settings: (tool: Native) => void;
 }) {
+  const [history] = useState(createBrowserHistoryStore);
   const [simulate, setSimulate] = useState(false);
   const [rounds, repeat] = useState(1);
   const [results, update] = useState<Record<string, Pair>>({});
@@ -97,6 +101,7 @@ export function Bench({
       fresh[key] = { direct: [], proxy: [], stamp, port, rounds };
     update((r) => ({ ...r, ...fresh }));
     try {
+      const capture = collectHistory(history, cases, rounds);
       const ticket = await api.ticket();
       if (cancel.current) {
         update((r) => ({
@@ -124,6 +129,7 @@ export function Bench({
               sample = String(e);
             }
             if (cancel.current) sample = "已取消";
+            else capture?.push(id, mode, sample);
             update((r) => ({
               ...r,
               [key]: { ...r[key], [mode]: [...r[key][mode], sample] },
@@ -131,6 +137,7 @@ export function Bench({
           }
         }
       }
+      if (!cancel.current) void capture?.finish();
     } catch {
       update((r) => ({
         ...r,
@@ -374,6 +381,7 @@ export function Bench({
           清空本次记录
         </button>
       )}
+      <BenchmarkHistory store={history} />
     </>
   );
 }
