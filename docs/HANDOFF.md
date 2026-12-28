@@ -12,6 +12,10 @@ S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护
 
 [主线 Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52202375518) 通过；[v0.4.0 Windows 预览版](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.0) 已发布。标签指向 `c08c0de`，ZIP 和校验文件的 GitHub SHA-256 均与本地一致。
 
+实验室：[设计](LAB-V041.md)、[测试明细与流量](overnight/2026-12-28/TEST-RESULTS.md)。**不要重跑公开 npm 下载**。Node 22.22.3 / npm 10.9.8 是目前唯一跑过隔离请求保护的组合，换版本先补回环和拒绝用例。`scripts/smoke.ps1 -SkipPublic` 可离线验收到 Git 取消之前。v0.4.0 发布说明已添加旧冷安装警示，未换包。
+
+本地 v0.4.1 解压验收通过，见[验收进度](overnight/2026-12-28/MORNING-REPORT.md)。下一批验证 Git/npm 用户层声明、受限工具回放和冲突，不能据此推断首跳。
+
 `feat/v041-lab` [#11](https://github.com/moye12325/FuckTUN/issues/11)：当前 npm 源保持不变对照、Claude Code 升级模拟和可比性；不要把隔离升级当本机全局升级。未验证出站保持未知。
 
 ## 换窗口或网络中断时
@@ -21,7 +25,7 @@ S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护
 
 ```powershell
 npm.cmd run build
-node --experimental-strip-types --test scripts/stats.test.mjs scripts/npm-route.test.mjs scripts/capabilities.test.mjs
+node --experimental-strip-types --test scripts/stats.test.mjs scripts/npm-route.test.mjs scripts/capabilities.test.mjs scripts/lab.test.mjs scripts/registry-guard.test.mjs
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo test --offline --locked --manifest-path src-tauri/Cargo.toml
 # 版本兼容探针需先按 V04-JS.md / V04-PYTHON.md 准备隔离依赖：

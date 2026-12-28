@@ -42,8 +42,8 @@ export const capabilities: Record<Id, Capability> = {
     group: "JavaScript",
     read: "默认源与作用域",
     edit: "代理与默认源",
-    lab: "冷安装",
-    proof: "10.9.8 · 回环",
+    lab: "冷安装 / 模拟升级",
+    proof: "Node 22.22.3 / npm 10.9.8 · 回环",
   },
   pip: {
     name: "pip",

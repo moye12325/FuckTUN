@@ -34,9 +34,41 @@ test("only complete, comparable four-way runs qualify for a median", () => {
     d = series(90);
   assert.match(matrix([a, b, c], 3), /不完整/);
   assert.match(matrix([a, b, c, stats([ok(20), "失败"])], 3), /不完整/);
-  assert.match(matrix([a, b, c, series(1, "old")], 3), /产物不同/);
-  assert.match(matrix([a, b, c, series(1, "")], 3), /产物不同/);
+  assert.match(matrix([a, b, c, series(2, "old")], 3), /产物不同/);
+  assert.match(matrix([a, b, c, series(2, "")], 3), /产物不同/);
   assert.match(matrix(Array(4).fill(stats([ok(20)])), 1), /仅供参考/);
   assert.match(matrix([a, b, c, c], 3), /并列/);
   assert.match(matrix([a, b, c, d], 3), /镜像.*直连.*0.05 s/);
+});
+
+test("a single pair is not a recommendation", () => {
+  assert.match(compare(stats([ok(10)]), stats([ok(100)]), 1), /仅供参考/);
+});
+
+test("require matched starts and preparation evidence across all upgrade groups", () => {
+  const u = (start, setup_ms = 200) => ({ ...ok(10), start, setup_ms });
+  const group = (x) => stats([u("old"), u("old", 5000), x], true);
+  const good = group(u("old"));
+  assert.equal(good.ms, 10);
+  assert.match(compare(good, good, 3), /接近/);
+  for (const x of [
+    u("other"),
+    u(""),
+    u("old", -1),
+    ok(10),
+    { ...ok(10), start: "old" },
+  ]) {
+    const bad = group(x);
+    assert.match(compare(good, bad, 3), /起点|不完整/);
+    assert.match(matrix([good, good, bad, good], 3), /起点|不完整/);
+  }
+  const noProof = stats([ok(10), ok(10), ok(10)], true);
+  assert.match(compare(noProof, noProof, 3), /起点|不完整/);
+});
+test("extra failures and invalid durations never qualify", () => {
+  const complete = stats([ok(1), ok(2), ok(3)]);
+  for (const tail of [[ok(3), "已取消"], [ok(-1)], [ok(Infinity)]]) {
+    const partial = stats([ok(1), ok(2), ...tail]);
+    assert.match(compare(complete, partial, 3), /不完整/);
+  }
 });

@@ -74,7 +74,7 @@ export function SourceHub({
 }: {
   data: Snapshot;
   settings: (t: Native) => void;
-  lab: (s: string) => void;
+  lab: (s: string, mode?: "current" | "dual") => void;
   clash: (host: string) => void;
   testing: boolean;
   edit: (
@@ -254,10 +254,21 @@ export function SourceHub({
                     <Route />
                     代理规则
                   </button>
+                  {tool === "npm" && row.lab_registry && (
+                    <button
+                      disabled={testing}
+                      onClick={() => lab("claude", "current")}
+                    >
+                      <FlaskConical />
+                      保持当前源测速
+                    </button>
+                  )}
                   {canTest && (endpoint || row.purpose === "defaults") && (
                     <button
                       disabled={testing}
-                      onClick={() => lab(tool === "npm" ? "claude" : tool)}
+                      onClick={() =>
+                        tool === "npm" ? lab("claude", "dual") : lab(tool)
+                      }
                     >
                       <FlaskConical />
                       {tool === "npm" ? "双源实验" : "官方基准"}

@@ -8,6 +8,7 @@ import {
   FlaskConical,
   Trash2,
 } from "lucide-react";
+import { labCases, type LabMode } from "./lab";
 import { stats, compare, matrix, type Attempt } from "./stats";
 
 export type Native = Exclude<Tool, "clash">;
@@ -22,11 +23,12 @@ const targets = [
 ] as const;
 const desc = {
   git: "Git HTTPS 浅克隆 · 深度 1，不检出文件。速率按 pack 大小估算。",
-  npm: "npm 隔离冷安装 · 最新版，禁用脚本。不更新已安装的 CLI。每轮会下载两份依赖，可能超过数百 MB。",
+  npm: "npm 隔离冷安装 · 按 npm 默认策略选择版本，禁用脚本。不更新已安装的 CLI。每轮会下载两份依赖，可能超过数百 MB。",
   pip: "python -m pip download · 只下载 NumPy wheel，不装依赖，不影响当前环境。",
   conda:
     "Windows curl 下载 Anaconda 官方压缩索引 · 不含 conda install 的求解和安装。",
 };
+const shortId = (id: string) => (id.length > 44 ? id.slice(0, 24) + "…" : id);
 const seconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
 type Pair = {
   direct: Attempt[];
@@ -39,10 +41,11 @@ export function Bench({
   port,
   setPort,
   testing,
+  scanning,
   busy,
   target,
-  dual,
-  setDual,
+  labMode,
+  setLabMode,
   npmSource,
   choose,
   settings,
@@ -50,14 +53,16 @@ export function Bench({
   port: string;
   setPort: (p: string) => void;
   testing: boolean;
-  busy: (b: boolean) => void;
+  scanning: boolean;
+  busy: (b: boolean) => boolean;
   target: string;
-  dual: boolean;
-  setDual: (on: boolean) => void;
+  labMode: LabMode;
+  setLabMode: (mode: LabMode) => void;
   npmSource?: string | null;
   choose: (s: string) => void;
   settings: (tool: Native) => void;
 }) {
+  const [simulate, setSimulate] = useState(false);
   const [rounds, repeat] = useState(1);
   const [results, update] = useState<Record<string, Pair>>({});
   const [current, set] = useState("");
@@ -66,43 +71,40 @@ export function Bench({
     target === "all" ? tool === "git" : target === id,
   );
   const npm = visible[0][1] === "npm";
-  const paired = npm && dual;
-  const cases = visible.flatMap(([id, tool, name, detail]) => {
-    const base = {
-      id,
+  const paired = npm && labMode === "dual";
+  const upgrade = target === "claude" && simulate;
+  const cases = visible.flatMap(([id, tool, name, detail]) =>
+    labCases(id, labMode, npmSource, upgrade, port, rounds).map((c) => ({
+      ...c,
       tool,
       name,
       detail,
-      key: paired ? `dual:${id}` : id,
-      registry: tool === "npm" ? "https://registry.npmjs.org/" : "",
-    };
-    return paired
-      ? [
-          base,
-          {
-            ...base,
-            id: `${id}-mirror`,
-            key: `dual:${id}-mirror`,
-            registry: "https://registry.npmmirror.com/",
-          },
-        ]
-      : [base];
-  });
+    })),
+  );
   const series = cases.flatMap(({ key }) => [
-    stats(results[key]?.direct ?? []),
-    stats(results[key]?.proxy ?? []),
+    stats(results[key]?.direct ?? [], upgrade),
+    stats(results[key]?.proxy ?? [], upgrade),
   ]);
   const scale = Math.max(1, ...series.map((s) => s.ms ?? 0));
-  const batch = results[cases[0].key];
+  const batch = cases.length ? results[cases[0].key] : undefined;
   async function run() {
+    if (!cases.length || testing || !validPort(port)) return;
+    if (scanning || !busy(true)) return;
     cancel.current = false;
-    busy(true);
     const stamp = new Date().toLocaleTimeString();
     const fresh: Record<string, Pair> = {};
     for (const { key } of cases)
       fresh[key] = { direct: [], proxy: [], stamp, port, rounds };
     update((r) => ({ ...r, ...fresh }));
     try {
+      const ticket = await api.ticket();
+      if (cancel.current) {
+        update((r) => ({
+          ...r,
+          [cases[0].key]: { ...fresh[cases[0].key], direct: ["已取消"] },
+        }));
+        return;
+      }
       for (let round = 0; round < rounds; round++) {
         for (const { id, key } of round % 2 ? [...cases].reverse() : cases) {
           const order: ("direct" | "proxy")[] =
@@ -115,10 +117,12 @@ export function Bench({
               sample = await api.run(
                 id,
                 mode === "proxy" ? Number(port) : null,
+                ticket,
               );
             } catch (e) {
               sample = String(e);
             }
+            if (cancel.current) sample = "已取消";
             update((r) => ({
               ...r,
               [key]: { ...r[key], [mode]: [...r[key][mode], sample] },
@@ -126,6 +130,11 @@ export function Bench({
           }
         }
       }
+    } catch {
+      update((r) => ({
+        ...r,
+        [cases[0].key]: { ...fresh[cases[0].key], direct: ["测速服务不可用"] },
+      }));
     } finally {
       busy(false);
       set("");
@@ -149,21 +158,41 @@ export function Bench({
         ))}
       </div>
       {npm && (
-        <div className="tabs labTabs">
-          <button
-            disabled={testing}
-            className={!dual ? "active" : ""}
-            onClick={() => setDual(false)}
-          >
-            官方基准
-          </button>
-          <button
-            disabled={testing}
-            className={dual ? "active" : ""}
-            onClick={() => setDual(true)}
-          >
-            双源对照
-          </button>
+        <div className="labChoices">
+          <div className="tabs labTabs" role="group" aria-label="软件源">
+            {(
+              [
+                ["official", "官方基准"],
+                ["current", "当前源对照"],
+                ["dual", "双源对照"],
+              ] as const
+            ).map(([id, name]) => (
+              <button
+                key={id}
+                disabled={testing || (id === "current" && !npmSource)}
+                aria-pressed={labMode === id}
+                className={labMode === id ? "active" : ""}
+                onClick={() => setLabMode(id)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          {target === "claude" && (
+            <div className="tabs labTabs" role="group" aria-label="实验任务">
+              {([false, true] as const).map((on) => (
+                <button
+                  key={String(on)}
+                  disabled={testing}
+                  aria-pressed={upgrade === on}
+                  className={upgrade === on ? "active" : ""}
+                  onClick={() => setSimulate(on)}
+                >
+                  {on ? "模拟升级" : "隔离冷安装"}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       <div className="controls">
@@ -198,22 +227,32 @@ export function Bench({
             停止测速
           </button>
         ) : (
-          <button className="primary" onClick={run} disabled={!validPort(port)}>
+          <button
+            className="primary"
+            onClick={run}
+            disabled={scanning || !validPort(port) || !cases.length}
+          >
             <Play />
             开始对照测速
           </button>
         )}
       </div>
       <p>
-        {paired
-          ? `npm 隔离冷安装 · 每轮下载四份依赖，${rounds} 轮共 ${rounds * 4} 次，可能超过 1 GB。禁用脚本，不更新本机 CLI。`
-          : desc[visible[0][1]]}
+        {upgrade
+          ? `Claude Code 2.1.357 → 2.1.358 · 独立准备旧版，换空缓存后只计升级耗时。${rounds} 轮共 ${rounds * cases.length * 2} 次准备和同样次数的升级，可能超过 1 GB。禁用脚本，不改本机 CLI。`
+          : paired
+            ? `npm 隔离冷安装 · 每轮下载四份依赖，${rounds} 轮共 ${rounds * 4} 次，可能超过 1 GB。禁用脚本，不更新本机 CLI。`
+            : desc[visible[0][1]]}
       </p>
       {npm && (
         <div className="labEvidence">
           <span>
-            识别的默认源：{npmSource ? new URL(npmSource).hostname : "未确认"} ·
-            不复现项目配置，未核实首跳或 Clash 出站。
+            {npmSource
+              ? `上次扫描 · 用户默认源：${new URL(npmSource).hostname}`
+              : "当前源不可用：需在用户 .npmrc 明确指定受支持的公共源，且无作用域、覆盖或受保护项。"}
+            {cases.length
+              ? " · 限 Node 22.22.3 / npm 10.9.8，跨站下载会被阻止。按参数分组，不复现项目配置，不证明首跳或 Clash 出站。"
+              : " 请重新扫描或手动选择基准。"}
           </span>
           {paired && (
             <b role="status">
@@ -246,7 +285,7 @@ export function Bench({
                   {registry.includes("npmmirror")
                     ? "npmmirror 镜像"
                     : "npm 官方源"}
-                  {npmSource === registry ? " · 与识别源一致" : ""}
+                  {npmSource === registry ? " · 与用户默认源一致" : ""}
                 </small>
               )}
               <strong>
@@ -283,7 +322,11 @@ export function Bench({
                   <div className="rate">
                     {s.ms ? seconds(s.ms) : "—"}
                     <small>
-                      {pair ? `${s.success}/${pair.rounds} 成功` : "总耗时"}
+                      {pair
+                        ? `${s.success}/${pair.rounds} 成功${pair.rounds === 3 && s.success === 3 ? " · 中位数" : ""}`
+                        : upgrade
+                          ? "升级耗时"
+                          : "总耗时"}
                     </small>
                   </div>
                 </div>
@@ -312,9 +355,13 @@ export function Bench({
                   pair[mode].map((x, i) => (
                     <p key={mode + i}>
                       {i + 1} · {mode === "proxy" ? "代理" : "直连"} ·{" "}
+                      {typeof x !== "string" &&
+                        x.start &&
+                        x.setup_ms !== undefined &&
+                        `准备 ${seconds(x.setup_ms)} · ${shortId(x.start)} → 升级 `}
                       {typeof x === "string"
                         ? x
-                        : `${seconds(x.ms)} · ${x.commit.length > 44 ? x.commit.slice(0, -52) + "…" : x.commit} ${x.bytes ? ` · ${(x.bytes / 1048576).toFixed(2)} MiB · ${(((x.bytes / 1048576) * 1000) / x.ms).toFixed(2)} MiB/s` : ""}`}
+                        : `${seconds(x.ms)} · ${shortId(x.commit)} ${x.bytes ? ` · ${(x.bytes / 1048576).toFixed(2)} MiB · ${(((x.bytes / 1048576) * 1000) / x.ms).toFixed(2)} MiB/s` : ""}`}
                     </p>
                   )),
                 )}
@@ -325,8 +372,9 @@ export function Bench({
       })}
       <p className="help">
         <Clock3 />
-        条形越短越快。每轮交替顺序，单次上限 120
-        秒。仅比较同一目标的完整样本，失败不计入中位数。首跳不代表 Clash 出站。
+        条形越短越快。每轮交替顺序，每阶段上限 120
+        秒。单轮仅供参考；三轮成功、起点与产物一致才比较。首跳不代表 Clash
+        出站。
       </p>
       {Object.keys(results).length > 0 && !testing && (
         <button className="plain clear" onClick={() => update({})}>

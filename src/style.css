@@ -677,6 +677,15 @@ footer {
 .tabs button {
   padding-inline: 12px;
 }
+.labChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.labChoices .labTabs {
+  margin: 0;
+}
 .labTabs {
   margin-bottom: 21px;
   width: fit-content;

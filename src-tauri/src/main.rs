@@ -6,11 +6,7 @@ mod session;
 mod sources;
 mod tools;
 use config::{Change, Preview, Request, Scan};
-use std::{
-    os::windows::process::CommandExt,
-    process::Command,
-    sync::{atomic::Ordering, Mutex},
-};
+use std::{os::windows::process::CommandExt, process::Command, sync::Mutex};
 type Result<T> = std::result::Result<T, String>;
 fn cmd(name: &str) -> Command {
     let mut c = Command::new(name);
@@ -92,14 +88,18 @@ fn undo(rev: u64) -> Result<()> {
     Ok(())
 }
 #[tauri::command]
-async fn benchmark(id: String, port: Option<u16>) -> Result<bench::Sample> {
-    tauri::async_runtime::spawn_blocking(move || bench::run(&id, port))
+fn lab_ticket() -> u32 {
+    bench::ticket()
+}
+#[tauri::command]
+async fn benchmark(id: String, port: Option<u16>, ticket: u32) -> Result<bench::Sample> {
+    tauri::async_runtime::spawn_blocking(move || bench::run(&id, port, ticket))
         .await
         .map_err(|_| "测速任务中断")?
 }
 #[tauri::command]
 fn cancel() {
-    bench::STOP.store(true, Ordering::SeqCst)
+    bench::cancel()
 }
 #[cfg(not(test))]
 fn main() {
@@ -110,6 +110,7 @@ fn main() {
             preview,
             apply,
             undo,
+            lab_ticket,
             benchmark,
             cancel,
             session::terminal

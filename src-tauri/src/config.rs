@@ -345,7 +345,19 @@ fn npm_pair(line: &str) -> Option<(&str, &str)> {
     let key = NPM.iter().find(|key| k.trim().eq_ignore_ascii_case(key))?;
     Some((*key, v.trim()))
 }
+#[test]
+fn lone_cr_in_npmrc_prevents_edit() {
+    assert!(npm_edit(
+        "# comment\rproxy=other",
+        "proxy",
+        Some("http://127.0.0.1:7897")
+    )
+    .is_err());
+}
 fn npm_edit(s: &str, key: &str, val: Option<&str>) -> Result<String> {
+    if s.lines().any(|line| line.contains('\r')) {
+        return Err("复杂 npmrc 仅供查看".into());
+    }
     let mut result = String::new();
     let mut seen = false;
     let nl = if s.contains("\r\n") { "\r\n" } else { "\n" };
@@ -465,6 +477,9 @@ fn source(tool: &str) -> Result<Source> {
                 }
             }
             "npm" => {
+                if s.lines().any(|line| line.contains('\r')) {
+                    return Err("npmrc 有独立回车，无法安全解析".into());
+                }
                 for (k, v) in s.lines().filter_map(npm_pair) {
                     rows.push(row(k, v, true))
                 }

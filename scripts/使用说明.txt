@@ -1,4 +1,4 @@
-﻿FuckTUN v0.4.0 预览版 · Windows x64 · MIT
+﻿FuckTUN v0.4.1 预览版 · Windows x64 · MIT
 
 请完整解压，保留 WebView2Loader.dll。需要 Git for Windows 与 WebView2 运行时。
 双击 FuckTUN.exe。启动仅扫描；不需要管理员权限，不开 TUN。
@@ -9,7 +9,9 @@ Git HTTPS：github.com 选本地代理；gitlab.com 可选直连。继承并不�
 仅 Git、npm、pip、Conda、Cargo 和 Yarn 2+ 有原生编辑功能。
 新增工具只读。Conda 配置可能影响 Mamba 家族；NuGet 和 .NET CLI 共享配置。
 换源与追加 npm 镜像直连规则分开预览。私服和多重配置请在原工具中核对。
-双源实验会多次下载，建议先用单轮。仅按参数分组，不核实 Clash 出站。
+明确识别 npm 公共源后可点「保持当前源测速」。仅按参数分组，不核实 Clash 出站。
+npm 实验限 Node 22.22.3 / npm 10.9.8。跨站下载会阻止，镜像有可能失败。
+Claude Code 模拟升级独立准备旧版，不更新本机 CLI。单轮也可能超过 1 GB。
 添加 Clash 前置规则建议先退出 Clash，写入后重启并核对。
 撤销仅限当前运行期间，关闭后不再保留内存备份。
 

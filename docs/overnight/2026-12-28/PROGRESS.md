@@ -9,3 +9,9 @@ E4 双家族只读解析已集成。E5 补充独立评审发现的遗漏，待�
 09:28：[PR 最终 CI 52198031620](https://github.com/moye12325/FuckTUN/actions/runs/52198031620) 通过，对应 `8566460`；[PR #10](https://github.com/moye12325/FuckTUN/pull/10) 已合入 `c08c0de`，本地主目录和开发树均已快进。等待[主线 Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52202375518) 后再做预发布，尚未发布 0.4.0。新功能在 `feat/v041-lab`，不进入旧包。
 
 [主线 Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52202375518) 通过；[v0.4.0 Windows 预览版](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.0) 已发布。标签指向 `c08c0de`，ZIP 和校验文件的 GitHub SHA-256 均与本地一致。 E5 到此结束，不重复发布。下一批：[同源与升级实验 #11](https://github.com/moye12325/FuckTUN/issues/11)。
+
+10:02：下载指引 PR #12 已合入 `6771fef`。`feat/v041-lab` 首次集成，见 [#11](https://github.com/moye12325/FuckTUN/issues/11)、[设计](../../LAB-V041.md)、[测试](TEST-RESULTS.md)。真实官方升级对照一成一超时，停止公开下载。下一步复核改进：统一冷安装隔离、阻止跨主机包体与重定向、裸 CR、队列取消和共享端口。不要将未通过复核的开发版当作预览发布。工具层回放仅有合成研究，尚未接入。
+
+10:24：旧版已补发布说明，未换附件。v0.4.1 处理复核意见，Node 39 项通过、Rust 80 项通过（4 忽略）。以最终代码重新构建再独立验收。并行 pnpm/uv、Clash 和历史仅为忽略目录的离线研究，不算交付。
+
+13:37：服务中断后以文件和进程复核，未把间隔算作测试。第二轮评审所提的扫描、撤销与测速互斥、平台完整性、能力描述和中位数均已修复并由独立评审放行。v0.4.1 本地 ZIP 在解压目录复测通过。先查 PR 和 CI，再决定合并。随后接入 Git/npm 证据层；pnpm/uv 研究未验完。
