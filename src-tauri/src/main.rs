@@ -2,6 +2,7 @@
 mod bench;
 mod clash;
 mod config;
+mod project;
 mod session;
 mod sources;
 mod tools;
@@ -159,6 +160,7 @@ fn cancel() {
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
+            project::choose_project,
             scan,
             hit,
             preview,
