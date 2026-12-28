@@ -6,6 +6,11 @@
 
 先看[验收报告](overnight/2026-12-28/MORNING-REPORT.md)。截至 [#18](https://github.com/moye12325/FuckTUN/pull/18)，`8ec8926` 已包含 0.4.2 本地便携候选的全部代码，GitHub 发布包仍为 v0.4.1。夜间清单已按证据范围核对，**不要为补速度结论重跑下载**。下一轮建议优先做手选项目只读对照（#6，尚未开始），其次再评估 pnpm / uv 的生产写入门槛；未获得唯一归因前不读取全局 Clash 流量。
 
+## 文档维护 · 2026-12-28
+
+- [x] 整理[中文首页](../README.md)、[英文简介](../README.en.md)、[使用与排查](USAGE.md)、[贡献指南](../CONTRIBUTING.md)和[公开路线图](ROADMAP.md)。首页规则图裁自 `images/rules.png`，不是新版本实拍。下一次发布需同步上述入口的版本、附件和能力边界。
+- 核对 `gh release list --limit 5`、`gh api repos/moye12325/FuckTUN/releases/tags/v0.4.1` 和 `gh issue list --state open`。`ConvertFrom-Markdown` 检查表格与仓库内链接，Pillow 核对截图裁剪，Node 读取 `src/capabilities.ts` 核对 18 / 6 / 4。`node --experimental-strip-types --test scripts/*.test.mjs` 96 项通过，`git diff --cached --check` 通过。未在本地重跑 Rust、桌面、打包或联网测速。未修改产品代码，下一步仍为 #6。
+
 ## 历史交付
 
 S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护逻辑。S8 候选包构建、离线回归和解压后桌面冒烟通过，[验证](VERIFICATION.md)和[公开单轮](BENCHMARK.md)记录了 3 个失败样本。`1b3e578` 已发布 [v0.3.0 Windows 预览](https://github.com/moye12325/FuckTUN/releases/tag/v0.3.0)，[CI](https://github.com/moye12325/FuckTUN/actions/runs/52061498541) 通过，GitHub 两份附件 SHA-256 与本地一致，不重复发布。
