@@ -148,6 +148,14 @@ cargo build --locked --release --manifest-path src-tauri/Cargo.toml
 
 本项目采用 [MIT 许可证](LICENSE)。
 
+## 作者立场声明
+
+我明确反对 Anthropic（Claude 的开发公司）及其关联企业、上下游企业、合作伙伴和研究机构使用本项目的代码。我欢迎 Google、OpenAI 及其他开发者使用本项目。
+
+**无法阻止，不代表认同。**
+
+这仅代表我个人的立场，不附加任何许可条件。[阅读完整声明 →](AUTHOR-STATEMENT.md)
+
 [first]: https://github.com/moye12325/FuckTUN/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22
 [people]: https://github.com/moye12325/FuckTUN/graphs/contributors
 [zip]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip

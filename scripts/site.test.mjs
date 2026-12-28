@@ -30,6 +30,19 @@ for (const [file, lang, other, readme] of pages) {
     assert.ok(html.includes(`${repo}/blob/main/docs/USAGE.md`));
   });
 
+  test(`${lang}: footer and README link separately to MIT and the author's statement`, () => {
+    const target = lang === "en" ? "AUTHOR-STATEMENT.md#english" : "AUTHOR-STATEMENT.md";
+    const footer = html.split("<footer>")[1].split("</footer>")[0];
+    for (const path of ["LICENSE", target]) {
+      assert.ok(footer.includes(`href="${repo}/blob/main/${path}"`), path);
+      assert.ok(text(readme).includes(`](${path})`), path);
+    }
+    const [zh, en] = text("AUTHOR-STATEMENT.md").split("\n## English\n");
+    const statement = lang === "en" ? en : zh;
+    assert.ok(statement?.includes("](LICENSE)"), "Each language must link to the original MIT license");
+    assert.match(statement, lang === "en" ? /does not add any conditions/i : /不附加任何许可条件/);
+  });
+
   test(`${lang}: pinned preview, verification and safety guidance match the README`, () => {
     const doc = text(readme);
     for (const key of ["zip", "checksum", "release"]) {
