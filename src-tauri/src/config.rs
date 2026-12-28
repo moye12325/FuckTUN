@@ -279,14 +279,17 @@ fn git_list(path: &Path) -> Result<Vec<(String, String)>> {
     if !out.status.success() {
         return Err("Git 配置解析失败".into());
     }
-    Ok(String::from_utf8(out.stdout)
+    String::from_utf8(out.stdout)
         .map_err(|_| "Git 配置非 UTF-8")?
         .split_terminator('\0')
         .map(|s| {
             let (k, v) = s.split_once('\n').unwrap_or((s, ""));
-            (k.to_owned(), v.to_owned())
+            if k.ends_with(".proxy") && !s.contains('\n') {
+                return Err("Git 代理裸键含义不明确，请先在原工具核对".into());
+            }
+            Ok((k.to_owned(), v.to_owned()))
         })
-        .collect())
+        .collect()
 }
 fn proxy_domain(k: &str) -> Option<String> {
     let lower = k.to_ascii_lowercase();
@@ -405,6 +408,14 @@ pub struct Change {
     pub label: String,
 }
 impl Change {
+    pub fn matches(&self, undo: bool) -> bool {
+        let target = if undo {
+            self.before.as_ref()
+        } else {
+            Some(&self.after)
+        };
+        read(&self.file).is_ok_and(|s| s.as_ref() == target)
+    }
     pub fn write(&self, undo: bool) -> Result<()> {
         let (expected, next) = if undo {
             (Some(&self.after), self.before.as_ref())
@@ -463,13 +474,20 @@ fn source(tool: &str) -> Result<Source> {
     if let Some(s) = &base {
         match tool {
             "git" => {
-                for (k, v) in git_list(&path)? {
+                let entries = git_list(&path)?;
+                if read(&path)? != base {
+                    return Err("扫描时 Git 文件发生变化，请重新扫描。".into());
+                }
+                for (k, v) in entries {
                     if let Some(h) = proxy_domain(&k) {
                         rows.push(row(&h, &v, true))
                     } else if k == "http.proxy" {
                         rows.push(row("*", &v, false))
                     } else if k.ends_with(".proxy")
-                        || k.ends_with(".insteadof")
+                        || k.starts_with("remote.")
+                        || k.starts_with("url.")
+                        || k.starts_with("http.")
+                            && (k.ends_with(".extraheader") || k.ends_with(".proxyauthmethod"))
                         || k.ends_with(".path") && k.starts_with("include")
                     {
                         rows.push(row("其他作用域 / 引用或重写", "受保护", false))
@@ -528,6 +546,7 @@ fn load(tool: &str) -> Source {
 }
 #[derive(Serialize)]
 pub struct Scan {
+    evidence: evidence::Plan,
     sources: Vec<crate::sources::Entry>,
     git: Source,
     npm: Source,
@@ -573,6 +592,7 @@ impl Scan {
                 }
             })
             .unwrap_or_else(|_| "请安装 Git for Windows".into());
+        let git = load("git");
         let npm = load("npm");
         let pip = load("pip");
         let conda = load("conda");
@@ -581,7 +601,8 @@ impl Scan {
         Self {
             sources: crate::sources::scan(&npm, &pip, &conda, &cargo, &yarn),
             installed: crate::session::installed(),
-            git: load("git"),
+            evidence: evidence::Plan::new(&git, &npm, evidence::layers()),
+            git,
             npm,
             pip,
             conda,
@@ -775,3 +796,5 @@ fn external_alias_is_not_overridden() {
     fs::write(&xdg, key).unwrap();
     assert!(guard_git(&file, &xdg, "github.com").is_err());
 }
+
+pub mod evidence;

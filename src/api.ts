@@ -1,8 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { EvidenceRow } from "./evidence.ts";
 export type Row = { key: string; value: string; editable: boolean };
 export type Source = { rows: Row[]; error: string };
 export type Tool = "git" | "npm" | "pip" | "conda" | "cargo" | "yarn" | "clash";
 export type Snapshot = Record<Tool, Source> & {
+  evidence: EvidenceRow[];
   sources: {
     tool:
       | Exclude<Tool, "git" | "clash">
@@ -64,8 +66,9 @@ export const api = {
   hit: (host: string) => invoke<string | null>("hit", { host }),
   preview: (tool: Tool, key: string, value: string | null, rev: number) =>
     invoke<Preview>("preview", { request: { tool, key, value, rev } }),
-  apply: (rev: number) => invoke("apply", { rev }),
-  undo: (rev: number) => invoke("undo", { rev }),
+  verify: (rev: number) => invoke<string[]>("verify", { rev }),
+  apply: (rev: number) => invoke<boolean>("apply", { rev }),
+  undo: (rev: number) => invoke<boolean>("undo", { rev }),
   cancel: () => invoke("cancel"),
   ticket: () => invoke<number>("lab_ticket"),
   run: (id: string, port: number | null, ticket: number) =>

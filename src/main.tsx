@@ -36,6 +36,7 @@ import {
   type Row,
 } from "./api";
 import { Terminal } from "./Terminal";
+import { Evidence } from "./Evidence.tsx";
 import { Activity, type LabMode } from "./lab";
 import { Bench, type Native } from "./Bench";
 import { SourceHub } from "./SourceHub";
@@ -196,11 +197,13 @@ function Editor({
     error("");
     try {
       if (diff) {
-        await api.apply(data.rev);
+        const matched = await api.apply(data.rev);
         done(
-          clash
-            ? "扩展文件已写入，请在 Clash 重新加载并核对规则。"
-            : "已写入用户配置，请在对应工具中核对生效范围。",
+          !matched
+            ? "已执行写入，但文件回读未确认。请检查外部修改后再操作。"
+            : clash
+              ? "扩展文件已写入，文件回读一致。请在 Clash 重新加载并核对规则。"
+              : "已写入，文件回读一致。请在对应工具中核对生效范围。",
         );
       } else {
         if (
@@ -248,6 +251,17 @@ function Editor({
       {diff ? (
         <>
           <h3>{diff.label}</h3>
+          {tool === "git" && (
+            <p>
+              仅修改 {key} 的 HTTPS 代理项，其他域名、通用代理和 SSH 配置不变。
+            </p>
+          )}
+          {tool === "npm" && !sourceAction && (
+            <p>
+              仅修改用户 .npmrc 的 {key}，不改变 registry
+              或其他代理项。共用该文件的工具也可能受影响。
+            </p>
+          )}
           <code>{diff.file}</code>
           <pre className="diff">
             − {text(diff.from, tool)}
@@ -408,6 +422,21 @@ function App() {
   const [loading, load] = useState(false);
   const [testing, setTesting] = useState(false);
   const [activity] = useState(() => new Activity());
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState<{ rev: number; values: string[] }>();
+  async function verify(rev: number) {
+    if (!activity.begin("verify")) return;
+    setCheck(undefined);
+    setChecking(true);
+    try {
+      setCheck({ rev, values: await api.verify(rev) });
+    } catch (e) {
+      notice(String(e));
+    } finally {
+      activity.end("verify");
+      setChecking(false);
+    }
+  }
   function setBench(on: boolean) {
     if (on && !activity.begin("bench")) return false;
     if (!on) activity.end("bench");
@@ -418,13 +447,19 @@ function App() {
     if (loading && item) return notice("正在重新读取配置，请稍后编辑。");
     if (testing && item)
       return notice("测速期间暂不能编辑配置，请先停止测速。");
+    if (item && activity.active) return notice("操作进行中，请稍后编辑。");
+    if (item) setCheck(undefined);
     setEdit(item);
   }
   async function scan(msg = "", undoRev?: number) {
     if (!activity.begin("scan")) return;
+    setCheck(undefined);
     load(true);
     try {
-      if (undoRev !== undefined) await api.undo(undoRev);
+      if (undoRev !== undefined)
+        msg = (await api.undo(undoRev))
+          ? "已撤销，文件回读一致。如涉及 Clash 请重载。"
+          : "已执行撤销，但文件回读未确认。请检查外部修改。";
       let d = await api.scan();
       set(d);
       changePort(String(d.info.port || ""));
@@ -511,7 +546,7 @@ function App() {
           <h1>{title}</h1>
           <div className="actions">
             <button
-              disabled={loading || testing}
+              disabled={loading || testing || checking}
               onClick={() => scan("已重新读取配置")}
             >
               <RefreshCw className={loading ? "rotate" : ""} />
@@ -856,11 +891,18 @@ function App() {
                 setPort={changePort}
                 testing={testing}
                 busy={setBench}
-                scanning={loading}
+                scanning={loading || checking}
               />
             </div>
             {page === "audit" && (
               <section>
+                <Evidence
+                  rows={data.evidence}
+                  check={check?.rev === data.rev ? check.values : null}
+                  verify={() => verify(data.rev)}
+                  busy={checking}
+                  disabled={loading || testing}
+                />
                 <h2>配置来源</h2>
                 <p>
                   只读检查当前进程与用户级文件。未扫描项目、系统级
@@ -910,7 +952,7 @@ function App() {
                     <b>{h}</b>
                     {!i && (
                       <button
-                        disabled={testing || loading}
+                        disabled={testing || loading || checking}
                         onClick={() => confirm(true)}
                       >
                         <Undo2 />
@@ -946,7 +988,7 @@ function App() {
                     className="primary"
                     onClick={async () => {
                       confirm(false);
-                      await scan("已撤销，如涉及 Clash 请重载", data.rev);
+                      await scan("", data.rev);
                     }}
                   >
                     确认撤销

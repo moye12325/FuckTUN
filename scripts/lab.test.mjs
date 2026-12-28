@@ -61,3 +61,18 @@ test("scan/undo and benchmark exclude each other before React can rerender", asy
     lock.end(first);
   }
 });
+
+test("tool replay excludes scan and benchmark until the matching operation ends", async () => {
+  const { Activity } = await import("../src/lab.ts");
+  const lock = new Activity();
+  assert.equal(lock.active, false);
+  assert.equal(lock.begin("verify"), true);
+  assert.equal(lock.active, true);
+  for (const other of ["scan", "bench"]) {
+    assert.equal(lock.begin(other), false);
+    lock.end(other);
+    assert.equal(lock.active, true);
+  }
+  lock.end("verify");
+  assert.equal(lock.active, false);
+});

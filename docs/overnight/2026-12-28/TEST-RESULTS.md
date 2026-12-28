@@ -28,3 +28,9 @@
 ## v0.4.1 发布后核对
 
 PR CI `52233446434` 和合并后 Windows CI `52234434106` 成功，合并提交 `d8947e4` 与已验收候选的树一致。远端读回标签 `v0.4.1` 指向合并提交；ZIP SHA-256 `e566a852a10e51d32e631bc0e504948303766000aea3422c57c76278a68970e5`，`.sha256` 文件自身摘要 `5907aacf05a216448cd85747d551686382548dd8f47e566132c222612f3396a4`，均匹配本地。未重复下载公开样本。
+
+## Git/npm 证据层 · #14 开发工作树
+
+- 固定 Git 2.55.0.windows.3 / Node 22.22.3 / npm 10.9.8 的合成配置实验共 98 次查询，见 [研究记录](../../../scripts/evidence-research/RESULTS.txt)。TDD 先暴露管理器接口缺失、并发状态、异常回放及非白名单排除项获准等失败；独立 CLI 夹具最初因缺运行库失败，已仅在测试进程为夹具补加载目录。回放层与前置判定现共用排除域白名单。
+- `cargo test --offline --locked --manifest-path src-tauri/Cargo.toml` 94 过，9 忽略；仅追加 `config::evidence::replay -- --ignored` 5 过（本机固定版本，合成输入）。CI 同组 Node 离线 45 过。`npm.cmd run build`、Rust 锁定离线 release 构建通过。仓库无 `npm test` 脚本，按 CI 明列六个文件运行。
+- Windows UIA：`pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic` 常规回归通过；分别加 `-VerifyGit`、`-VerifyTools` 验收两类用户目录，检查手动复核、写入和撤销后清空旧结果及再次复核。附[实拍与边界](../../EVIDENCE.md)。外部改动用 Rust 临时文件覆盖；没有实测异进程竞争窗口、条件包含、用户项目、SSH、真实请求首跳或 Clash 出站。本批公开实验流量为零。

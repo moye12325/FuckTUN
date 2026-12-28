@@ -86,3 +86,7 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 ## v0.4.1 · 网络实验室
 
 [隔离协议和边界](LAB-V041.md) · [验证、原始阶段结果与流量预留](overnight/2026-12-28/TEST-RESULTS.md) · [本轮实拍](images/upgrade.png)。与之前的冷安装数据不可混排。回环测试不表明公网可达，公开单轮失败不自动重试。
+
+## Git/npm 配置检查（开发版）
+
+[矩阵及窗口](EVIDENCE.md) · [离线命令与结果](overnight/2026-12-28/TEST-RESULTS.md)。写入/撤销后的字节回读、手动工具子集回放和网络路径证据分层，后两者不能互相替代。

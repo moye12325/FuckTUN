@@ -1,9 +1,10 @@
 # Run from a fresh pwsh process. All writes target disposable fixture files.
-param([string]$Executable='src-tauri/target/release/fucktun.exe',[switch]$SkipPublic)
+param([string]$Executable='src-tauri/target/release/fucktun.exe',[switch]$SkipPublic,[switch]$VerifyTools,[switch]$VerifyGit)
 $ErrorActionPreference='Stop'
 $version=(Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw|ConvertFrom-Json).version
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
+if($VerifyGit){$env:XDG_CONFIG_HOME=$null}
 $env:GIT_CONFIG_GLOBAL=$null
 foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -match '^(GO(ENV|PROXY|PRIVATE|NOPROXY|NOSUMDB|INSECURE|AUTH|SUMDB|FLAGS|VCS|111MODULE)$|MAVEN_|GRADLE_|JAVA_OPTS$|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$|_JAVA_OPTIONS$|PIP_|UV_|PDM_|POETRY_|WIN_PD_OVERRIDE_|CONDA_|MAMBA|NUGET|ARTIFACTS_CREDENTIALPROVIDER_|VSS_NUGET_|RESTORE(SOURCES|CONFIGFILE|ADDITIONALPROJECTSOURCES)$|DOTNET_|PNPM_CONFIG_|BUN_CONFIG_|NPM_CONFIG_|(HTTP|HTTPS|ALL|NO)_PROXY$)' })) { Remove-Item -LiteralPath ('Env:' + $key.Name) }
 $env:PIP_CONFIG_FILE=$null
@@ -57,6 +58,33 @@ try {
  if(!(AllElements|Where-Object {$_.Current.Name -like "*v$version*"})){throw 'Unexpected app version'}
  $beforeClash=Get-Content "$dir/profiles/X.yaml" -Raw
  $before=Get-Content "$fixture/.gitconfig" -Raw
+ if($VerifyTools -or $VerifyGit){
+  function Expect([string]$name,[int]$count=1){
+   $until=(Get-Date).AddSeconds(12)
+   do {
+    $found=@(AllElements|Where-Object {$_.Current.Name -eq $name}).Count
+    if($found -eq $count){return}
+    Start-Sleep -Milliseconds 200
+   } while((Get-Date) -lt $until)
+   throw "Evidence expected $name $count found $found"
+  }
+  if($VerifyGit){
+   Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
+   Click '代理规则';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
+   Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
+   Click '变更记录';Click '撤销';Click '确认撤销';Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
+   Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
+   'Offline Git replay smoke passed';return
+  }
+  # The normal fixture sets XDG_CONFIG_HOME: Git stays blocked, npm can replay.
+  Click '配置检查';Expect '未复核';Expect '已阻止' 2;Click '工具复核';Expect '读回一致'
+  Click '代理规则';Click 'npm';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
+  Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
+  Click '变更记录';Click '撤销';Click '确认撤销';Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
+  Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
+  Click '重新扫描';Expect '已阻止' 2;Expect '未复核'
+  'Offline replay smoke passed';return
+ }
  Click '编辑'; Save
  if((Get-Content "$fixture/.gitconfig" -Raw) -notmatch '127.0.0.1:7897'){throw 'Git write'}
  Click 'Clash 联动';Click 'github.com'

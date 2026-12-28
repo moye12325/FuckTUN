@@ -57,7 +57,7 @@ fn preview(request: Request) -> Result<Preview> {
     Ok(view)
 }
 #[tauri::command]
-fn apply(rev: u64) -> Result<()> {
+fn apply(rev: u64) -> Result<bool> {
     let mut m = STATE.lock().map_err(|_| "请重启")?;
     if m.rev != rev {
         return Err("快照已过期".into());
@@ -68,24 +68,55 @@ fn apply(rev: u64) -> Result<()> {
         return Err("预览已过期".into());
     }
     c.write(false)?;
-    m.undo.push(c);
-    if m.undo.len() > 20 {
-        m.undo.remove(0);
+    Ok(m.record(c))
+}
+impl Manager {
+    fn record(&mut self, c: Change) -> bool {
+        let matched = c.matches(false);
+        self.undo.push(c);
+        if self.undo.len() > 20 {
+            self.undo.remove(0);
+        }
+        self.snapshot = None;
+        matched
     }
-    m.snapshot = None;
-    Ok(())
+    fn revert(&mut self) -> Result<bool> {
+        let c = self.undo.last().ok_or("没有可撤销的操作")?;
+        c.write(true)?;
+        let matched = c.matches(true);
+        self.undo.pop();
+        self.pending = None;
+        self.snapshot = None;
+        Ok(matched)
+    }
+    fn replay_plan(&self, rev: u64) -> Result<config::evidence::Plan> {
+        self.snapshot
+            .as_ref()
+            .filter(|s| s.rev == rev && self.rev == rev)
+            .ok_or("快照已过期，请重新扫描。")?
+            .replay_plan()
+    }
 }
 #[tauri::command]
-fn undo(rev: u64) -> Result<()> {
+fn undo(rev: u64) -> Result<bool> {
     let mut m = STATE.lock().map_err(|_| "请重启")?;
     if m.rev != rev {
         return Err("请刷新".into());
     }
-    m.undo.last().ok_or("没有可撤销的操作")?.write(true)?;
-    m.undo.pop();
-    m.pending = None;
-    m.snapshot = None;
-    Ok(())
+    m.revert()
+}
+#[tauri::command]
+async fn verify(rev: u64) -> Result<[&'static str; 3]> {
+    tauri::async_runtime::spawn_blocking(move || {
+        static VERIFY: Mutex<()> = Mutex::new(());
+        let _guard = VERIFY.try_lock().map_err(|_| "工具复核正在进行中。")?;
+        let prepare = || STATE.lock().map_err(|_| "请重启")?.replay_plan(rev);
+        let result = prepare()?.check();
+        prepare()?;
+        Ok(result)
+    })
+    .await
+    .map_err(|_| "工具复核中断。")?
 }
 #[tauri::command]
 fn lab_ticket() -> u32 {
@@ -110,6 +141,7 @@ fn main() {
             preview,
             apply,
             undo,
+            verify,
             lab_ticket,
             benchmark,
             cancel,
@@ -134,4 +166,37 @@ fn local_scan() {
     );
     assert!(v["info"]["port"].is_number());
     assert!(v["git"].get("base").is_none());
+}
+
+#[test]
+fn no_replay_after_invalidation_or_without_a_scan() {
+    let m = Manager {
+        rev: 2,
+        ..Manager::default()
+    };
+    assert!(m.replay_plan(1).is_err());
+    assert!(m.replay_plan(2).is_err());
+}
+#[test]
+fn external_edit_after_write_keeps_undo_but_cannot_overwrite() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("fixture");
+    let c = Change {
+        file: file.clone(),
+        before: None,
+        after: "ok".into(),
+        label: "test".into(),
+    };
+    c.write(false).unwrap();
+    std::fs::write(&file, "external").unwrap();
+    let mut m = Manager::default();
+    assert!(!m.record(c));
+    assert_eq!(m.undo.len(), 1);
+    assert!(m.revert().is_err());
+    assert_eq!(m.undo.len(), 1);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "external");
+    std::fs::write(&file, "ok").unwrap();
+    assert_eq!(m.revert(), Ok(true));
+    assert!(m.undo.is_empty());
+    assert!(!file.exists());
 }
