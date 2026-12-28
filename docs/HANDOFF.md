@@ -16,7 +16,7 @@ S1–S7 已接通用户层来源、独立分流与换源、双源实验及保护
 
 [v0.4.1](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1) 随 [#13](https://github.com/moye12325/FuckTUN/pull/13) 合入 `d8947e4` 后已发布；[主线 CI](https://github.com/moye12325/FuckTUN/actions/runs/52234434106)、本地独立解压及两项附件摘要核对通过。见[验收进度](overnight/2026-12-28/MORNING-REPORT.md)。
 
-当前在 `feat/evidence` 工作树推进 [#14](https://github.com/moye12325/FuckTUN/issues/14)：Git/npm 用户层声明、写入/撤销字节回读和离线工具子集回放。配置不等于实际首跳或 Clash 出站，保持未知。[#15](https://github.com/moye12325/FuckTUN/pull/15) 首轮独立评审八项修复后复审和离线回归通过，合并前核对最新 CI。下一批 `feat/lab-paths`。
+当前在 `feat/evidence` 工作树推进 [#14](https://github.com/moye12325/FuckTUN/issues/14)：Git/npm 用户层声明、写入/撤销字节回读和离线工具子集回放。配置不等于实际首跳或 Clash 出站，保持未知。[#15](https://github.com/moye12325/FuckTUN/pull/15) 首轮独立评审八项修复后复审和离线回归通过，[最新 PR CI](https://github.com/moye12325/FuckTUN/actions/runs/52243369427) 通过后已合入 `6129e53`，尚未打包。`feat/lab-paths` 的[路径证据边界](LAB-PATHS.md)已离线验收，下一批共享源提示与历史。
 
 `feat/v041-lab` [#11](https://github.com/moye12325/FuckTUN/issues/11)：当前 npm 源保持不变对照、Claude Code 升级模拟和可比性；不要把隔离升级当本机全局升级。未验证出站保持未知。
 

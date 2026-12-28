@@ -90,3 +90,7 @@ cargo test --locked -- --ignored --test-threads=1 --nocapture
 ## Git/npm 配置检查（开发版）
 
 [矩阵及窗口](EVIDENCE.md) · [离线命令与结果](overnight/2026-12-28/TEST-RESULTS.md)。写入/撤销后的字节回读、手动工具子集回放和网络路径证据分层，后两者不能互相替代。
+
+## 实验室路径证据（开发版）
+
+[产品证据上限](LAB-PATHS.md) · [合成反例](../scripts/clash-research/README.md)。仅比较参数组，Git 不再把首次尝试标作首跳；不能把历史记录或时间相似的连接当作出站验证。
