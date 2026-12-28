@@ -4,6 +4,8 @@
 
 ## 当前断点 · 2026-12-29 主线恢复
 
+- [dev.2 夜间任务](overnight/2026-12-29/MISSION.md) · [恢复进度](overnight/2026-12-29/PROGRESS.md)。
+
 - [x] [路线图](ROADMAP.md)已更新。先看 [v0.4.2 发布门槛](superpowers/plans/2026-12-28-v042-release.md)，再看 [v0.5 清单](superpowers/plans/2026-12-28-v050-project.md)、[边界](V05-PROJECT-DIAGNOSTICS.md)和[矩阵](V05-TEST-MATRIX.md)。旧的夜间断点是历史记录，不能用于推断新包已上线。
 
 - [x] `release/042-readiness`：[新候选验证与未测项](releases/v0.4.2.md)。等待试用反馈和发布门槛，不要从 v0.5 分支发布旧版本。
@@ -82,3 +84,4 @@ pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -VerifyHistory
 
 3. 一次推进一个可复测断点。`--ignored` 可能联网、下载大量依赖，不能混入离线测试。测试配置使用临时 HOME/AppData，不要在真实订阅写入。提交前检查 diff、脱敏、验证记录和任务状态。网络恢复后先核对远端 HEAD、草稿及附件摘要再重试推送或发布。
 4. 接手提示词：**阅读 AGENTS.md 和 docs/HANDOFF.md，检查 Git 与工作树，沿首个未完成任务继续。不要自动改用户网络或换源；将已验证与未验证内容分开记录。**
+
