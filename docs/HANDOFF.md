@@ -6,6 +6,11 @@
 
 先看[验收报告](overnight/2026-12-28/MORNING-REPORT.md)。截至 [#18](https://github.com/moye12325/FuckTUN/pull/18)，`8ec8926` 已包含 0.4.2 本地便携候选的全部代码，GitHub 发布包仍为 v0.4.1。夜间清单已按证据范围核对，**不要为补速度结论重跑下载**。下一轮建议优先做手选项目只读对照（#6，尚未开始），其次再评估 pnpm / uv 的生产写入门槛；未获得唯一归因前不读取全局 Clash 流量。
 
+## 作者立场与许可 · 2026-12-28
+
+- [x] 作者确认只表达个人反对意见，不限制 MIT 授权。保留原版 [LICENSE](../LICENSE)，不要合并旧限制性草案 `docs/restricted-license-review`。两版 README 和官网页脚分别链接到[双语声明](../AUTHOR-STATEMENT.md)及其[英文段落](../AUTHOR-STATEMENT.md#english)。
+- 验证：`node --test scripts/site.test.mjs scripts/showcase.test.mjs`（先确认两个入口测试失败，补齐后 13 项通过），`node --experimental-strip-types --test scripts/*.test.mjs`（114 项通过）。Edge 无头浏览器检查中英页脚在 320、390、768、1440 px 的链接与宽度，`git hash-object LICENSE` 与 `git rev-parse origin/main:LICENSE` 一致。未在本地重跑桌面构建或公开测速。合并后核对 Pages 和 GitHub 声明入口；产品下一步仍为 #6。
+
 ## 项目展示与社区入口 · 2026-12-28
 
 - [x] [中英文官网与素材维护](../site/README.md)、两版 README、v0.4.1 隔离实拍 14 秒 GIF、双语冷安装图、分享卡片。两次独立单轮保留 120 秒超时，不排名；未重新发起公开实验或修改系统代理。

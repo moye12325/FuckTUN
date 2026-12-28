@@ -149,6 +149,14 @@ Use minimal, synthetic examples. Never post full configurations, tokens, subscri
 
 Released under the [MIT License](LICENSE).
 
+## Author’s Statement
+
+I explicitly oppose the use of this project’s code by Anthropic (the company behind Claude), its affiliates, suppliers, downstream businesses, partners, and research institutions. I welcome Google, OpenAI, and other developers to use this project.
+
+**The inability to prevent something does not imply endorsement.**
+
+This is my personal position. It does not add any conditions to the MIT License. [Read the full statement →](AUTHOR-STATEMENT.md#english)
+
 [first]: https://github.com/moye12325/FuckTUN/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22
 [people]: https://github.com/moye12325/FuckTUN/graphs/contributors
 [zip]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip
