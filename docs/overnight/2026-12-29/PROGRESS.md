@@ -14,3 +14,13 @@
 - 从 `23814bd` 干净分支恢复。该提交的 [Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52422875314) 成功。原 ZIP、构建输入、原解压目录和六组最终日志均在，非应用打包失败。离线图解已生成，补充说明与摘要未收齐，重跑本机收尾脚本后已补齐。独立委派仍报 403，无法据此认定原会话中断原因；本轮由同一会话复核。
 - 补验先红：`-VerifyGuided -GuidedCase Cancel` 和 `Confirm` 在旧脚本均退出 0 却只打印默认场景标记；`-VerifyGit -VerifyTools` 也没有在启动前拒绝。改为严格参数绑定、互斥场景及单独的专属断言。六种参数负控均在启动应用前失败；新目录解压后 Cancel、Confirm 和默认 Guided 分别通过。应用仍为 `b3d8996`，不重新打包。
 - `f05b3aa` 对相同 ZIP 的全新解压目录串行完成八组桌面验证，均核对进程退出码及专属标记。Node、Rust、隔离 CLI、生产前端、布局、离线图解复验通过，命令及未测项见[报告](REPORT.md)。无需修改或重打应用。仍沿用 Draft PR #26，最新脚本和报告的 CI 以 PR 对应提交为准。
+
+
+## 阶段收尾 · 2026-12-29 下午
+
+- 用户要求整理未完成代码、形成阶段完成状态并推送。本轮从 `36cb84f` 干净分支开始，先固化[收尾计划](../../superpowers/plans/2026-12-29-dev2-stage-closeout.md)，再补执行器契约测试。首次 3 项失败；补哈希身份断言时另有 1 项失败；实现后全部通过。
+- 新增 `scripts/desktop-suite.ps1` / `.psm1` 及 Node/PowerShell 契约测试。默认只列八组场景，显式 `-Run -SkipPublic` 才启动隔离夹具；每组独立进程和日志，退出码与完整标记双重检查，失败即停，未执行保留 `not-run`，拒绝复用输出目录。摘要绑定被测 EXE 哈希，不把其他程序/旧日志视为本次结果。
+- 已执行：`node --experimental-strip-types --test scripts/*.test.mjs` **130/130、0 跳过**；`npm.cmd run build`；`cargo fmt --manifest-path src-tauri/Cargo.toml --check`；`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml` **115 通过 / 9 忽略**；`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml config::evidence::replay::tests:: -- --ignored --test-threads=1` **5/5**。构建进程单独添加本机 MinGW 到 PATH，未改系统环境。
+- 新执行器实跑：`pwsh -NoProfile -File scripts/desktop-suite.ps1 -Run -SkipPublic -Executable portable/FuckTUN-v0.5.0-dev.2-b3d8996-windows-x64/FuckTUN.exe -OutputDir portable/stage-closeout-20261229`，北京时间 16:09–16:13 **八组全过**。摘要及各组日志保留本机；EXE SHA-256 `f969956beb93284a7380ecc290f1f720089f012ef6d9ba1226945026533d82c2`，未重建应用或重新打包。
+- 已更新 [CHANGELOG](../../../CHANGELOG.md)、[路线图](../../ROADMAP.md)、[v0.5 清单](../../superpowers/plans/2026-12-28-v050-project.md)、[HANDOFF](../../HANDOFF.md)及[阶段记录](../../releases/v0.5.0-dev.2-stage-closeout.md)：D01–D05 / D08 的限定子集形成 dev.2 检查点；D06–D07 / D09–D12 的完整要求仍未完成，不能按任务编号一概勾选。接下来先收集试用反馈，再做 D06–D07 的复杂配置只读解释。
+- 远端核验：推送前 Draft PR #26 仍开放、草稿，HEAD 为 `36cb84f`，该提交的 Windows CI 通过。本批提交、推送及 CI 状态将在核验后续记；不合并、不发布、不改官网。真实个人配置、公开测速、Clash 出站、IDE/AI 子进程、跨机 DPI、强杀恢复和独立复核仍未测。
