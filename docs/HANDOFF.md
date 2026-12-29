@@ -2,9 +2,21 @@
 
 2026-12-28 · [夜间执行与断点](overnight/2026-12-28/MISSION.md) · 先读[设计](SOURCE-HUB.md)和[任务](superpowers/plans/2026-12-26-source-hub.md)。
 
-## 当前断点
+## 当前断点 · 2026-12-29 主线恢复
 
-先看[验收报告](overnight/2026-12-28/MORNING-REPORT.md)。截至 [#18](https://github.com/moye12325/FuckTUN/pull/18)，`8ec8926` 已包含 0.4.2 本地便携候选的全部代码，GitHub 发布包仍为 v0.4.1。夜间清单已按证据范围核对，**不要为补速度结论重跑下载**。下一轮建议优先做手选项目只读对照（#6，尚未开始），其次再评估 pnpm / uv 的生产写入门槛；未获得唯一归因前不读取全局 Clash 流量。
+- **dev.2 阶段收尾**：[完成范围、后续拆分和复现](releases/v0.5.0-dev.2-stage-closeout.md)。应用仍为 `b3d8996`；本批只收口验收代码和文档。新增 `scripts/desktop-suite.ps1`，默认只列场景，显式 `-Run -SkipPublic -Executable ... -OutputDir <新目录>` 才执行。完整 D06–D12 不能据此视为完成。
+
+- [dev.2 夜间任务](overnight/2026-12-29/MISSION.md) · [恢复进度](overnight/2026-12-29/PROGRESS.md)。本地开发版 `b3d8996` 用 `f05b3aa` 脚本重新解压验收八组通过（含预览取消和确认退出），见[指南](releases/v0.5.0-dev.2.md)与[报告](overnight/2026-12-29/REPORT.md)。[Draft PR #26](https://github.com/moye12325/FuckTUN/pull/26) 等待试用，未合并、未发布；勿以旧包或 CI 构建替换当前验收包。
+
+- [x] [路线图](ROADMAP.md)已更新。先看 [v0.4.2 发布门槛](superpowers/plans/2026-12-28-v042-release.md)，再看 [v0.5 清单](superpowers/plans/2026-12-28-v050-project.md)、[边界](V05-PROJECT-DIAGNOSTICS.md)和[矩阵](V05-TEST-MATRIX.md)。旧的夜间断点是历史记录，不能用于推断新包已上线。
+
+- [x] `release/042-readiness`：[新候选验证与未测项](releases/v0.4.2.md)。等待试用反馈和发布门槛，不要从 v0.5 分支发布旧版本。
+
+- [x] `feat/project-diagnostics` · 0.5.0-dev.1：D01–04 npm 只读快照和隔离 CLI 对照，命令及边界见上方 v0.5 清单。D08 双语入口已接入，`-SkipPublic -VerifyProject` 通过。[验收报告、命令与未测项](releases/v0.5.0-dev.1.md)。打包代码 `edccd60`，独立解压五组通过。D05 普通 Git 工作树已随 dev.2 交付，以最新报告为准。
+
+## 前期断点
+
+先看[验收报告](overnight/2026-12-28/MORNING-REPORT.md)。截至 [#18](https://github.com/moye12325/FuckTUN/pull/18)，`8ec8926` 已包含 0.4.2 本地便携候选的全部代码，GitHub 发布包仍为 v0.4.1。夜间清单已按证据范围核对，**不要为补速度结论重跑下载**。该历史节点的下一步是手选项目只读对照（#6，现已由 dev.1/dev.2 覆盖首批，见当前断点），其次再评估 pnpm / uv 的生产写入门槛；未获得唯一归因前不读取全局 Clash 流量。
 
 ## 作者立场与许可 · 2026-12-28
 

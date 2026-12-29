@@ -194,8 +194,57 @@ test("mirror bypass review is not a registry conflict; XDG alias is uncertain", 
   const mirror = shared.map((row) => ({ ...row, endpoint: B }));
   const alerted = { ...mirror[0], bypass: true, review: true };
   assert.equal(hint([alerted, ...mirror.slice(1)]), hint(mirror));
-  assert.equal(hint([{ ...alerted, switchable: false }, ...mirror.slice(1)]), unknown);
-  assert.equal(hint([{ ...npm, bypass: true, review: true }, old, modern, bun]), unknown);
-  assert.equal(hint([npm, old, modern, { ...bun, layer: "XDG .npmrc" }]),
-    `换源可能影响 pnpm；Bun 待核对。${limit}`);
+  assert.equal(
+    hint([{ ...alerted, switchable: false }, ...mirror.slice(1)]),
+    unknown,
+  );
+  assert.equal(
+    hint([{ ...npm, bypass: true, review: true }, old, modern, bun]),
+    unknown,
+  );
+  assert.equal(
+    hint([npm, old, modern, { ...bun, layer: "XDG .npmrc" }]),
+    `换源可能影响 pnpm；Bun 待核对。${limit}`,
+  );
+});
+
+import { npmSummary } from "../src/npmPreview.ts";
+test("joint registry and proxy card uses only eligible explicit registries and redacted declarations", () => {
+  const explicit = { ...npm, lab_registry: A };
+  const proxy = {
+    key: "https-proxy",
+    value: "http://127.0.0.1:7897",
+    editable: true,
+  };
+  const summarize = (row, rows) => npmSummary([row], { rows, error: "" });
+  assert.equal(summarize(explicit, []), "noProxy");
+  assert.equal(summarize(explicit, [proxy]), "proxy");
+  const mirror = {
+    ...explicit,
+    endpoint: B,
+    lab_registry: B,
+    bypass: true,
+    review: true,
+  };
+  assert.equal(summarize(mirror, [proxy]), "mirrorProxy");
+  assert.equal(
+    summarize({ ...mirror, bypass: false, review: false }, [
+      proxy,
+      { ...proxy, key: "noproxy", value: "registry.npmmirror.com" },
+    ]),
+    "checkExclusion",
+  );
+  for (const r of [
+    npm,
+    { ...explicit, endpoint: B },
+    { ...explicit, switchable: false },
+    { ...explicit, review: true },
+    { ...explicit, endpoint: "private", lab_registry: "private" },
+  ])
+    assert.equal(summarize(r, [proxy]), "unknown");
+  assert.equal(summarize(explicit, [{ ...proxy, editable: false }]), "unknown");
+  assert.equal(
+    npmSummary([explicit, explicit], { rows: [], error: "" }),
+    "unknown",
+  );
 });

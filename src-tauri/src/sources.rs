@@ -218,18 +218,18 @@ fn unknown(tool: &'static str) -> Entry {
     )
     .pending()
 }
-fn public(raw: &str, catalog: &[&'static str]) -> Option<&'static str> {
+pub(crate) fn public(raw: &str, catalog: &[&'static str]) -> Option<&'static str> {
     catalog
         .iter()
         .copied()
         .find(|url| raw == *url || url.strip_suffix('/') == Some(raw))
 }
-fn local(s: &str) -> bool {
+pub(crate) fn local(s: &str) -> bool {
     s.strip_prefix("http://127.0.0.1:").is_some_and(|p| {
         p.bytes().all(|b| b.is_ascii_digit()) && p.parse::<u16>().is_ok_and(|n| n > 0)
     })
 }
-fn covered(list: &str, host: &str) -> Option<bool> {
+pub(crate) fn covered(list: &str, host: &str) -> Option<bool> {
     let mut matched = false;
     for raw in list.split(',') {
         let name = raw.trim().strip_prefix('.').unwrap_or(raw.trim());
