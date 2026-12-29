@@ -2,17 +2,28 @@
 
 2026-12-28 · [夜间执行与断点](overnight/2026-12-28/MISSION.md) · 先读[设计](SOURCE-HUB.md)和[任务](superpowers/plans/2026-12-26-source-hub.md)。
 
-## 当前断点 · 2026-12-29 主线恢复
+## 当前断点 · 2026-12-29 主线整合与 v0.5.0 发布
 
-- **dev.2 阶段收尾**：[完成范围、后续拆分和复现](releases/v0.5.0-dev.2-stage-closeout.md)。应用仍为 `b3d8996`；本批只收口验收代码和文档。新增 `scripts/desktop-suite.ps1`，默认只列场景，显式 `-Run -SkipPublic -Executable ... -OutputDir <新目录>` 才执行。完整 D06–D12 不能据此视为完成。
+- **主分支整合完成**：已将 `release/042-readiness` → `feat/project-diagnostics` → `feat/ux-guided-git` 全部有效开发代码合入 `main`；移除了已合入 `main` 的 `FuckTUN-core` worktree 及全部已合并旧分支。明确跳过未合入的本地废弃限制性许可草案 `docs/restricted-license-review`（保留 MIT `LICENSE` 与独立 `AUTHOR-STATEMENT.md`）。
+- **v0.5.0 打包与离线验收完成**：详见 [v0.5.0 发布与验收记录](releases/v0.5.0.md)。版本号已统一为 `0.5.0`，Node **130/130**、前端构建、Rust fmt、Rust **115 通过 / 9 忽略**、隔离 CLI 回放 **5/5**、Release 构建通过；`portable/FuckTUN-v0.5.0-windows-x64.zip`（SHA-256 `c505a15fe9020c33dee8a249d95377b3c3e60b3c2ce0378f4b71127804c942ca`）独立解压后四文件哈希一致，`scripts/desktop-suite.ps1 -Run -SkipPublic` 八组桌面场景 **8/8 通过**（EXE SHA-256 `25d0c75ea4ff9086da892881548e6b50fc4b9d5fc828c8a92b3c6df32cb0b2f7`，摘要保留本机 `portable/v0.5.0-desktop-suite-a9e4c971/summary.json`）。
+- **后续恢复执行入口（网络恢复或继续开发时直接从 `main` 切分支）**：
+  1. **D06–D07（优先）**：复杂 Git 配置只读解释（`includeIf`、URL 重写、remote 专属规则、多工作树、系统层）及跨层优先级/冲突说明；先补互为反例的只读夹具，未知保持未知，不自动写项目。见 [v0.5 清单](superpowers/plans/2026-12-28-v050-project.md) 和 [边界](V05-PROJECT-DIAGNOSTICS.md)。
+  2. **D09**：项目诊断到网络实验室受支持公共任务的授权联动（禁止传递路径/原始 URL/私服/认证目标）。
+  3. **D10**：授权文件监听与快照失效通知，重选后注销旧监听。
+  4. **v0.5.1**：普通终端、IDE、AI 子进程主动脱敏环境快照对比，见 [v0.5.1 计划](superpowers/plans/2026-12-28-v051-environments.md)。
+  5. **未测事项仍保留**：真实个人配置写入、公开测速、Clash 实际出站、真实 IDE/AI 子进程、跨机 DPI 缩放、强杀/断电恢复、4 项联网/真实环境 Rust 忽略测试。
 
-- [dev.2 夜间任务](overnight/2026-12-29/MISSION.md) · [恢复进度](overnight/2026-12-29/PROGRESS.md)。本地开发版 `b3d8996` 用 `f05b3aa` 脚本重新解压验收八组通过（含预览取消和确认退出），见[指南](releases/v0.5.0-dev.2.md)与[报告](overnight/2026-12-29/REPORT.md)。[Draft PR #26](https://github.com/moye12325/FuckTUN/pull/26) 等待试用，未合并、未发布；勿以旧包或 CI 构建替换当前验收包。
+### 历史开发断点（已随主线整合归档）
 
-- [x] [路线图](ROADMAP.md)已更新。先看 [v0.4.2 发布门槛](superpowers/plans/2026-12-28-v042-release.md)，再看 [v0.5 清单](superpowers/plans/2026-12-28-v050-project.md)、[边界](V05-PROJECT-DIAGNOSTICS.md)和[矩阵](V05-TEST-MATRIX.md)。旧的夜间断点是历史记录，不能用于推断新包已上线。
+- **dev.2 阶段收尾**：[完成范围、后续拆分和复现](releases/v0.5.0-dev.2-stage-closeout.md)。新增 `scripts/desktop-suite.ps1`，默认只列场景，显式 `-Run -SkipPublic -Executable ... -OutputDir <新目录>` 才执行。
 
-- [x] `release/042-readiness`：[新候选验证与未测项](releases/v0.4.2.md)。等待试用反馈和发布门槛，不要从 v0.5 分支发布旧版本。
+- [dev.2 夜间任务](overnight/2026-12-29/MISSION.md) · [恢复进度](overnight/2026-12-29/PROGRESS.md) · [三分钟指南](releases/v0.5.0-dev.2.md) · [报告](overnight/2026-12-29/REPORT.md)。
 
-- [x] `feat/project-diagnostics` · 0.5.0-dev.1：D01–04 npm 只读快照和隔离 CLI 对照，命令及边界见上方 v0.5 清单。D08 双语入口已接入，`-SkipPublic -VerifyProject` 通过。[验收报告、命令与未测项](releases/v0.5.0-dev.1.md)。打包代码 `edccd60`，独立解压五组通过。D05 普通 Git 工作树已随 dev.2 交付，以最新报告为准。
+- [x] [路线图](ROADMAP.md)已更新。先看 [v0.4.2 发布门槛](superpowers/plans/2026-12-28-v042-release.md)，再看 [v0.5 清单](superpowers/plans/2026-12-28-v050-project.md)、[边界](V05-PROJECT-DIAGNOSTICS.md)和[矩阵](V05-TEST-MATRIX.md)。
+
+- [x] `release/042-readiness`：[候选验证与未测项](releases/v0.4.2.md)（已随 v0.5.0 一并合入 `main`）。
+
+- [x] `feat/project-diagnostics` · 0.5.0-dev.1：D01–04 npm 只读快照和隔离 CLI 对照、D08 双语入口。[验收报告](releases/v0.5.0-dev.1.md)（已随 v0.5.0 一并合入 `main`）。
 
 ## 前期断点
 
