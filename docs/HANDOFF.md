@@ -4,13 +4,13 @@
 
 ## 当前断点 · 2026-12-29 主线恢复
 
-- [dev.2 夜间任务](overnight/2026-12-29/MISSION.md) · [恢复进度](overnight/2026-12-29/PROGRESS.md)。本地开发版 `b3d8996` 完成六组解压验收，见[指南](releases/v0.5.0-dev.2.md)与[报告](overnight/2026-12-29/REPORT.md)。[Draft PR #26](https://github.com/moye12325/FuckTUN/pull/26) 等待试用，未合并、未发布；勿以旧包或 CI 构建替换当前验收包。
+- [dev.2 夜间任务](overnight/2026-12-29/MISSION.md) · [恢复进度](overnight/2026-12-29/PROGRESS.md)。本地开发版 `b3d8996` 完成原六组解压验收，恢复后另补预览取消、确认退出两组回归，见[指南](releases/v0.5.0-dev.2.md)与[报告](overnight/2026-12-29/REPORT.md)。[Draft PR #26](https://github.com/moye12325/FuckTUN/pull/26) 等待试用，未合并、未发布；勿以旧包或 CI 构建替换当前验收包。
 
 - [x] [路线图](ROADMAP.md)已更新。先看 [v0.4.2 发布门槛](superpowers/plans/2026-12-28-v042-release.md)，再看 [v0.5 清单](superpowers/plans/2026-12-28-v050-project.md)、[边界](V05-PROJECT-DIAGNOSTICS.md)和[矩阵](V05-TEST-MATRIX.md)。旧的夜间断点是历史记录，不能用于推断新包已上线。
 
 - [x] `release/042-readiness`：[新候选验证与未测项](releases/v0.4.2.md)。等待试用反馈和发布门槛，不要从 v0.5 分支发布旧版本。
 
-- [x] `feat/project-diagnostics` · 0.5.0-dev.1：D01–04 npm 只读快照和隔离 CLI 对照，命令及边界见上方 v0.5 清单。D08 双语入口已接入，`-SkipPublic -VerifyProject` 通过。[验收报告、命令与未测项](releases/v0.5.0-dev.1.md)。打包代码 `edccd60`，独立解压五组通过。下一步 D05 Git 普通工作树，先补 SSH、HTTPS、显式空代理及受保护 remote 的反例。
+- [x] `feat/project-diagnostics` · 0.5.0-dev.1：D01–04 npm 只读快照和隔离 CLI 对照，命令及边界见上方 v0.5 清单。D08 双语入口已接入，`-SkipPublic -VerifyProject` 通过。[验收报告、命令与未测项](releases/v0.5.0-dev.1.md)。打包代码 `edccd60`，独立解压五组通过。D05 普通 Git 工作树已随 dev.2 交付，以最新报告为准。
 
 ## 前期断点
 

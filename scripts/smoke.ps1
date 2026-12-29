@@ -1,9 +1,18 @@
 # Run from a fresh pwsh process. All writes target disposable fixture files.
-param([string]$Executable='src-tauri/target/release/fucktun.exe',[switch]$SkipPublic,[switch]$VerifyTools,[switch]$VerifyGit,[switch]$VerifyHistory,[switch]$VerifyProject,[switch]$VerifyGuided,[string]$CaptureDir)
+[CmdletBinding()]
+param(
+ [string]$Executable='src-tauri/target/release/fucktun.exe',
+ [switch]$SkipPublic, [switch]$VerifyTools, [switch]$VerifyGit, [switch]$VerifyHistory,
+ [switch]$VerifyProject, [switch]$VerifyGuided, [string]$CaptureDir,
+ [ValidateSet('Standard','Cancel','Confirm')][string]$GuidedCase='Standard'
+)
 $ErrorActionPreference='Stop'
-if($VerifyGuided -and (!$SkipPublic -or $VerifyProject -or $VerifyHistory -or $VerifyTools -or $VerifyGit)){throw 'Guided needs a separate -SkipPublic run'}
-if($VerifyHistory -and (!$SkipPublic -or $VerifyTools -or $VerifyGit)){throw 'VerifyHistory requires -SkipPublic and a dedicated run'}
-if($VerifyProject -and (!$SkipPublic -or $VerifyTools -or $VerifyGit -or $VerifyHistory)){throw 'VerifyProject requires -SkipPublic and a dedicated run'}
+if($PSBoundParameters.ContainsKey('GuidedCase') -and !$VerifyGuided){throw 'GuidedCase requires -VerifyGuided'}
+if($GuidedCase -ne 'Standard' -and $CaptureDir){throw 'Only the standard guided flow supports captures'}
+if(@($VerifyGuided,$VerifyProject,$VerifyHistory,$VerifyTools,$VerifyGit | Where-Object {$_}).Count -gt 1){
+ throw 'Select one verification mode per run'
+}
+if(($VerifyGuided -or $VerifyHistory -or $VerifyProject) -and !$SkipPublic){throw 'Guided, history and project verification require -SkipPublic'}
 $version=(Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw|ConvertFrom-Json).version
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'

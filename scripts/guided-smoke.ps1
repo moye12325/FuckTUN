@@ -2,14 +2,8 @@
 if(!$VerifyGuided -or !$SkipPublic -or !$fixture -or !$proc){throw 'Use smoke.ps1 -SkipPublic -VerifyGuided'}
 $file=Join-Path $fixture '.gitconfig'
 $hash=(Get-FileHash -LiteralPath $file).Hash
-Expect '显式禁用代理'; Capture '01-home'
-Click '设置 GitHub 代理'; Click '使用本地代理'; Capture '02-guide';Click '预览修改';Capture '03-preview'; Click '返回调整'
-if((Get-FileHash -LiteralPath $file).Hash -ne $hash){throw 'Preview changed the file'}
-Click '预览修改'; Click '应用并检查'; Expect '设置已保存'
-if((Get-Content -LiteralPath $file -Raw) -notmatch '127.0.0.1:7897' -or (Get-Content -LiteralPath $file -Raw) -notmatch 'gitlab\.com/"\]\s+proxy =\s*$'){throw 'Unexpected host change'}
-Click '复核 Git 设置'; Expect '隔离复核一致'; Expect '实际路径未确认'
-Capture '04-result'
-# WM_CLOSE and the negative answer are scoped to our own disposable process.
+# WM_CLOSE and the answer are scoped to our own disposable process.
+function Answer-ExitPrompt([ValidateSet(6,7)][int]$Answer){
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -20,19 +14,58 @@ public static class ExitCheck {
  [DllImport("user32.dll")]public static extern bool PostMessage(IntPtr window,uint msg,IntPtr a,IntPtr b);
 }
 "@
-$owner=$proc.MainWindowHandle
-if(!$proc.CloseMainWindow()){throw 'Cannot request close'}
-$until=(Get-Date).AddSeconds(6)
-do {
- Start-Sleep -Milliseconds 200
- if($proc.HasExited){throw 'Closed without backup reminder'}
- $dlg=[ExitCheck]::GetLastActivePopup($owner)
- $targetPid=[uint32]0
- $null=[ExitCheck]::GetWindowThreadProcessId($dlg,[ref]$targetPid)
- $no=[ExitCheck]::GetDlgItem($dlg,7)
- $ok=$dlg -ne $owner -and $targetPid -eq $proc.Id -and $no -ne [IntPtr]::Zero
-} until($ok -or (Get-Date) -gt $until)
-if(!$ok -or ![ExitCheck]::PostMessage($dlg,273,7,$no)){throw 'No scoped exit prompt'}
+ $owner=$proc.MainWindowHandle
+ if(!$proc.CloseMainWindow()){throw 'Cannot request close'}
+ $until=(Get-Date).AddSeconds(6)
+ do {
+  Start-Sleep -Milliseconds 200
+  if($proc.HasExited){throw 'Closed without backup reminder'}
+  $dlg=[ExitCheck]::GetLastActivePopup($owner)
+  $targetPid=[uint32]0
+  $null=[ExitCheck]::GetWindowThreadProcessId($dlg,[ref]$targetPid)
+  $button=[ExitCheck]::GetDlgItem($dlg,$Answer)
+  $ok=$dlg -ne $owner -and $targetPid -eq $proc.Id -and $button -ne [IntPtr]::Zero
+ } until($ok -or (Get-Date) -gt $until)
+ if(!$ok -or ![ExitCheck]::PostMessage($dlg,273,$Answer,$button)){throw 'No scoped exit prompt'}
+ return $owner
+}
+
+if($GuidedCase -ne 'Standard'){
+ Click '设置 GitHub 代理'; Click '禁用此站代理'; Click '预览修改'
+ if($GuidedCase -eq 'Cancel'){
+  Click '返回调整'; Click '取消'
+  if(!$proc.CloseMainWindow() -or !$proc.WaitForExit(6000)){throw 'Unexpected backup after cancel'}
+  if((Get-FileHash -LiteralPath $file).Hash -ne $hash){throw 'Preview persisted'}
+  'Offline guided cancel passed (clean exit, original bytes)'
+  return
+ }
+ Click '应用并检查'; Expect '设置已保存'
+ $changed=(Get-FileHash -LiteralPath $file).Hash
+ $saved=Get-Content -LiteralPath $file -Raw
+ $expected=$before.Replace('http://127.0.0.1:40123','')
+ if($hash -eq $changed -or ($saved -replace '\s+', ' ').Trim() -cne ($expected -replace '\s+', ' ').Trim()){
+  throw 'Expected only the GitHub proxy to be cleared'
+ }
+ Click '返回首页'; Expect '显式禁用代理' 2
+ Click '设置 GitHub 代理'; Click '禁用此站代理'; Expect '与当前规则相同，无需写入。'
+ $buttons=@(AllElements|Where-Object {$_.Current.Name -eq '预览修改' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button})
+ if($buttons.Count -ne 1 -or $buttons[0].Current.IsEnabled){throw 'Duplicate write not blocked'}
+ Click '取消'; Click '重新扫描'; Expect '显式禁用代理' 2
+ $null=Answer-ExitPrompt 6 # IDYES
+ if(!$proc.WaitForExit(6000)){throw 'Confirmation did not exit'}
+ if((Get-FileHash -LiteralPath $file).Hash -ne $changed){throw 'Saved bytes changed after rescan or exit'}
+ 'Offline guided confirm passed (disable, duplicate prevention, rescan, explicit exit)'
+ return
+}
+
+Expect '显式禁用代理'; Capture '01-home'
+Click '设置 GitHub 代理'; Click '使用本地代理'; Capture '02-guide';Click '预览修改';Capture '03-preview'; Click '返回调整'
+if((Get-FileHash -LiteralPath $file).Hash -ne $hash){throw 'Preview changed the file'}
+Click '预览修改'; Click '应用并检查'; Expect '设置已保存'
+if((Get-Content -LiteralPath $file -Raw) -notmatch '127.0.0.1:7897' -or (Get-Content -LiteralPath $file -Raw) -notmatch 'gitlab\.com/"\]\s+proxy =\s*$'){throw 'Unexpected host change'}
+Click '复核 Git 设置'; Expect '隔离复核一致'; Expect '实际路径未确认'
+Capture '04-result'
+$owner=Answer-ExitPrompt 7 # IDNO
 Start-Sleep -Milliseconds 500
 if($proc.HasExited -or [ExitCheck]::GetLastActivePopup($owner) -ne $owner){throw 'Cannot cancel exit'}
 Click '撤销本次修改';Click '确认撤销';Expect '已撤销 GitHub 修改，文件回读一致。'
