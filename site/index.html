@@ -34,12 +34,12 @@
       <h1>按工具设代理，<span>不用开 TUN</span></h1>
       <p>给 GitHub 单独设置代理，为 npm 镜像保留直连。<wbr>换源和分流分开管理，不改 Windows 系统代理。</p>
       <div class="actions">
-        <a class="primary" href="https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip">
+        <a class="primary" href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip">
           <svg class="solid" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 2h9.2v9.2H2zm10.8 0H22v9.2h-9.2zM2 12.8h9.2V22H2zm10.8 0H22V22h-9.2z"/></svg>下载 Windows 版
         </a>
         <a class="demo" href="assets/demo.gif"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path class="solid" d="m10 7.5 7 4.5-7 4.5z"/></svg>观看演示 <small>14 秒</small></a>
       </div>
-      <div class="meta">v0.4.1 预览版 · x64 ZIP · <a href="#install">未签名</a> <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip.sha256">SHA-256 ↗</a></div>
+      <div class="meta">v0.5.0 便携版 · x64 ZIP · <a href="#install">未签名</a> <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip.sha256">SHA-256 ↗</a></div>
     </div>
     <figure id="preview">
       <nav class="views" aria-label="切换界面截图">
@@ -58,7 +58,7 @@
     <section id="tools">
       <div>
         <h2>哪些工具能改配置？</h2>
-        <p>v0.4.1 可检查 18 种工具的配置线索。写入前先预览差异，遇到冲突或不支持的配置时停止写入。项目文件、环境变量和命令行参数可能覆盖用户设置。</p>
+        <p>v0.5.0 可检查 18 种工具的用户层配置线索，并支持独立 npm 项目与普通 Git 工作树的只读项目诊断。写入前先预览差异，遇到冲突或不支持的配置时停止写入。项目文件、环境变量和命令行参数可能覆盖用户设置。</p>
         <a class="more" href="https://github.com/moye12325/FuckTUN/blob/main/docs/USAGE.md">查看各工具的配置范围 ↗</a>
       </div>
       <dl>
@@ -84,21 +84,21 @@
     <section id="install">
       <div>
         <h2>校验后再运行</h2>
-        <p>v0.4.1 是未签名的 Windows x64 便携预览版。需要 WebView2 Runtime，无需管理员权限。</p>
-        <a class="more" href="https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1">阅读发布说明 ↗</a>
+        <p>v0.5.0 是未签名的 Windows x64 便携版。需要 WebView2 Runtime，无需管理员权限。</p>
+        <a class="more" href="https://github.com/moye12325/FuckTUN/releases/tag/v0.5.0">阅读发布说明 ↗</a>
       </div>
       <div class="steps">
-        <p>将 <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip">ZIP</a> 和 <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip.sha256">SHA-256 校验文件</a> 放在同一目录，在该目录打开 PowerShell，运行以下命令：</p>
-        <pre><code>$zip = 'FuckTUN-v0.4.1-windows-x64.zip'
+        <p>将 <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip">ZIP</a> 和 <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip.sha256">SHA-256 校验文件</a> 放在同一目录，在该目录打开 PowerShell，运行以下命令：</p>
+        <pre><code>$zip = 'FuckTUN-v0.5.0-windows-x64.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 (Get-FileHash $zip -Algorithm SHA256).Hash -eq $expected</code></pre>
-        <p>仅在结果为 <strong>True</strong> 时继续。完整解压 ZIP，在 v0.4.1 目录中保留 WebView2Loader.dll，运行 FuckTUN.exe。</p>
+        <p>仅在结果为 <strong>True</strong> 时继续。完整解压 ZIP，在 v0.5.0 目录中保留 WebView2Loader.dll，运行 FuckTUN.exe。</p>
         <details open><summary>首次使用前</summary>
           <p>FuckTUN 不提供代理服务。请先启动本机 HTTP 代理或使用 Clash Verge Rev 的混合端口。手动添加 Clash 域名规则也会影响其他经过 Clash 的应用。</p>
           <p>先备份重要配置。本次运行可逆序撤销最近 20 次写入。退出后配置保留，撤销记录清空。</p>
         </details>
         <details open><summary>运行 npm 实验前</summary>
-          <p>v0.4.0 对临时工作区和跨站下载的限制不足。请先升级至 v0.4.1，再运行 npm 冷安装实验。仅支持 Node.js 22.22.3 与 npm 10.9.8，可能下载数百 MB。私有、需要认证或未知的源不参与实验。<a href="https://github.com/moye12325/FuckTUN/blob/main/docs/LAB-V041.md">实验限制 ↗</a></p>
+          <p>v0.4.0 对临时工作区和跨站下载的限制不足。请先升级至 v0.5.0（或 v0.4.1 及以上），再运行 npm 冷安装实验。仅支持 Node.js 22.22.3 与 npm 10.9.8，可能下载数百 MB。私有、需要认证或未知的源不参与实验。<a href="https://github.com/moye12325/FuckTUN/blob/main/docs/LAB-V041.md">实验限制 ↗</a></p>
         </details>
       </div>
     </section>

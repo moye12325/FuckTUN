@@ -4,8 +4,8 @@
 
 ## 当前断点 · 2026-12-29 主线整合与 v0.5.0 发布
 
-- **主分支整合完成**：已将 `release/042-readiness` → `feat/project-diagnostics` → `feat/ux-guided-git` 全部有效开发代码合入 `main`；移除了已合入 `main` 的 `FuckTUN-core` worktree 及全部已合并旧分支。明确跳过未合入的本地废弃限制性许可草案 `docs/restricted-license-review`（保留 MIT `LICENSE` 与独立 `AUTHOR-STATEMENT.md`）。
-- **v0.5.0 打包与离线验收完成**：详见 [v0.5.0 发布与验收记录](releases/v0.5.0.md)。版本号已统一为 `0.5.0`，Node **130/130**、前端构建、Rust fmt、Rust **115 通过 / 9 忽略**、隔离 CLI 回放 **5/5**、Release 构建通过；`portable/FuckTUN-v0.5.0-windows-x64.zip`（SHA-256 `c505a15fe9020c33dee8a249d95377b3c3e60b3c2ce0378f4b71127804c942ca`）独立解压后四文件哈希一致，`scripts/desktop-suite.ps1 -Run -SkipPublic` 八组桌面场景 **8/8 通过**（EXE SHA-256 `25d0c75ea4ff9086da892881548e6b50fc4b9d5fc828c8a92b3c6df32cb0b2f7`，摘要保留本机 `portable/v0.5.0-desktop-suite-a9e4c971/summary.json`）。
+- **主分支整合完成**：已将 `release/042-readiness` → `feat/project-diagnostics` → `feat/ux-guided-git`（PR #26 已合并）全部有效开发代码合入 `main`；移除了已合入 `main` 的 `FuckTUN-core` worktree 及全部已合并旧分支。明确跳过未合入的本地废弃限制性许可草案 `docs/restricted-license-review`（保留 MIT `LICENSE` 与独立 `AUTHOR-STATEMENT.md`）。
+- **v0.5.0 正式发布并核验完成**：标签 `v0.5.0` 指向 `08bdad4`，[主线 Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52485146314) 通过，[GitHub Release v0.5.0](https://github.com/moye12325/FuckTUN/releases/tag/v0.5.0) 已发布为最新正式版，详见 [v0.5.0 发布与验收记录](releases/v0.5.0.md)。Node **130/130**、前端构建、Rust fmt、Rust **115 通过 / 9 忽略**、隔离 CLI 回放 **5/5**、Release 构建通过；`FuckTUN-v0.5.0-windows-x64.zip`（SHA-256 `c505a15fe9020c33dee8a249d95377b3c3e60b3c2ce0378f4b71127804c942ca`）及 `.sha256` 远端附件摘要与本地完全一致；独立解压四文件哈希一致，`scripts/desktop-suite.ps1 -Run -SkipPublic` 八组桌面场景 **8/8 通过**（EXE SHA-256 `25d0c75ea4ff9086da892881548e6b50fc4b9d5fc828c8a92b3c6df32cb0b2f7`，摘要保留本机 `portable/v0.5.0-desktop-suite-a9e4c971/summary.json`）。中英文 README 和 `site/` 已同步指向 `v0.5.0`（保留原 v0.4.1 截图和 v0.3.0 基准记录，不改名冒充新版截图）。
 - **后续恢复执行入口（网络恢复或继续开发时直接从 `main` 切分支）**：
   1. **D06–D07（优先）**：复杂 Git 配置只读解释（`includeIf`、URL 重写、remote 专属规则、多工作树、系统层）及跨层优先级/冲突说明；先补互为反例的只读夹具，未知保持未知，不自动写项目。见 [v0.5 清单](superpowers/plans/2026-12-28-v050-project.md) 和 [边界](V05-PROJECT-DIAGNOSTICS.md)。
   2. **D09**：项目诊断到网络实验室受支持公共任务的授权联动（禁止传递路径/原始 URL/私服/认证目标）。

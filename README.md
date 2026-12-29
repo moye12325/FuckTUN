@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1"><img alt="预览版 v0.4.1" src="https://img.shields.io/badge/preview-v0.4.1-befa65"></a>
+  <a href="https://github.com/moye12325/FuckTUN/releases/tag/v0.5.0"><img alt="正式版 v0.5.0" src="https://img.shields.io/badge/release-v0.5.0-befa65"></a>
   <a href="https://github.com/moye12325/FuckTUN/actions/workflows/windows.yml"><img alt="Windows CI" src="https://github.com/moye12325/FuckTUN/actions/workflows/windows.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
@@ -38,43 +38,43 @@
 
 ## 功能特性
 
-- **按主机配置 Git**：为 `github.com` 指定代理，其他 HTTPS 仓库可以沿用原配置。SSH 不受影响。
-- **独立管理源与代理**：保留 npm 的 `registry`，单独调整 `noproxy`；也可以只换源，不动代理。
-- **对比实际任务耗时**：用同一仓库或软件包对比直连与本地代理。Claude Code 升级在临时目录中模拟，不更新本机 CLI。
-- **预览配置变更**：读取已有用户配置，写入前展示差异。遇到冲突或不支持的配置时停止写入。
-- **临时终端**：只给新 PowerShell 及其子进程设置代理环境变量，不影响已打开的 IDE。
-- **Clash Verge Rev 联动**：手动预览并添加当前订阅的域名规则，不自动切换节点。规则也会影响其他经过 Clash 的应用。
+- **首页与按主机配置 Git**：通过首页向导为 `github.com` 单独设置代理，其他 HTTPS 仓库保持原配置，SSH 不受影响。
+- **项目只读诊断（首批）**：手动选择本地可信目录，对照 npm 本地/全局安装与普通 Git 工作树的代理和源声明，不执行项目命令、不写项目文件。
+- **独立管理源与代理**：保留 npm 的 `registry`，单独调整 `noproxy`；也可以只换源，不动代理，并提示受影响的 pnpm / Bun 版本。
+- **配置复核与安全撤销**：写入和撤销按字节回读，支持受支持版本 Git/npm 的离线复核；预览差异后再写入，有未撤销备份时关闭窗口弹窗确认。
+- **对比实际任务耗时**：用同一仓库或软件包对比直连与本地代理；可选本地三轮汇总测速历史（默认关闭）。Claude Code 升级在临时目录中模拟，不更新本机 CLI。
+- **临时终端与 Clash 联动**：仅对新 PowerShell 及其子进程设置代理环境变量；支持手动预览并添加 Clash Verge Rev 域名规则，不自动切换节点。
 
 ## 安装
 
 **Windows x64** · 便携版 · 需要 WebView2 Runtime · 无需管理员权限
 
-[下载 v0.4.1 ZIP][zip] · [SHA-256 校验文件][checksum] · [发布说明][release] · [所有版本][releases]
+[下载 v0.5.0 ZIP][zip] · [SHA-256 校验文件][checksum] · [发布说明][release] · [所有版本][releases]
 
-预览版未签名。将 ZIP 和 `.sha256` 下载到同一目录，在该目录打开 PowerShell：
+便携版未签名。将 ZIP 和 `.sha256` 下载到同一目录，在该目录打开 PowerShell：
 
 ```powershell
-$zip = 'FuckTUN-v0.4.1-windows-x64.zip'
+$zip = 'FuckTUN-v0.5.0-windows-x64.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 (Get-FileHash $zip -Algorithm SHA256).Hash -eq $expected
 ```
 
-仅在结果为 `True` 时继续。完整解压 ZIP，进入 `v0.4.1` 目录，保留 `WebView2Loader.dll` 并运行 `FuckTUN.exe`。
+仅在结果为 `True` 时继续。完整解压 ZIP，进入 `v0.5.0` 目录，保留 `WebView2Loader.dll` 并运行 `FuckTUN.exe`。
 
 > [!WARNING]
-> v0.4.0 对临时工作区和跨站下载的限制不足。请先升级至 v0.4.1，再运行 npm 冷安装实验。
+> v0.4.0 对临时工作区和跨站下载的限制不足。请先升级至 v0.5.0（或 v0.4.1 及以上），再运行 npm 冷安装实验。
 
 ## 快速开始
 
-**界面语言**：v0.4.1 为简体中文。未发布的开发版可在侧栏切换英文，部分诊断和测速结果仍显示中文。
+**界面语言**：v0.5.0 默认简体中文，可在侧栏切换英文并记住本地选择；部分原生诊断和测速结果仍显示中文。[三分钟上手指南](docs/releases/v0.5.0-dev.2.md)
 
 FuckTUN 不提供代理服务。使用代理前，请先启动本机 HTTP 代理，或使用 Clash Verge Rev 的混合端口。
 
 ### 为 GitHub 单独设置代理
 
-1. 确保 Git for Windows 已加入 `PATH`。打开 **配置检查** 查看已有配置，再到 **代理规则** 核对本地代理端口。
-2. 进入 **代理规则 → Git HTTPS**，在 `github.com` 行点击 **编辑**。
-3. 选择 **使用本地代理**，点击 **预览变更**。核对域名和端口，有变更时点击 **确认写入**，也可取消。
+1. 确保 Git for Windows 已加入 `PATH`。打开 **首页** 查看 GitHub / GitLab 当前用户层声明，点击 **设置 GitHub 代理**（也可在 **代理规则 → Git HTTPS** 中逐项编辑）。
+2. 选择 **使用本地代理** 并核对端口，点击 **预览修改** 对照 `−` 旧值和 `+` 新值。
+3. 核对无误后点击 **应用并检查**（也可 **返回调整** 取消），写入后可在结果页按需复核 Git 设置或进入 **项目诊断**。
 
 要保留其他主机的设置，不必编辑对应行。**继承**会移除主机级设置，仍可能使用默认代理；**直连**会为该主机写入空代理值。
 
@@ -99,7 +99,7 @@ A、B 是两次独立的单轮冷安装，B 来自 v0.3.0 发布验收。这不�
 
 ## 支持的工具
 
-v0.4.1 可检查 **18** 种工具的配置线索，其中 **6** 种可编辑用户配置，**4** 种提供内置实验。
+v0.5.0 可检查 **18** 种工具的用户层配置线索，其中 **6** 种可编辑用户配置，**4** 种提供内置实验；另支持独立 npm 项目与普通 Git 工作树的只读项目诊断。
 
 | 工具 | 可编辑的用户配置 | 网络实验室 |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ v0.4.1 可检查 **18** 种工具的配置线索，其中 **6** 种可编辑用�
 
 项目基于 Tauri 2、Rust、React 和 TypeScript。除运行环境外，还需 Git for Windows、Node.js（CI 使用 `22.22.3`）、npm、Rust stable 和 Windows C++ 构建工具。
 
-以下命令检出 `main`，包含尚未发布的 v0.4.2 候选功能。如需构建 v0.4.1，请在 `cd FuckTUN` 后先运行 `git switch --detach v0.4.1`。
+以下命令检出 `main`。如需固定构建 `v0.5.0` 标签，请在 `cd FuckTUN` 后先运行 `git switch --detach v0.5.0`。
 
 ```powershell
 git clone https://github.com/moye12325/FuckTUN.git
@@ -158,9 +158,9 @@ cargo build --locked --release --manifest-path src-tauri/Cargo.toml
 
 [first]: https://github.com/moye12325/FuckTUN/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22
 [people]: https://github.com/moye12325/FuckTUN/graphs/contributors
-[zip]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip
-[checksum]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip.sha256
-[release]: https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1
+[zip]: https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip
+[checksum]: https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip.sha256
+[release]: https://github.com/moye12325/FuckTUN/releases/tag/v0.5.0
 [releases]: https://github.com/moye12325/FuckTUN/releases
 [bug]: https://github.com/moye12325/FuckTUN/issues/new?template=bug.md
 [issues]: https://github.com/moye12325/FuckTUN/issues

@@ -47,7 +47,7 @@ for (const [file, lang, other, readme] of pages) {
     const doc = text(readme);
     for (const key of ["zip", "checksum", "release"]) {
       const url = doc.split(`[${key}]: `)[1].split("\n")[0];
-      assert.ok(url.includes("v0.4.1") && html.includes(`href="${url}"`), url);
+      assert.ok(url.includes("v0.5.0") && html.includes(`href="${url}"`), url);
     }
     assert.ok(html.includes(doc.split("```powershell\n")[1].split("\n```")[0]), "PowerShell verification");
     for (const word of ["WebView2 Runtime", "WebView2Loader.dll", "True", "FuckTUN.exe", "v0.4.0", "22.22.3", "10.9.8", "20", lang === "en" ? "unsigned" : "未签名"]) {

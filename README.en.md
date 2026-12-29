@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1"><img alt="Preview v0.4.1" src="https://img.shields.io/badge/preview-v0.4.1-befa65"></a>
+  <a href="https://github.com/moye12325/FuckTUN/releases/tag/v0.5.0"><img alt="Release v0.5.0" src="https://img.shields.io/badge/release-v0.5.0-befa65"></a>
   <a href="https://github.com/moye12325/FuckTUN/actions/workflows/windows.yml"><img alt="Windows CI" src="https://github.com/moye12325/FuckTUN/actions/workflows/windows.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
@@ -39,43 +39,43 @@
 
 ## Features
 
-- **Per-host Git rules.** Set a proxy for `github.com` without changing other HTTPS hosts. SSH remotes are unaffected.
-- **Independent registry and proxy settings.** Edit npm’s `noproxy` without switching registries, or change the registry without touching proxy settings.
-- **Real workloads.** Compare direct and proxied runs against the same repository or package. Simulate a Claude Code upgrade in a temporary directory without updating your CLI.
-- **Preview before writing.** Inspect existing user settings and review the diff. Detected conflicts and unsupported configurations block edits.
-- **Temporary terminal.** Set proxy environment variables for a new PowerShell session and its children without affecting your open IDE.
-- **Optional Clash Verge Rev integration.** Preview and add domain rules to the active profile without automatically switching nodes. These rules also affect other apps using Clash.
+- **Guided per-host Git rules.** Use the home-page guide to set a proxy for `github.com` without changing GitLab, other HTTPS hosts, or SSH remotes.
+- **Read-only project diagnostics (first slice).** Manually select a trusted local folder to compare local vs. global npm declarations and ordinary Git working-tree proxy settings without running project commands or writing project files.
+- **Independent registry and proxy settings.** Edit npm’s `noproxy` without switching registries, or change the registry without touching proxy settings, with shared pnpm/Bun impact hints.
+- **Verification & safe undo.** Byte-for-byte readback after writes and undo, optional offline Git/npm replay, preview-before-write conflict guards, and close confirmation while session undo backups are active.
+- **Real workloads & opt-in history.** Compare direct and proxied runs against the same repository or package, with optional local 3-round summary history (off by default). Simulate a Claude Code upgrade in a temporary directory without updating your CLI.
+- **Temporary terminal & optional Clash Verge Rev integration.** Set proxy environment variables for a new PowerShell session without affecting open IDEs, or manually preview domain rules without switching nodes.
 
 ## Installation
 
 **Windows x64** · Portable · Requires WebView2 Runtime · No administrator privileges needed
 
-[Download v0.4.1 ZIP][zip] · [SHA-256 checksum][checksum] · [Release notes][release] · [All releases][releases]
+[Download v0.5.0 ZIP][zip] · [SHA-256 checksum][checksum] · [Release notes][release] · [All releases][releases]
 
-The preview is unsigned. Save both files in the same directory, then open PowerShell there:
+The portable build is unsigned. Save both files in the same directory, then open PowerShell there:
 
 ```powershell
-$zip = 'FuckTUN-v0.4.1-windows-x64.zip'
+$zip = 'FuckTUN-v0.5.0-windows-x64.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 (Get-FileHash $zip -Algorithm SHA256).Hash -eq $expected
 ```
 
-Continue only if the result is `True`. Extract the entire ZIP. In the `v0.4.1` folder, launch `FuckTUN.exe` with `WebView2Loader.dll` beside it.
+Continue only if the result is `True`. Extract the entire ZIP. In the `v0.5.0` folder, launch `FuckTUN.exe` with `WebView2Loader.dll` beside it.
 
 > [!WARNING]
-> Upgrade from v0.4.0 to v0.4.1 before running npm cold installs. The older version has insufficient safeguards for temporary workspaces and cross-site downloads.
+> Upgrade from v0.4.0 to v0.5.0 (or v0.4.1+) before running npm cold installs. The older version has insufficient safeguards for temporary workspaces and cross-site downloads.
 
 ## Quick start
 
-The **v0.4.1** desktop UI is in Simplified Chinese. [Unreleased builds](docs/images/rules-en-development.png) have a sidebar language selector for English navigation and core workflows. Some diagnostics and results are still in Chinese.
+**v0.5.0** includes a sidebar language selector for Simplified Chinese and English navigation and core workflows. Some native diagnostics and results are still in Chinese.
 
 FuckTUN does not provide a proxy server. To use a proxy, start a local HTTP proxy or use the mixed port in Clash Verge Rev.
 
 ### Set a Git proxy for GitHub only
 
-1. Make sure Git for Windows is on `PATH`. Inspect existing settings in **配置检查** (configuration check), then verify the local port in **代理规则** (proxy rules).
-2. Under **代理规则 → Git HTTPS**, click **编辑** (edit) next to `github.com`.
-3. Select **使用本地代理** (use local proxy), then **预览变更** (preview). Check the hostname and port. If there are changes, choose **确认写入** (confirm) or cancel.
+1. Make sure Git for Windows is on `PATH`. Open **Home** to inspect current user-level GitHub/GitLab declarations and start the GitHub proxy guide (or edit individual hosts under **Proxy rules → Git HTTPS**).
+2. Choose **Use local proxy**, verify the local port, and click **Preview** to compare old and new lines.
+3. Review the diff and choose **Apply & check** (or cancel). After saving, optionally replay Git settings offline or open **Project diagnostics**.
 
 Leave other hosts untouched to preserve their settings. **继承** (inherit) removes the host override, so a default proxy may still apply. **直连** (direct) sets an empty Git proxy for that host.
 
@@ -100,7 +100,7 @@ A and B are separate single rounds, B from v0.3.0 release testing. These are col
 
 ## Supported tools
 
-v0.4.1 inspects configuration for **18** tools, edits user settings for **6**, and offers built-in experiments for **4**.
+v0.5.0 inspects user-level configuration for **18** tools, edits user settings for **6**, and offers built-in experiments for **4**, plus read-only project diagnostics for standalone npm projects and ordinary Git working trees.
 
 | Tool | Editable user settings | Network Lab |
 | --- | --- | --- |
@@ -119,7 +119,7 @@ Project files, environment variables and CLI flags may override user settings. [
 
 FuckTUN uses Tauri 2, Rust, React and TypeScript. In addition to the runtime requirements, install Git for Windows, Node.js (CI uses `22.22.3`), npm, stable Rust and the Windows C++ build tools.
 
-The following commands use `main`, which includes unreleased v0.4.2 changes. To build v0.4.1 instead, run `git switch --detach v0.4.1` immediately after `cd FuckTUN`.
+The following commands use `main`. To build the exact `v0.5.0` tag, run `git switch --detach v0.5.0` immediately after `cd FuckTUN`.
 
 ```powershell
 git clone https://github.com/moye12325/FuckTUN.git
@@ -159,9 +159,9 @@ This is my personal position. It does not add any conditions to the MIT License.
 
 [first]: https://github.com/moye12325/FuckTUN/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22
 [people]: https://github.com/moye12325/FuckTUN/graphs/contributors
-[zip]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip
-[checksum]: https://github.com/moye12325/FuckTUN/releases/download/v0.4.1/FuckTUN-v0.4.1-windows-x64.zip.sha256
-[release]: https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1
+[zip]: https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip
+[checksum]: https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip.sha256
+[release]: https://github.com/moye12325/FuckTUN/releases/tag/v0.5.0
 [releases]: https://github.com/moye12325/FuckTUN/releases
 [bug]: https://github.com/moye12325/FuckTUN/issues/new?template=bug.md
 [issues]: https://github.com/moye12325/FuckTUN/issues
