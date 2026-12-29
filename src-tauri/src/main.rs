@@ -4,6 +4,7 @@ mod clash;
 mod config;
 mod project;
 mod session;
+mod shell;
 mod sources;
 mod tools;
 use config::{Change, Preview, Request, Scan};
