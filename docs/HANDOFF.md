@@ -2,7 +2,20 @@
 
 2026-12-28 · [夜间执行与断点](overnight/2026-12-28/MISSION.md) · 先读[设计](SOURCE-HUB.md)和[任务](superpowers/plans/2026-12-26-source-hub.md)。
 
-## 当前断点 · 2026-12-29 主线整合与 v0.5.0 发布
+## 当前断点 · 2026-12-30 `feat/terminal-hub` 独立工作树演进
+
+- **工作树与隔离约束**：本分支位于独立 worktree `C:\Users\Kane\.worktrees\FuckTUN-terminal-hub`（基于 `main` @ `6a1ae4a`），**不合并到主工作区 `main`**。
+- **新产品定位已固化**：[TERMINAL-HUB.md](TERMINAL-HUB.md) · [重构计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)。核心方向为“浏览器归 Clash，开发终端归 FuckTUN”——不开 TUN、不改系统代理、默认不改 Clash 规则，统一管理各类 Shell（`cmd` / `PowerShell` / `pwsh` / `Git Bash` / Agent 子终端）与命令行工具的代理分流、镜像源及配置文件。
+- **当前执行批次（M1 · T1.1/T1.2/T1.4 已完成）**：
+  - 按 TDD 先红（`shell::` 6/6 失败）后绿，落地 `src-tauri/src/shell.rs`：实现统一 `NO_PROXY` 规范化/注入防护、`pwsh` / `Windows PowerShell` / `Git Bash` 受控 Profile 区块无损读写、只读脱敏状态检查（`ManagedStatus` 不透传私有域名），以及基于 `config::Change` 的隔离写入/外部修改拦截/无损撤销。
+  - 实际验证命令与结果（在 `C:\Users\Kane\.worktrees\FuckTUN-terminal-hub` 执行）：
+    - `cargo fmt --manifest-path src-tauri/Cargo.toml --check`：通过
+    - `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml`：**121 通过 / 0 失败 / 9 忽略**（含 `shell::tests::*` 6/6）
+    - `node --experimental-strip-types --test scripts/*.test.mjs`：**130/130 通过**
+  - **未测项**：尚未接入 Tauri IPC / 前端构建 / 桌面 UI 冒烟；未对真实用户 Profile 做写入测试。
+  - **下一步**：完成 **T1.3**（将各 Shell Profile 发现与 `shell::preview_change` 接入 `Scan` / `main.rs` IPC，并补充可选 `cmd`/用户级环境变量策略），随后进入 **M2**（`src-tauri/src/probe.rs` 3 秒轻量连通性探测 + 离线回环单测）与 **M3**（极简主界面重构）。
+
+### 主线 `v0.5.0` 归档基线（2026-12-29）
 
 - **主分支整合完成**：已将 `release/042-readiness` → `feat/project-diagnostics` → `feat/ux-guided-git`（PR #26 已合并）全部有效开发代码合入 `main`；移除了已合入 `main` 的 `FuckTUN-core` worktree 及全部已合并旧分支。明确跳过未合入的本地废弃限制性许可草案 `docs/restricted-license-review`（保留 MIT `LICENSE` 与独立 `AUTHOR-STATEMENT.md`）。
 - **v0.5.0 正式发布并核验完成**：标签 `v0.5.0` 指向 `08bdad4`，[主线 Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52485146314) 通过，[GitHub Release v0.5.0](https://github.com/moye12325/FuckTUN/releases/tag/v0.5.0) 已发布为最新正式版，详见 [v0.5.0 发布与验收记录](releases/v0.5.0.md)。Node **130/130**、前端构建、Rust fmt、Rust **115 通过 / 9 忽略**、隔离 CLI 回放 **5/5**、Release 构建通过；`FuckTUN-v0.5.0-windows-x64.zip`（SHA-256 `c505a15fe9020c33dee8a249d95377b3c3e60b3c2ce0378f4b71127804c942ca`）及 `.sha256` 远端附件摘要与本地完全一致；独立解压四文件哈希一致，`scripts/desktop-suite.ps1 -Run -SkipPublic` 八组桌面场景 **8/8 通过**（EXE SHA-256 `25d0c75ea4ff9086da892881548e6b50fc4b9d5fc828c8a92b3c6df32cb0b2f7`，摘要保留本机 `portable/v0.5.0-desktop-suite-a9e4c971/summary.json`）。中英文 README 和 `site/` 已同步指向 `v0.5.0`（保留原 v0.4.1 截图和 v0.3.0 基准记录，不改名冒充新版截图）。

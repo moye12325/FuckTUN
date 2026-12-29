@@ -1,12 +1,21 @@
 # FuckTUN 路线图
 
-[首页](../README.md) · [使用手册](USAGE.md) · [验收报告](overnight/2026-12-28/MORNING-REPORT.md) · [GitHub Issues](https://github.com/moye12325/FuckTUN/issues)
+[首页](../README.md) · [使用手册](USAGE.md) · [开发终端新定位](TERMINAL-HUB.md) · [GitHub Issues](https://github.com/moye12325/FuckTUN/issues)
 
-**目标是回答：在这个项目里执行这条命令，它会读哪份配置、访问哪个源，我该改哪一项？**
+**新方向（`feat/terminal-hub` 独立工作树演进中）：浏览器归 Clash，开发终端归 FuckTUN。**
 
-换源决定去哪里，代理决定怎么去。识别配置、验证工具读取、测量速度、确认 Clash 实际出站需要各自的证据。缺少证据时显示未知，不替用户改配置。
+不开 TUN、不改系统代理、不干扰浏览器，统一管理 Windows 开发终端（`cmd`、`PowerShell`、`pwsh`、`Git Bash`、AI Agent 子终端及其中运行的各类开发命令）的代理分流、镜像源与配置文件。详见 [产品定位基线](TERMINAL-HUB.md) 与 [重构计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)。
 
-## 已发布的 Windows 预览版
+| 阶段 | 目标 | 核心内容 |
+| --- | --- | --- |
+| **M1（当前）** | 终端壳层与 `NO_PROXY` 统一托管 | 无损管理 `pwsh` / `Windows PowerShell` / `Git Bash` 受控 Profile 区块与统一 `NO_PROXY` 直连名单，覆盖 `gh`、`glab`、`curl`、`uv`、`go` 等吃环境变量命令 |
+| **M2** | 3 秒轻量连通性探测 | 不锁死 Node/Git 版本、不下载大包，快速对比直连 vs 本地代理耗时 |
+| **M3** | 主界面大瘦身 | 收拢为「开发终端总览」「分流与源规则」「变更与高级工具」，默认隐藏修改 Clash 规则以免影响浏览器 |
+| **M4** | 工具深化与终端自检 | 补齐 `uv` / `pnpm` 等高频工具原生写入，增加终端内自检能力 |
+
+---
+
+## 已发布的 Windows 版本（`main` 基线）
 
 | 版本 | 解决的问题 | 已交付 |
 | --- | --- | --- |
