@@ -4,7 +4,7 @@
 
 ## 当前断点 · 2026-12-29 主线恢复
 
-- [dev.2 夜间任务](overnight/2026-12-29/MISSION.md) · [恢复进度](overnight/2026-12-29/PROGRESS.md)。A–C 已接入，新增退出拦截、键盘和中英窄屏回归；进入独立打包验收 D。
+- [dev.2 夜间任务](overnight/2026-12-29/MISSION.md) · [恢复进度](overnight/2026-12-29/PROGRESS.md)。本地开发版 `b3d8996` 完成六组解压验收，见[指南](releases/v0.5.0-dev.2.md)与[报告](overnight/2026-12-29/REPORT.md)。[Draft PR #26](https://github.com/moye12325/FuckTUN/pull/26) 等待试用，未合并、未发布；勿以旧包或 CI 构建替换当前验收包。
 
 - [x] [路线图](ROADMAP.md)已更新。先看 [v0.4.2 发布门槛](superpowers/plans/2026-12-28-v042-release.md)，再看 [v0.5 清单](superpowers/plans/2026-12-28-v050-project.md)、[边界](V05-PROJECT-DIAGNOSTICS.md)和[矩阵](V05-TEST-MATRIX.md)。旧的夜间断点是历史记录，不能用于推断新包已上线。
 
