@@ -11,6 +11,7 @@
 | 未签名便携包 | `portable/FuckTUN-v0.5.0-dev.2-b3d8996-windows-x64.zip`（5,450,775 字节） |
 | 摘要文件 | 同名 ZIP 旁的 `.zip.sha256` |
 | 通过验收的程序 | `portable/FuckTUN-v0.5.0-dev.2-b3d8996-windows-x64/FuckTUN.exe` |
+| 离线图解 | `portable/ux-dev2-b3d8996/guide.html`，可单独打开，不启动应用；不在便携包内 |
 | 合成示例图 | `portable/ux-dev2-b3d8996/overview.png`（带说明拼图），同目录 `SHA256SUMS.txt` 和六张实机原图 |
 
 ```text
@@ -49,10 +50,14 @@ cargo build --locked --offline --release --manifest-path src-tauri/Cargo.toml
 node scripts/guide-layout.cjs
 
 $base='portable/FuckTUN-v0.5.0-dev.2-b3d8996-windows-x64'
-Get-FileHash "$base.zip" -Algorithm SHA256
-# 交付时已独立解压。复现请另选一个全新的目录，不覆盖验收产物。
-$exe="$base/FuckTUN.exe"
+$expected='c158a423363f544011a0047f6a57e7da1aa57fb11bf32d36fd6d3ab96eebc9d4'
+if ((Get-FileHash -LiteralPath "$base.zip").Hash -ne $expected) { throw 'ZIP mismatch' }
+$dest="portable/recheck-$([guid]::NewGuid())"
+Expand-Archive -LiteralPath "$base.zip" -DestinationPath $dest -ErrorAction Stop
+$exe="$dest/FuckTUN.exe"
 pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -Executable $exe -VerifyGuided
+pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -Executable $exe -VerifyGuided -GuidedCase Cancel
+pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -Executable $exe -VerifyGuided -GuidedCase Confirm
 pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -Executable $exe -VerifyProject
 pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -Executable $exe -VerifyGit
 pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -Executable $exe -VerifyTools
@@ -66,12 +71,20 @@ pwsh -NoProfile -File scripts/smoke.ps1 -SkipPublic -Executable $exe
 | 前端补测 | Edge 无头 + 生产构建 + 合成 IPC，中文/英文各 930×680 和 744×544。Tab、Enter、Space、Escape、端口校验、预览取消、受阻解释、撤销、清除项目报告、手填端口带入测速页通过。检查了主要容器横向边界、存储键和请求白名单。非原生 DPI 测试。 |
 | 打包 | ZIP 重新解压，EXE、WebView2Loader.dll、LICENSE、使用说明.txt 四项分别比对压缩流、构建输入和解压文件 SHA-256 一致。 |
 | Guided | 预览取消哈希不变，提交、GitLab 保留、手动复核、关闭选否、撤销恢复原字节；预览后及撤销前外部修改均拒绝覆盖。非标准代理隐藏且编辑禁用。 |
+| Guided · Cancel | 禁用此站代理 → 预览 → 返回调整 → 取消；直接退出无备份提示，原文件 SHA-256 不变。 |
+| Guided · Confirm | 核对仅 GitHub 代理值清空；重选相同值不可重复提交，重扫仍为两站禁用。关闭选是后正常退出，文件与保存后哈希一致。 |
 | Project | 原生选目录 A/B、Git-only、认证地址保护、取消、清除、无效目录、英文、换页、合成敏感标记负控、文件哈希与缺失文件未创建均通过。 |
 | Git / Tools | GitLab 未设显示继承；Git 与 npm 修改前、修改后和撤销后复核，环境覆盖阻止 Git 重放，外部变化使结果作废。 |
 | History | 使用不含 Node 的测试 PATH，使 npm 请求在启动前失败，验证本地历史启停、清空和失败分组；不代表成功测速。 |
 | Base | 合成配置写入/撤销、Clash 扩展夹具、软件源中心、工具能力及实验室入口通过，跳过公开取消步骤。 |
 
-各组日志在本机 `portable/b3d8996-*.log`，Project 以 `b3d8996-Project-final.log` 为准，原失败日志保留。每个场景独立检查退出码和专属成功标记。
+首次六组日志在本机 `portable/b3d8996-*.log`，Project 以 `b3d8996-Project-final.log` 为准，原失败日志保留。每个场景独立检查退出码和专属成功标记。
+
+## 断点复验 · 2026-12-29
+
+- 原交付对应的 [23814bd Windows CI](https://github.com/moye12325/FuckTUN/actions/runs/52422875314) 已通过。测试脚本 `f05b3aa` 加入 Cancel / Confirm；请勿用旧脚本，它可能忽略参数、运行默认场景并返回成功。两组必须分别看到 `Offline guided cancel passed` 和 `Offline guided confirm passed`。混用模式、拼错参数等六项负控在启动前均被拒绝。
+- 复核 ZIP 摘要和四项内容，再解压到新目录。上表八组桌面测试全部退出 0，专属标记逐项匹配；本机日志 `portable/recheck-2872d6f1-final-*.log`。重跑 Node 127/127、前端构建、fmt、Rust 115 通过 / 9 忽略、隔离 CLI 5/5 和四种前端布局均通过。未重建 release，不以 CI 构建物代替实测包。
+- 离线图解在 Edge 离线环境下验证宽 1440、930、390 像素，六个导航锚点均可用，图片与六张原图逐字节一致，无额外请求。桌面仍限单机；未获得独立评审。
 
 ## 异常和下一步
 
