@@ -15,7 +15,7 @@ import {
 import { labCases, type LabMode } from "./lab";
 import { stats, compare, matrix, checkedSample, type Attempt } from "./stats";
 
-export type Native = Exclude<Tool, "clash">;
+export type Native = Exclude<Tool, "clash" | "shell">;
 const targets = [
   ["github", "git", "GitHub", "cli / cli"],
   ["gitlab", "git", "GitLab", "gitlab-org / gitlab-runner"],

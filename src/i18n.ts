@@ -1,4 +1,50 @@
 export const english = {
+  "浏览器归 Clash，开发终端归 FuckTUN":
+    "Clash handles browsers; FuckTUN handles your dev terminals",
+  "统一管理 cmd / PowerShell / pwsh / Git Bash 与开发工具的代理分流，不开 TUN，不影响浏览器。":
+    "Manage proxy routing for cmd, PowerShell, pwsh, Git Bash and dev CLIs without TUN or touching browsers.",
+  快速连通性检测: "Quick connectivity check",
+  "仅发轻量 HEAD 请求对比直连与本地代理，几秒出结果，不下载软件包、不限工具版本。":
+    "Lightweight HEAD requests comparing direct vs. local proxy in seconds. No downloads or tool version locks.",
+  "检测中…": "Checking\u2026",
+  "3 秒测通断": "Quick check (3s)",
+  目标站点: "Target",
+  直连: "Direct",
+  本地代理: "Local proxy",
+  "本地代理（未填端口）": "Local proxy (no port)",
+  参考建议: "Hint",
+  建议走代理: "Use proxy",
+  建议直连: "Use direct",
+  代理更快: "Proxy faster",
+  直连更快: "Direct faster",
+  两者相近: "Similar",
+  直连可达: "Direct OK",
+  暂不可达: "Unreachable",
+  "终端环境托管（gh / glab / curl / uv 等）":
+    "Managed shell environments (gh / glab / curl / uv, etc.)",
+  "统一 NO_PROXY 直连名单（逗号分隔，自动保留本机回环）":
+    "Unified NO_PROXY direct list (comma-separated, loopback always kept)",
+  已检测到: "Detected",
+  "未在 PATH 检测到": "Not in PATH",
+  托管标记异常: "Corrupted markers",
+  "已托管 · :{port} · 直连 {count} 项":
+    "Managed · :{port} · {count} direct entries",
+  未托管: "Unmanaged",
+  启动代理窗口: "Open proxy shell",
+  更新托管: "Update",
+  托管代理: "Manage proxy",
+  移除托管: "Remove",
+  常用工具配置: "Core tool configs",
+  官方源未走代理: "Official registry without proxy",
+  镜像可能绕代理: "Mirror may route via proxy",
+  "只管理开发终端与工具配置，不修改 Windows 系统代理，不影响浏览器。":
+    "Manages dev terminals and tool configs only. Windows system proxy and browsers are untouched.",
+  高级工具: "Advanced",
+  "终端环境 Profile · 仅修改受控标记区块，不影响浏览器与 Windows 系统代理":
+    "Shell profile · Edits only the FuckTUN managed block. Browsers and Windows system proxy are untouched",
+  "注意：修改 Clash 规则会同时影响浏览器等所有经过 Clash 的应用。浏览器通常直接走 Clash 自身规则，无需在此修改。":
+    "Note: Clash rules also affect browsers and other apps routed through Clash. Browsers normally follow Clash directly without edits here.",
+  "连通性检测失败，请稍后重试。": "Connectivity check failed. Please retry.",
   "复核未通过，请重新扫描并在配置检查中核对工具版本与覆盖项。":
     "Check incomplete. Rescan, then review tool versions and overrides in Config checks.",
   复核条件与限制: "Check requirements and limits",

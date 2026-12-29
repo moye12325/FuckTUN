@@ -40,11 +40,13 @@ import {
 import {
   api,
   validPort,
+  type ProbeRow,
   type Snapshot,
   type Tool,
   type Preview,
   type Row,
 } from "./api";
+import { PROBE_TARGETS } from "./terminalHub";
 import { Terminal } from "./Terminal";
 import { Evidence } from "./Evidence.tsx";
 import { Activity, type LabMode } from "./lab";
@@ -63,6 +65,7 @@ const names = {
   cargo: "Cargo",
   yarn: "Yarn",
   clash: "Clash 规则",
+  shell: "终端环境",
 };
 const modes = {
   git: "用户级 .gitconfig · 仅修改 HTTPS 精确域名，不影响 SSH",
@@ -74,6 +77,7 @@ const modes = {
   cargo:
     "Cargo 用户 config.toml · http.proxy 影响所有源。项目配置或环境变量可能优先",
   clash: "当前订阅前置规则 · 仅新增精确域名，不修改订阅下载文件",
+  shell: "终端环境 Profile · 仅修改受控标记区块，不影响浏览器与 Windows 系统代理",
 } as const;
 const native = ["git", "npm", "pip", "conda", "cargo", "yarn"] as const;
 const files = {
@@ -115,12 +119,10 @@ const pages = [
 type WriteReport = { matched: boolean; message: Message };
 type Page = (typeof pages)[number][0];
 const sections = [
-  ["首页", House, ["home"]],
-  ["开发工具", Blocks, ["rules", "sources", "guide"]],
-  ["网络诊断", ScanLine, ["project", "audit"]],
-  ["网络测速", Gauge, ["bench"]],
+  ["首页", House, ["home", "guide"]],
+  ["开发工具", Blocks, ["rules", "sources"]],
   ["变更记录", History, ["history"]],
-  ["设置", Settings, ["sync", "session"]],
+  ["高级工具", Settings, ["project", "audit", "bench", "session", "sync"]],
 ] as const satisfies readonly (readonly [
   Message,
   typeof House,
@@ -216,7 +218,9 @@ function Editor({
     (tool === "npm" && (key === "registry" || key === "mirror-bypass")) ||
     ((tool === "pip" || tool === "conda") && key === "public-source");
   const value = guided
-    ? edit.guided!
+    ? tool === "shell" && edit.guided === ""
+      ? null
+      : edit.guided!
     : sourceAction
       ? null
       : clash
@@ -323,7 +327,7 @@ function Editor({
               )}
             </p>
           )}
-          {guided && (
+          {guided && tool === "git" && (
             <p>{t("GitLab 保持不变。项目配置仍可覆盖这条用户规则。")}</p>
           )}
           <code>{diff.file}</code>
@@ -476,7 +480,7 @@ function Editor({
           )}
         </div>
       )}
-      {tool !== "git" && !clash && !sourceAction && (
+      {tool !== "git" && tool !== "shell" && !clash && !sourceAction && (
         <div className="callout">
           {t("这是工具级配置，不仅限于官方源。请先核对私有源和环境变量。")}
           {data.env.length > 0 && (
@@ -530,6 +534,22 @@ function App() {
   const [activity] = useState(() => new Activity());
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState<{ rev: number; values: string[] }>();
+  const [probeRows, setProbeRows] = useState<ProbeRow[]>([]);
+  const [probing, setProbing] = useState(false);
+  const [probeError, setProbeError] = useState("");
+  async function runQuickProbe() {
+    if (probing) return;
+    setProbing(true);
+    setProbeError("");
+    try {
+      const p = validPort(port) ? Number(port) : null;
+      setProbeRows(await api.quickProbe([...PROBE_TARGETS], p));
+    } catch {
+      setProbeError(t("连通性检测失败，请稍后重试。"));
+    } finally {
+      setProbing(false);
+    }
+  }
   async function verify(rev: number) {
     if (!activity.begin("verify")) return;
     setCheck(undefined);
@@ -664,18 +684,21 @@ function App() {
           FuckTUN
         </div>
         <nav>
-          {sections.map(([label, Icon, [id]]) => (
-            <button
-              key={id}
-              aria-current={section[0] === label ? "page" : undefined}
-              className={section[0] === label ? "selected" : ""}
-              onClick={() => nav(id)}
-            >
-              <Icon />
-              {t(label)}
-              {id === "bench" && testing && <i />}
-            </button>
-          ))}
+          {sections.map(([label, Icon, ids]) => {
+            const id = ids[0];
+            return (
+              <button
+                key={id}
+                aria-current={section[0] === label ? "page" : undefined}
+                className={section[0] === label ? "selected" : ""}
+                onClick={() => nav(id)}
+              >
+                <Icon />
+                {t(label)}
+                {(ids as readonly Page[]).includes("bench") && testing && <i />}
+              </button>
+            );
+          })}
         </nav>
         <div className="bottom">
           <div>
@@ -717,7 +740,7 @@ function App() {
             )}
           </div>
         </header>
-        {section[2].length > 1 && page !== "guide" && (
+        {section[2].length > 1 && page !== "home" && page !== "guide" && (
           <div className="ft-subnav">
             {section[2].map((id) => (
               <button
@@ -760,6 +783,15 @@ function App() {
             {page === "home" && (
               <Overview
                 data={data}
+                port={port}
+                setPort={changePort}
+                probeRows={probeRows}
+                probing={probing}
+                probeError={probeError}
+                onProbe={runQuickProbe}
+                onManageShell={(shell, value) =>
+                  open({ tool: "shell", key: shell.id, guided: value ?? "" })
+                }
                 nav={nav}
                 settings={(tool) => {
                   tab(tool);
@@ -800,6 +832,13 @@ function App() {
             )}
             {(page === "rules" || page === "sync") && (
               <>
+                {page === "sync" && (
+                  <div className="callout">
+                    {t(
+                      "注意：修改 Clash 规则会同时影响浏览器等所有经过 Clash 的应用。浏览器通常直接走 Clash 自身规则，无需在此修改。",
+                    )}
+                  </div>
+                )}
                 <div className="band">
                   <div>
                     <h2>
@@ -1217,8 +1256,9 @@ function App() {
                 edit={edit}
                 close={() => open(undefined)}
                 done={(msg) => {
+                  const isGitGuide = edit.tool === "git" ? edit.guided : undefined;
                   open(undefined);
-                  scan(msg, undefined, edit.guided);
+                  scan(msg, undefined, isGitGuide);
                 }}
               />
             )}

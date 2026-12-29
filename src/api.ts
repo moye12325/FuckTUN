@@ -3,12 +3,47 @@ import { invoke } from "@tauri-apps/api/core";
 import type { EvidenceRow } from "./evidence.ts";
 export type Row = { key: string; value: string; editable: boolean };
 export type Source = { rows: Row[]; error: string };
-export type Tool = "git" | "npm" | "pip" | "conda" | "cargo" | "yarn" | "clash";
-export type Snapshot = Record<Tool, Source> & {
+export type Tool =
+  | "git"
+  | "npm"
+  | "pip"
+  | "conda"
+  | "cargo"
+  | "yarn"
+  | "clash"
+  | "shell";
+export type ManagedStatus = {
+  managed: boolean;
+  port: number | null;
+  noProxyCount: number;
+  corrupted: boolean;
+};
+export type ShellEntry = {
+  id: "pwsh" | "powershell" | "gitbash" | "cmd";
+  name: string;
+  installed: boolean;
+  profileFile: string;
+  editable: boolean;
+  status: ManagedStatus;
+};
+export type ProbeOutcome = {
+  ok: boolean;
+  status: number;
+  ms: number | null;
+  reason: "ok" | "timeout" | "connect_error" | "http_error" | "unavailable";
+};
+export type ProbeRow = {
+  id: string;
+  label: string;
+  direct: ProbeOutcome;
+  proxy: ProbeOutcome | null;
+};
+export type Snapshot = Record<Exclude<Tool, "shell">, Source> & {
   evidence: EvidenceRow[];
+  shells: ShellEntry[];
   sources: {
     tool:
-      | Exclude<Tool, "git" | "clash">
+      | Exclude<Tool, "git" | "clash" | "shell">
       | "pnpm"
       | "bun"
       | "uv"
@@ -77,6 +112,8 @@ export const api = {
   ticket: () => invoke<number>("lab_ticket"),
   run: (id: string, port: number | null, ticket: number) =>
     invoke<Sample>("benchmark", { id, port, ticket }),
+  quickProbe: (ids: string[], port: number | null) =>
+    invoke<ProbeRow[]>("quick_probe", { ids, port }),
 };
 export function validPort(port: string) {
   return /^\d+$/.test(port) && Number(port) > 0 && Number(port) < 65536;

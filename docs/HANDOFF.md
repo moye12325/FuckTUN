@@ -6,14 +6,20 @@
 
 - **工作树与隔离约束**：本分支位于独立 worktree `C:\Users\Kane\.worktrees\FuckTUN-terminal-hub`（基于 `main` @ `6a1ae4a`），**不合并到主工作区 `main`**。
 - **新产品定位已固化**：[TERMINAL-HUB.md](TERMINAL-HUB.md) · [重构计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)。核心方向为“浏览器归 Clash，开发终端归 FuckTUN”——不开 TUN、不改系统代理、默认不改 Clash 规则，统一管理各类 Shell（`cmd` / `PowerShell` / `pwsh` / `Git Bash` / Agent 子终端）与命令行工具的代理分流、镜像源及配置文件。
-- **当前执行批次（M1 · T1.1/T1.2/T1.4 已完成）**：
-  - 按 TDD 先红（`shell::` 6/6 失败）后绿，落地 `src-tauri/src/shell.rs`：实现统一 `NO_PROXY` 规范化/注入防护、`pwsh` / `Windows PowerShell` / `Git Bash` 受控 Profile 区块无损读写、只读脱敏状态检查（`ManagedStatus` 不透传私有域名），以及基于 `config::Change` 的隔离写入/外部修改拦截/无损撤销。
-  - 实际验证命令与结果（在 `C:\Users\Kane\.worktrees\FuckTUN-terminal-hub` 执行）：
-    - `cargo fmt --manifest-path src-tauri/Cargo.toml --check`：通过
-    - `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml`：**121 通过 / 0 失败 / 9 忽略**（含 `shell::tests::*` 6/6）
-    - `node --experimental-strip-types --test scripts/*.test.mjs`：**130/130 通过**
-  - **未测项**：尚未接入 Tauri IPC / 前端构建 / 桌面 UI 冒烟；未对真实用户 Profile 做写入测试。
-  - **下一步**：完成 **T1.3**（将各 Shell Profile 发现与 `shell::preview_change` 接入 `Scan` / `main.rs` IPC，并补充可选 `cmd`/用户级环境变量策略），随后进入 **M2**（`src-tauri/src/probe.rs` 3 秒轻量连通性探测 + 离线回环单测）与 **M3**（极简主界面重构）。
+- **已完成交付（M1 + M2 + M3 可运行成品已打包）**：
+  - **可运行便携成品**：`C:\Users\Kane\.worktrees\FuckTUN-terminal-hub\portable\FuckTUN-terminal-hub-preview\FuckTUN.exe`（EXE SHA-256 `04c691f86c1dfb464e8a04fcca9ee62a67fc2a69c435edc0e5d165b846ea1c82`，同目录含 `WebView2Loader.dll` 与 `LICENSE`）。
+  - **M1（Shell 托管与统一 `NO_PROXY`）**：`src-tauri/src/shell.rs` + `config.rs` 完整接入 `pwsh` / `Windows PowerShell` / `Git Bash` / `cmd` 发现、只读脱敏状态、受控 Profile 预览/写入/外部修改保护/20 次 LIFO 撤销。
+  - **M2（3 秒轻量连通性探测）**：`src-tauri/src/probe.rs` + `quick_probe` IPC，6 个白名单公共站点并发轻量 HEAD 探测，零包体下载、不锁死 Node/Git 版本。
+  - **M3（极简主界面）**：`src/Overview.tsx`、`src/QuickProbe.tsx`、`src/terminalHub.ts`、`src/main.tsx`、`src/i18n.ts`、`src/guide.css` 收拢为 4 分区侧栏（首页 / 开发工具 / 变更记录 / 高级工具），默认将 Clash 联动折叠进高级工具并标明影响浏览器警示。
+  - **实际验证命令与结果（均在 `C:\Users\Kane\.worktrees\FuckTUN-terminal-hub` 执行）**：
+    - `node --experimental-strip-types --test scripts/*.test.mjs`：**133/133 通过**（含新增 `scripts/terminalHub.test.mjs` 3/3）
+    - `npm.cmd run build`（`tsc --noEmit && vite build`）：**通过**
+    - `cargo fmt --manifest-path src-tauri/Cargo.toml --check`：**通过**
+    - `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml`：**125 通过 / 0 失败 / 9 忽略**（含 `shell::tests::*` 7/7、`probe::tests::*` 3/3 离线回环实测）
+    - `cargo build --locked --offline --release --manifest-path src-tauri/Cargo.toml`：**通过**
+    - 隔离桌面实机验收（全新临时 HOME/APPDATA/WebView2）：`scripts/smoke.ps1 -SkipPublic -VerifyGuided`（Standard / Cancel / Confirm 3/3 通过）+ 新首页 UI 与 Git Bash `.bashrc` 预览/写入/无损撤销全通过。
+  - **未测项**：尚未对真实用户 Profile 执行写入、未执行公网真实 `3 秒测通断` 联网样本、旧版 `scripts/smoke.ps1` 的 `Project` / `History` / `Base` 子场景尚需按精简后的 4 分区侧栏（「高级工具」）同步导航路径；`uv` / `pnpm` 原生写入与用户级环境变量选项留待 M4。
+  - **下一步**：等用户试用预览成品并确认开放问题（用户级环境变量 vs 纯 Shell Profile、`NO_PROXY` 持久化位置、旧版高级页面的去留与 M4 优先级）后继续迭代。
 
 ### 主线 `v0.5.0` 归档基线（2026-12-29）
 
