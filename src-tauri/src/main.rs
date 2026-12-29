@@ -2,6 +2,7 @@
 mod bench;
 mod clash;
 mod config;
+mod probe;
 mod project;
 mod session;
 mod shell;
@@ -154,6 +155,12 @@ async fn benchmark(id: String, port: Option<u16>, ticket: u32) -> Result<bench::
         .map_err(|_| "测速任务中断")?
 }
 #[tauri::command]
+async fn quick_probe(ids: Vec<String>, port: Option<u16>) -> Result<Vec<probe::ProbeRow>> {
+    tauri::async_runtime::spawn_blocking(move || probe::run(&ids, port))
+        .await
+        .map_err(|_| "连通性检测中断")?
+}
+#[tauri::command]
 fn cancel() {
     bench::cancel()
 }
@@ -208,6 +215,7 @@ fn main() {
             verify,
             lab_ticket,
             benchmark,
+            quick_probe,
             cancel,
             session::terminal
         ])

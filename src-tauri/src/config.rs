@@ -652,6 +652,7 @@ fn public_git<S: serde::Serializer>(
 pub struct Scan {
     evidence: evidence::Plan,
     sources: Vec<crate::sources::Entry>,
+    shells: Vec<crate::shell::ShellEntry>,
     #[serde(serialize_with = "public_git")]
     git: Source,
     npm: Source,
@@ -707,6 +708,7 @@ impl Scan {
         let yarn = load("yarn");
         Self {
             sources: crate::sources::scan(&npm, &pip, &conda, &cargo, &yarn),
+            shells: crate::shell::scan(),
             installed: crate::session::installed(),
             evidence: evidence::Plan::new(&git, &npm, evidence::layers()),
             git,
@@ -753,6 +755,9 @@ impl Scan {
     pub fn preview(&self, r: Request) -> Result<(Change, Preview)> {
         if r.rev != self.rev {
             return Err("视图已过期".into());
+        }
+        if r.tool == "shell" {
+            return crate::shell::preview_shell(&home()?, &r.key, r.value.as_deref());
         }
         let key = &r.key;
         let val = r.value.as_deref();
@@ -887,10 +892,10 @@ pub struct Request {
 }
 #[derive(Serialize)]
 pub struct Preview {
-    label: String,
-    from: Option<String>,
-    to: Option<String>,
-    file: String,
+    pub label: String,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub file: String,
 }
 #[test]
 fn alias_guard() {

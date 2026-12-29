@@ -1,11 +1,14 @@
 //! Managed proxy blocks for Windows developer shells (pwsh, Windows PowerShell, Git Bash)
 //! and unified NO_PROXY normalization. Never touches Windows system proxy or browser settings.
 use crate::{
-    config::{self, Change},
-    Result,
+    config::{self, Change, Preview},
+    session, Result,
 };
 use serde::Serialize;
-use std::path::PathBuf;
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 
 pub const START_MARKER: &str = "# >>> FuckTUN managed proxy >>>";
 pub const END_MARKER: &str = "# <<< FuckTUN managed proxy <<<";
@@ -21,6 +24,32 @@ pub enum ShellKind {
 }
 
 impl ShellKind {
+    pub fn id(self) -> &'static str {
+        match self {
+            ShellKind::Pwsh => "pwsh",
+            ShellKind::WindowsPowerShell => "powershell",
+            ShellKind::GitBash => "gitbash",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            ShellKind::Pwsh => "PowerShell 7 (pwsh)",
+            ShellKind::WindowsPowerShell => "Windows PowerShell",
+            ShellKind::GitBash => "Git Bash",
+        }
+    }
+
+    pub fn display_file(self) -> &'static str {
+        match self {
+            ShellKind::Pwsh => "Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1",
+            ShellKind::WindowsPowerShell => {
+                "Documents\\WindowsPowerShell\\Microsoft.PowerShell_profile.ps1"
+            }
+            ShellKind::GitBash => "~/.bashrc",
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             ShellKind::Pwsh => "pwsh · 代理环境",
@@ -35,6 +64,172 @@ impl ShellKind {
             ShellKind::Pwsh | ShellKind::WindowsPowerShell => "\r\n",
         }
     }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShellEntry {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub installed: bool,
+    pub profile_file: &'static str,
+    pub editable: bool,
+    pub status: ManagedStatus,
+}
+
+pub fn kind_from_key(key: &str) -> Option<ShellKind> {
+    match key {
+        "pwsh" => Some(ShellKind::Pwsh),
+        "powershell" => Some(ShellKind::WindowsPowerShell),
+        "gitbash" => Some(ShellKind::GitBash),
+        _ => None,
+    }
+}
+
+pub fn profile_path(home: &Path, kind: ShellKind) -> PathBuf {
+    match kind {
+        ShellKind::Pwsh => home.join("Documents/PowerShell/Microsoft.PowerShell_profile.ps1"),
+        ShellKind::WindowsPowerShell => {
+            home.join("Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1")
+        }
+        ShellKind::GitBash => home.join(".bashrc"),
+    }
+}
+
+fn shell_installed(id: &str) -> bool {
+    match id {
+        "pwsh" => session::find("pwsh.exe").is_some(),
+        "powershell" => {
+            session::find("powershell.exe").is_some()
+                || env::var_os("SystemRoot").is_some_and(|root| {
+                    PathBuf::from(root)
+                        .join("System32/WindowsPowerShell/v1.0/powershell.exe")
+                        .is_file()
+                })
+        }
+        "gitbash" => {
+            session::find("bash.exe").is_some()
+                || Path::new(r"C:\Program Files\Git\bin\bash.exe").is_file()
+                || Path::new(r"C:\Program Files\Git\usr\bin\bash.exe").is_file()
+        }
+        "cmd" => {
+            session::find("cmd.exe").is_some()
+                || env::var_os("SystemRoot")
+                    .is_some_and(|root| PathBuf::from(root).join("System32/cmd.exe").is_file())
+        }
+        _ => false,
+    }
+}
+
+pub fn scan_in(home: Option<&Path>) -> Vec<ShellEntry> {
+    let mut entries = Vec::with_capacity(4);
+    for kind in [
+        ShellKind::Pwsh,
+        ShellKind::WindowsPowerShell,
+        ShellKind::GitBash,
+    ] {
+        let installed = shell_installed(kind.id());
+        let (editable, status) = match home {
+            Some(h) => match config::read(&profile_path(h, kind)) {
+                Ok(content) => {
+                    let st = inspect_profile(content.as_deref());
+                    (!st.corrupted, st)
+                }
+                Err(_) => (
+                    false,
+                    ManagedStatus {
+                        corrupted: true,
+                        ..ManagedStatus::default()
+                    },
+                ),
+            },
+            None => (false, ManagedStatus::default()),
+        };
+        entries.push(ShellEntry {
+            id: kind.id(),
+            name: kind.name(),
+            installed,
+            profile_file: kind.display_file(),
+            editable,
+            status,
+        });
+    }
+    entries.push(ShellEntry {
+        id: "cmd",
+        name: "Command Prompt (cmd)",
+        installed: shell_installed("cmd"),
+        profile_file: "按会话 / 环境变量",
+        editable: false,
+        status: ManagedStatus::default(),
+    });
+    entries
+}
+
+pub fn scan() -> Vec<ShellEntry> {
+    let home = env::var_os("USERPROFILE")
+        .or_else(|| env::var_os("HOME"))
+        .map(PathBuf::from);
+    scan_in(home.as_deref())
+}
+
+fn parse_shell_value(raw: &str) -> Result<ShellProxyConfig> {
+    let (port_str, bypass_str) = match raw.split_once('|') {
+        Some((p, b)) => (p.trim(), b),
+        None => (raw.trim(), ""),
+    };
+    let port = port_str
+        .parse::<u16>()
+        .ok()
+        .filter(|&p| p > 0)
+        .ok_or("端口必须在 1 到 65535 之间")?;
+    let no_proxy: Vec<String> = bypass_str
+        .split(',')
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect();
+    let refs: Vec<&str> = no_proxy.iter().map(String::as_str).collect();
+    normalize_no_proxy(&refs)?;
+    Ok(ShellProxyConfig { port, no_proxy })
+}
+
+fn status_summary(status: &ManagedStatus) -> Option<String> {
+    if !status.managed {
+        return None;
+    }
+    Some(match status.port {
+        Some(port) => format!(
+            "http://127.0.0.1:{port} · 直连 {} 项",
+            status.no_proxy_count
+        ),
+        None => format!("已托管 · 直连 {} 项", status.no_proxy_count),
+    })
+}
+
+pub fn preview_shell(home: &Path, key: &str, value: Option<&str>) -> Result<(Change, Preview)> {
+    let kind = kind_from_key(key).ok_or("不支持的终端类型")?;
+    let path = profile_path(home, kind);
+    if matches!(kind, ShellKind::Pwsh | ShellKind::WindowsPowerShell) {
+        let docs = home.join("Documents");
+        let meta = std::fs::symlink_metadata(&docs).map_err(|_| "未找到用户 Documents 目录")?;
+        if !meta.is_dir() {
+            return Err("用户 Documents 目录不可安全写入".into());
+        }
+    }
+    let cfg = match value {
+        Some(v) if !v.trim().is_empty() => Some(parse_shell_value(v)?),
+        _ => None,
+    };
+    let change = preview_change(path, kind, cfg.as_ref())?;
+    let before_status = inspect_profile(change.before.as_deref());
+    let after_status = inspect_profile(Some(&change.after));
+    let preview = Preview {
+        label: change.label.clone(),
+        from: status_summary(&before_status),
+        to: status_summary(&after_status),
+        file: kind.display_file().into(),
+    };
+    Ok((change, preview))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -419,5 +614,37 @@ mod tests {
         change.write(true).unwrap();
         assert!(change.matches(true));
         assert_eq!(std::fs::read_to_string(&profile).unwrap(), user_text);
+    }
+
+    #[test]
+    fn scan_and_preview_shell_redact_paths_and_round_trip() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert!(preview_shell(tmp.path(), "pwsh", Some("7897")).is_err());
+        std::fs::create_dir(tmp.path().join("Documents")).unwrap();
+        let (change, view) = preview_shell(
+            tmp.path(),
+            "pwsh",
+            Some("7897|gitlab.com,secret.corp.internal"),
+        )
+        .unwrap();
+        let view_json = serde_json::to_string(&view).unwrap();
+        assert!(!view_json.contains("secret.corp.internal"));
+        assert!(view_json.contains("127.0.0.1:7897"));
+        change.write(false).unwrap();
+
+        let entries = scan_in(Some(tmp.path()));
+        assert_eq!(entries.len(), 4);
+        let pwsh = entries.iter().find(|e| e.id == "pwsh").unwrap();
+        assert!(pwsh.editable && pwsh.status.managed && pwsh.status.port == Some(7897));
+        assert_eq!(pwsh.status.no_proxy_count, 5);
+        let scan_json = serde_json::to_string(&entries).unwrap();
+        assert!(!scan_json.contains(&tmp.path().to_string_lossy().to_string()));
+        assert!(!scan_json.contains("secret.corp.internal"));
+
+        // Disable removes managed block cleanly
+        let (remove, remove_view) = preview_shell(tmp.path(), "pwsh", None).unwrap();
+        assert!(remove_view.to.is_none());
+        remove.write(false).unwrap();
+        assert!(!scan_in(Some(tmp.path()))[0].status.managed);
     }
 }
