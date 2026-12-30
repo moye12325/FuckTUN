@@ -124,3 +124,20 @@ test("offline workers use the four-section navigation and scope shell actions by
   assert.ok(read("scripts/shell-smoke.ps1").includes("Click 'Git Bash · 托管代理'"));
   assert.ok(read("src/Overview.tsx").includes('aria-label={`${shell.name} ·'));
 });
+
+test("terminal and uv workers cannot run online or alongside another mode", options, () => {
+  for (const mode of ["-VerifySession", "-VerifyUv"]) {
+    for (const [flags, reason] of [
+      [[], /require -SkipPublic/],
+      [["-SkipPublic", "-VerifyShell"], /Select one verification mode/],
+    ]) {
+      const result = spawnSync(
+        "pwsh",
+        ["-NoProfile", "-File", "scripts/smoke.ps1", "-Executable", "missing-fixture.exe", mode, ...flags],
+        { cwd: root, encoding: "utf8", timeout: 10000 },
+      );
+      assert.notEqual(result.status, 0);
+      assert.ok(reason.test(result.stderr + result.stdout), `${mode}: ${reason}`);
+    }
+  }
+});

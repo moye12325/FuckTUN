@@ -106,7 +106,8 @@ mod tests {
                     .contains("private.example.invalid"));
                 let modified = [original.clone(), b" # external".to_vec()].concat();
                 fs::write(&file, &modified).unwrap();
-                assert!(toggle().is_err() && c.write(false).is_err());
+                assert_eq!(toggle().err().as_deref(), Some("来源已变化，请重新扫描"));
+                assert!(c.write(false).is_err());
                 assert!(fs::read(&file).unwrap() == modified);
                 fs::write(&file, &original).unwrap();
                 c.write(false).unwrap();
@@ -628,6 +629,8 @@ pub struct Change {
     pub after: String,
     pub label: String,
 }
+const SOURCE_CHANGED: &str = "来源已变化，请重新扫描";
+
 impl Change {
     fn needs_guard(&self) -> bool {
         matches!(
@@ -646,7 +649,7 @@ impl Change {
             // Re-check single-link status, directory and overrides even for undo.
             let (file, text, _) = crate::sources::preview_uv()?;
             if file != self.file {
-                return Err("来源已变化，请重新扫描。".into());
+                return Err(SOURCE_CHANGED.into());
             }
             Ok(Some(text))
         } else if self.needs_guard() {
@@ -1008,7 +1011,7 @@ impl Scan {
                 .as_ref()
                 .is_some_and(|(path, text)| path == &file && text == &before)
             {
-                return Err("来源已变化，请重新扫描。".into());
+                return Err(SOURCE_CHANGED.into());
             }
             let label = "uv · index.url".to_string();
             return Ok((
@@ -1078,7 +1081,7 @@ impl Scan {
             return Err(src.error.clone());
         }
         if file_for(&r.tool)? != src.path || read(&src.path)? != src.base {
-            return Err("来源已变化，请重新扫描".into());
+            return Err(SOURCE_CHANGED.into());
         }
         tools::guard(&r.tool, &src.path)?;
         if (r.tool == "npm" && !NPM.contains(&key.as_str()))

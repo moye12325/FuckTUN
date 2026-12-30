@@ -1,0 +1,57 @@
+# Only automate the native picker owned by this synthetic app. No keystrokes or clipboard.
+if(!$SkipPublic -or !($VerifyProject -or $VerifySession) -or !$fixture -or !$proc){throw 'Requires isolated smoke worker'}
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class ProjectDialog {
+ [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageW")]private static extern IntPtr ReadText(IntPtr window,uint msg,IntPtr a,System.Text.StringBuilder value);
+ public static bool Matches(IntPtr edit, string path) {
+   var text=new System.Text.StringBuilder(path.Length+2);
+   ReadText(edit,13,(IntPtr)text.Capacity,text);
+   return text.ToString()==path;
+ }
+ [DllImport("user32.dll")]public static extern IntPtr GetDlgItem(IntPtr window,int id);
+ [DllImport("user32.dll")]public static extern IntPtr GetLastActivePopup(IntPtr window);
+ [DllImport("user32.dll")]public static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
+ [DllImport("user32.dll", CharSet=CharSet.Unicode)]public static extern IntPtr SendMessage(IntPtr window,uint msg,IntPtr a,string value);
+ [DllImport("user32.dll")]public static extern bool PostMessage(IntPtr window,uint msg,IntPtr a,IntPtr b);
+}
+"@
+function PickFixture([string]$button,[string]$path){
+ $owner=$proc.MainWindowHandle
+ if($path -and (!$VerifyProject -or !(Resolve-Path -LiteralPath $path).Path.StartsWith($fixture+'\',[StringComparison]::OrdinalIgnoreCase))){throw 'Not a project fixture'}
+ Click $button
+ $until=(Get-Date).AddSeconds(6)
+ do {
+   Start-Sleep -Milliseconds 250
+   $dlg=[ProjectDialog]::GetLastActivePopup($owner)
+   $targetPid=[uint32]0
+   $null=[ProjectDialog]::GetWindowThreadProcessId($dlg,[ref]$targetPid)
+   $ok=$dlg -ne $owner -and $targetPid -eq $proc.Id -and [ProjectDialog]::GetDlgItem($dlg,1) -ne [IntPtr]::Zero
+ } until($ok -or (Get-Date) -gt $until)
+ if(!$ok){
+  if($dlg -eq $owner){throw 'Missing modal: no popup'}
+  if($targetPid -ne $proc.Id){throw 'Missing modal: wrong owner'}
+  throw 'Missing modal: no confirm button'
+ }
+ if($path){
+    $edit=[ProjectDialog]::GetDlgItem($dlg,1152)
+    if($edit -eq [IntPtr]::Zero){throw 'Missing folder input'}
+    Start-Sleep -Milliseconds 500
+    # WM_SETTEXT targets only the isolated app's native folder edit.
+    if([ProjectDialog]::SendMessage($edit,12,0,$path) -eq [IntPtr]::Zero){throw 'Cannot enter folder'}
+    Start-Sleep -Milliseconds 250
+    if(![ProjectDialog]::Matches($edit,$path)){throw 'Folder edit did not retain synthetic path'}
+ }
+ $id=if($path){1}else{2}
+ $btn=[ProjectDialog]::GetDlgItem($dlg,$id)
+ if($btn -eq [IntPtr]::Zero -or ![ProjectDialog]::PostMessage($dlg,273,$id,$btn)){throw 'Missing dialog button'}
+ Start-Sleep -Milliseconds 1000
+ if(!$path -and [ProjectDialog]::GetLastActivePopup($owner) -eq $dlg){throw 'Picker stayed open'}
+ if($path -and [ProjectDialog]::GetLastActivePopup($owner) -eq $dlg){
+   # Some shell versions enter the folder before accepting it.
+   if(!([System.Windows.Automation.AutomationElement]::FromHandle($dlg).FindAll('Descendants',[System.Windows.Automation.Condition]::TrueCondition).Current.Name -match [regex]::Escape((Split-Path -Leaf $path)))){throw 'Fixture not selected'}
+   if(![ProjectDialog]::PostMessage($dlg,273,1,$btn)){throw 'Cannot select folder'}
+   Start-Sleep -Milliseconds 700
+ }
+}
