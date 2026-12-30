@@ -23,7 +23,7 @@
 - [x] W1 按实测能力更新双语使用手册和 Wiki。
 - [x] W2a 更新双语 Pages、合成场景截图、校验示例与站点离线构建。
 - [x] W2b 准备：按追加授权长期放行 `feat/terminal-hub` 部署，保留 `main`；增加手动 `node scripts/verify-pages.mjs --live` 验收，离线覆盖 HTTP 200 但内容仍旧的反例。
-- [ ] W2b 仅在部署环境放行且下载附件可用后发布并核对线上双语页面。
+- [x] W2b 在部署环境放行且下载附件可用后[发布](https://github.com/moye12325/FuckTUN/actions/runs/52826517568)并核对线上双语页面：12 个地址、两份下载摘要及包内 5 个文件均匹配，见[接手页](../../HANDOFF.md)。
 - [x] R1a 版本对齐，Windows x64 离线构建、独立解压验收与校验值。
 - [x] R1b GitHub Release 发布与远端版本、标签和附件验证。
 
