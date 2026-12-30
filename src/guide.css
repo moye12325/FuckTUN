@@ -332,14 +332,25 @@ button.ft-reminder {
   gap: 14px;
 }
 .ft-noproxy {
-  display: grid;
-  gap: 6px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
   font-size: 13px;
   color: #a5adac;
 }
+.ft-noproxy label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
 .ft-noproxy input {
-  width: 100%;
-  box-sizing: border-box;
+  accent-color: var(--lime);
+  width: auto;
+}
+.ft-noproxy small {
+  flex-basis: 100%;
 }
 .ft-shell-list {
   display: grid;

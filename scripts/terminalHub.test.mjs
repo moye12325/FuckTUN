@@ -7,15 +7,13 @@ import {
   shellPayload,
 } from "../src/terminalHub.ts";
 
-test("shellPayload validates port and cleans comma-separated NO_PROXY list", () => {
-  assert.equal(shellPayload("0", "gitlab.com"), null);
-  assert.equal(shellPayload("70000", "gitlab.com"), null);
-  assert.equal(shellPayload("abc", "gitlab.com"), null);
-  assert.equal(
-    shellPayload("7897", " gitlab.com , , .corp.internal "),
-    "7897|gitlab.com,.corp.internal",
-  );
-  assert.equal(shellPayload("7897", "   "), "7897");
+test("shellPayload only sends the port and explicit public preset IDs", () => {
+  for (const port of ["0", "70000", "abc", "7897|gitlab"])
+    assert.equal(shellPayload(port, []), null);
+  assert.equal(shellPayload(" 7897 ", []), "7897");
+  assert.equal(shellPayload("7897", ["gitlab", "npmmirror"]), "7897|gitlab,npmmirror");
+  for (const id of ["private.invalid", "gitlab.com", "toString", "gitlab,gitee", "*"])
+    assert.equal(shellPayload("7897", [id]), null);
 });
 
 test("probeVerdict distinguishes proxy-only, direct-only, faster, and failure", () => {

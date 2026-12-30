@@ -98,8 +98,7 @@ export type Sample = {
 };
 export const api = {
   chooseProject: () => invoke<ProjectReport | null>("choose_project"),
-  terminal: (port: number, bypass: string) =>
-    invoke("terminal", { port, bypass }),
+  terminal: (request: string) => invoke("terminal", { request }),
   scan: () => invoke<Snapshot>("scan"),
   hit: (host: string) => invoke<string | null>("hit", { host }),
   preview: (tool: Tool, key: string, value: string | null, rev: number) =>

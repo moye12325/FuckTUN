@@ -6,6 +6,9 @@
 
 - **工作树与隔离约束**：本分支位于独立 worktree `C:\Users\Kane\.worktrees\FuckTUN-terminal-hub`（基于 `main` @ `6a1ae4a`），**不合并到主工作区 `main`**。
 - **新产品定位已固化**：[TERMINAL-HUB.md](TERMINAL-HUB.md) · [重构计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)。核心方向为“浏览器归 Clash，开发终端归 FuckTUN”——不开 TUN、不改系统代理、默认不改 Clash 规则，统一管理各类 Shell（`cmd` / `PowerShell` / `pwsh` / `Git Bash` / Agent 子终端）与命令行工具的代理分流、镜像源及配置文件。
+- **M4-B · Shell 安全收口**：首页和临时终端均只传端口与显式选择的公共预设 ID；不勾选只保留回环及已有例外。更新托管端口不覆盖私有列表，移除须显式确认。非本工具可原样重建的区块禁改/禁删。扫描与预览统一目录依据，原生侧绑定路径与内容摘要，防止同内容改道；读取、写入及撤销保护父目录，拒绝重解析点。新窗口仍限 PowerShell，未打开任何交互窗口。
+  - **先红后绿**：旧实现接受原始域名、改端口丢失名单、覆盖非标准区块、同字节重定向错误回读；已用合成临时 Profile、目录联接、隐藏 `-NoProfile` 子进程覆盖。`node --experimental-strip-types --test --test-concurrency=2 scripts/*.test.mjs` 134/134；`npm.cmd run build`、`cargo fmt --manifest-path src-tauri/Cargo.toml --check` 通过；`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml` 130 通过、9 忽略。临时文件放工作树内，未写真实配置。
+  - **范围**：本批仅收紧 Shell 与临时终端。旧高级 Git/Clash 域名与 npm 手填排除项仍需收口，不能称全局 IPC 已完成。自定义规则的原生输入、保存与定向应用留给 C；未构建新 Release、未跑桌面或公网。
 - **M4-A1 · 仅后台验证**：用户明确要求不弹窗，不启动应用、桌面套件、选择器或截图，待允许后再做 A2。限制提出前，旧包 `scripts/smoke.ps1 -SkipPublic -VerifyProject` 已重现旧导航按钮找不到。现修复中英文导航，增加 Shell 场景和可访问名称、去掉异常时 UI 内容转储。`node --experimental-strip-types --test scripts/desktop-suite.test.mjs` 先红后绿 4/4，PowerShell Parser 检查 `scripts/*smoke*.ps1`、`npm.cmd run build` 通过。9 组为脚本目录，不是通过数；旧包不含新按钮名称，不能代替新构建。下一步先 B。
 - **M4 已获确认**：从 `9202434` 按重构计划 A–H 分批推进。先恢复桌面验收，再收紧 Shell 隐私与旧规则保护。用户级环境变量只允许模拟，真实配置与公网均不参与验收。
 - **已完成交付（M1 + M2 + M3 可运行成品已打包）**：

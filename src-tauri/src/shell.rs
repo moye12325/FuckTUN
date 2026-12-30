@@ -1,10 +1,13 @@
 //! Managed proxy blocks for Windows developer shells (pwsh, Windows PowerShell, Git Bash)
 //! and unified NO_PROXY normalization. Never touches Windows system proxy or browser settings.
 use crate::{
-    config::{self, Change, Preview},
-    session, Result,
+    config::{Change, Preview},
+    session,
+    sources::guarded,
+    Result,
 };
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::{
     env,
     path::{Path, PathBuf},
@@ -75,6 +78,10 @@ pub struct ShellEntry {
     pub profile_file: &'static str,
     pub editable: bool,
     pub status: ManagedStatus,
+    #[serde(skip)]
+    fingerprint: Option<[u8; 32]>,
+    #[serde(skip)]
+    path: Option<PathBuf>,
 }
 
 pub fn kind_from_key(key: &str) -> Option<ShellKind> {
@@ -129,10 +136,14 @@ pub fn scan_in(home: Option<&Path>) -> Vec<ShellEntry> {
         ShellKind::GitBash,
     ] {
         let installed = shell_installed(kind.id());
+        let mut fingerprint = None;
         let (editable, status) = match home {
-            Some(h) => match config::read(&profile_path(h, kind)) {
+            Some(h) => match read_profile(h, kind) {
                 Ok(content) => {
-                    let st = inspect_profile(content.as_deref());
+                    fingerprint = content
+                        .as_ref()
+                        .map(|s| Sha256::digest(s.as_bytes()).into());
+                    let st = inspect_profile(content.as_deref(), kind);
                     (!st.corrupted, st)
                 }
                 Err(_) => (
@@ -151,6 +162,8 @@ pub fn scan_in(home: Option<&Path>) -> Vec<ShellEntry> {
             installed,
             profile_file: kind.display_file(),
             editable,
+            fingerprint,
+            path: home.map(|h| profile_path(h, kind)),
             status,
         });
     }
@@ -160,37 +173,88 @@ pub fn scan_in(home: Option<&Path>) -> Vec<ShellEntry> {
         installed: shell_installed("cmd"),
         profile_file: "按会话 / 环境变量",
         editable: false,
+        fingerprint: None,
+        path: None,
         status: ManagedStatus::default(),
     });
     entries
 }
 
-pub fn scan() -> Vec<ShellEntry> {
-    let home = env::var_os("USERPROFILE")
+pub fn home() -> Result<PathBuf> {
+    env::var_os("USERPROFILE")
         .or_else(|| env::var_os("HOME"))
-        .map(PathBuf::from);
-    scan_in(home.as_deref())
+        .map(PathBuf::from)
+        .ok_or_else(|| "无法确定用户目录".into())
 }
 
-fn parse_shell_value(raw: &str) -> Result<ShellProxyConfig> {
-    let (port_str, bypass_str) = match raw.split_once('|') {
-        Some((p, b)) => (p.trim(), b),
-        None => (raw.trim(), ""),
+pub fn scan() -> Vec<ShellEntry> {
+    scan_in(home().ok().as_deref())
+}
+
+fn read_profile(home: &Path, kind: ShellKind) -> Result<Option<String>> {
+    let base = if kind == ShellKind::GitBash {
+        home.to_owned()
+    } else {
+        home.join("Documents")
     };
+    let _base = guarded::pin(&base)
+        .ok()
+        .flatten()
+        .ok_or("用户目录不可安全写入")?;
+    guarded::read(&profile_path(home, kind)).map_err(|_| "原配置受保护或规则重叠".into())
+}
+
+pub(crate) fn parse_shell_value(raw: &str) -> Result<ShellProxyConfig> {
+    let (port_str, ids) = raw
+        .split_once('|')
+        .map_or((raw, None), |(p, ids)| (p, Some(ids)));
     let port = port_str
         .parse::<u16>()
         .ok()
-        .filter(|&p| p > 0)
+        .filter(|&p| p > 0 && p.to_string() == port_str)
         .ok_or("端口必须在 1 到 65535 之间")?;
-    let no_proxy: Vec<String> = bypass_str
-        .split(',')
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(String::from)
-        .collect();
-    let refs: Vec<&str> = no_proxy.iter().map(String::as_str).collect();
-    normalize_no_proxy(&refs)?;
+    let mut no_proxy = Vec::new();
+    if let Some(ids) = ids {
+        for id in ids.split(',') {
+            let host = match id {
+                "gitlab" => "gitlab.com",
+                "gitee" => "gitee.com",
+                "npmmirror" => "registry.npmmirror.com",
+                "tuna" => "mirrors.tuna.tsinghua.edu.cn",
+                _ => return Err("未知直连预设".into()),
+            };
+            if no_proxy.iter().any(|item| item == host) {
+                return Err("重复直连预设".into());
+            }
+            no_proxy.push(host.to_owned());
+        }
+    }
     Ok(ShellProxyConfig { port, no_proxy })
+}
+
+pub fn preview_scanned_shell(
+    home: &Path,
+    entries: &[ShellEntry],
+    key: &str,
+    value: Option<&str>,
+) -> Result<(Change, Preview)> {
+    let scanned = entries
+        .iter()
+        .find(|entry| entry.id == key && entry.editable)
+        .ok_or("原配置受保护或规则重叠")?;
+    let kind = kind_from_key(key).ok_or("不支持的终端类型")?;
+    if scanned.path.as_ref() != Some(&profile_path(home, kind)) {
+        return Err("来源已变化，请重新扫描".into());
+    }
+    let (change, view) = preview_shell(home, key, value)?;
+    let fingerprint = change
+        .before
+        .as_ref()
+        .map(|s| Sha256::digest(s.as_bytes()).into());
+    if scanned.fingerprint != fingerprint {
+        return Err("来源已变化，请重新扫描".into());
+    }
+    Ok((change, view))
 }
 
 fn status_summary(status: &ManagedStatus) -> Option<String> {
@@ -206,23 +270,13 @@ fn status_summary(status: &ManagedStatus) -> Option<String> {
     })
 }
 
-pub fn preview_shell(home: &Path, key: &str, value: Option<&str>) -> Result<(Change, Preview)> {
+fn preview_shell(home: &Path, key: &str, value: Option<&str>) -> Result<(Change, Preview)> {
     let kind = kind_from_key(key).ok_or("不支持的终端类型")?;
     let path = profile_path(home, kind);
-    if matches!(kind, ShellKind::Pwsh | ShellKind::WindowsPowerShell) {
-        let docs = home.join("Documents");
-        let meta = std::fs::symlink_metadata(&docs).map_err(|_| "未找到用户 Documents 目录")?;
-        if !meta.is_dir() {
-            return Err("用户 Documents 目录不可安全写入".into());
-        }
-    }
-    let cfg = match value {
-        Some(v) if !v.trim().is_empty() => Some(parse_shell_value(v)?),
-        _ => None,
-    };
-    let change = preview_change(path, kind, cfg.as_ref())?;
-    let before_status = inspect_profile(change.before.as_deref());
-    let after_status = inspect_profile(Some(&change.after));
+    let cfg = value.map(parse_shell_value).transpose()?;
+    let change = preview_change(path, kind, cfg.as_ref(), read_profile(home, kind)?)?;
+    let before_status = inspect_profile(change.before.as_deref(), kind);
+    let after_status = inspect_profile(Some(&change.after), kind);
     let preview = Preview {
         label: change.label.clone(),
         from: status_summary(&before_status),
@@ -330,6 +384,8 @@ fn find_markers(text: &str) -> MarkerScan {
             starts.push(offset);
         } else if stripped == END_MARKER {
             ends.push(offset + chunk.len());
+        } else if stripped.contains("FuckTUN managed proxy") {
+            return MarkerScan::Corrupted;
         }
         offset += chunk.len();
     }
@@ -365,13 +421,14 @@ pub fn apply_profile(
     }
     let nl = detect_nl(existing, kind);
     let current = existing.unwrap_or("");
-    let scan = find_markers(current);
-    if scan == MarkerScan::Corrupted {
-        return Err("检测到残缺或重复的 FuckTUN 托管标记，已阻止写入".into());
-    }
+    let (scan, previous) = managed_block(current, kind)?;
     match (cfg, scan) {
         (Some(c), MarkerScan::Valid { start, end }) => {
-            let block = render_block(kind, c, nl)?;
+            // Port edits and explicit additions never replace existing private exceptions.
+            let mut merged = previous.ok_or("原配置受保护或规则重叠")?;
+            merged.port = c.port;
+            merged.no_proxy.extend_from_slice(&c.no_proxy);
+            let block = render_block(kind, &merged, nl)?;
             let mut next = String::with_capacity(current.len() + block.len());
             next.push_str(&current[..start]);
             next.push_str(&block);
@@ -419,45 +476,64 @@ fn loopback_port(url: &str) -> Option<u16> {
         .filter(|&p| p > 0)
 }
 
-pub fn inspect_profile(content: Option<&str>) -> ManagedStatus {
-    let Some(text) = content else {
-        return ManagedStatus::default();
-    };
-    let MarkerScan::Valid { start, end } = find_markers(text) else {
-        return ManagedStatus {
-            corrupted: find_markers(text) == MarkerScan::Corrupted,
-            ..ManagedStatus::default()
-        };
+// Only blocks that round-trip through our own renderer belong to us. Never
+// infer ownership from marker pairs alone, even for an explicit removal.
+fn managed_block(text: &str, kind: ShellKind) -> Result<(MarkerScan, Option<ShellProxyConfig>)> {
+    const PROTECTED: &str = "原配置受保护或规则重叠";
+    let markers = find_markers(text);
+    let (start, end) = match markers {
+        MarkerScan::Absent => return Ok((markers, None)),
+        MarkerScan::Corrupted => return Err(PROTECTED.into()),
+        MarkerScan::Valid { start, end } => (start, end),
     };
     let block = &text[start..end];
-    let mut port = None;
-    let mut no_proxy_count = 0;
-    for raw in block.lines() {
-        let line = raw.trim();
-        if line.contains("HTTPS_PROXY") || line.contains("HTTP_PROXY") {
-            if port.is_none() {
-                port = single_quoted_value(line).and_then(loopback_port);
-            }
-        } else if line.contains("NO_PROXY") {
-            if let Some(val) = single_quoted_value(line) {
-                no_proxy_count = val.split(',').filter(|s| !s.trim().is_empty()).count();
-            }
-        }
+    let nl = detect_nl(Some(block), kind);
+    let block = block.strip_suffix(nl).unwrap_or(block);
+    let mut lines = block.lines().skip(1);
+    let port = lines
+        .next()
+        .and_then(single_quoted_value)
+        .and_then(loopback_port)
+        .ok_or(PROTECTED)?;
+    let direct = lines
+        .nth(2)
+        .and_then(single_quoted_value)
+        .ok_or(PROTECTED)?;
+    if direct.len() > MAX_NO_PROXY_LEN {
+        return Err(PROTECTED.into());
     }
-    ManagedStatus {
-        managed: true,
+    let cfg = ShellProxyConfig {
         port,
-        no_proxy_count,
-        corrupted: false,
+        no_proxy: direct.split(',').map(String::from).collect(),
+    };
+    if render_block(kind, &cfg, nl)? != block {
+        return Err(PROTECTED.into());
+    }
+    Ok((markers, Some(cfg)))
+}
+
+fn inspect_profile(content: Option<&str>, kind: ShellKind) -> ManagedStatus {
+    match managed_block(content.unwrap_or_default(), kind) {
+        Ok((_, Some(cfg))) => ManagedStatus {
+            managed: true,
+            port: Some(cfg.port),
+            no_proxy_count: cfg.no_proxy.len(),
+            corrupted: false,
+        },
+        Ok((_, None)) => ManagedStatus::default(),
+        Err(_) => ManagedStatus {
+            corrupted: true,
+            ..ManagedStatus::default()
+        },
     }
 }
 
-pub fn preview_change(
+fn preview_change(
     path: PathBuf,
     kind: ShellKind,
     cfg: Option<&ShellProxyConfig>,
+    before: Option<String>,
 ) -> Result<Change> {
-    let before = config::read(&path)?;
     let after = apply_profile(before.as_deref(), kind, cfg)?;
     if before.as_deref().unwrap_or("") == after {
         return Err("规则已一致，无需写入".into());
@@ -559,15 +635,15 @@ mod tests {
         };
         let unpaired = format!("# hi\n{START_MARKER}\n$env:HTTP_PROXY='http://127.0.0.1:7897'\n");
         assert!(apply_profile(Some(&unpaired), ShellKind::Pwsh, Some(&cfg)).is_err());
-        assert!(inspect_profile(Some(&unpaired)).corrupted);
+        assert!(inspect_profile(Some(&unpaired), ShellKind::Pwsh).corrupted);
 
         let reversed = format!("{END_MARKER}\n{START_MARKER}\n");
         assert!(apply_profile(Some(&reversed), ShellKind::Pwsh, Some(&cfg)).is_err());
-        assert!(inspect_profile(Some(&reversed)).corrupted);
+        assert!(inspect_profile(Some(&reversed), ShellKind::Pwsh).corrupted);
 
         let duplicate = format!("{START_MARKER}\n{END_MARKER}\n{START_MARKER}\n{END_MARKER}\n");
         assert!(apply_profile(Some(&duplicate), ShellKind::Pwsh, Some(&cfg)).is_err());
-        assert!(inspect_profile(Some(&duplicate)).corrupted);
+        assert!(inspect_profile(Some(&duplicate), ShellKind::Pwsh).corrupted);
     }
 
     #[test]
@@ -577,7 +653,7 @@ mod tests {
             no_proxy: vec!["secret.corp.internal".into(), "gitlab.com".into()],
         };
         let content = apply_profile(None, ShellKind::GitBash, Some(&cfg)).unwrap();
-        let status = inspect_profile(Some(&content));
+        let status = inspect_profile(Some(&content), ShellKind::GitBash);
         assert!(status.managed);
         assert!(!status.corrupted);
         assert_eq!(status.port, Some(7897));
@@ -597,12 +673,24 @@ mod tests {
             port: 7897,
             no_proxy: vec!["gitlab.com".into()],
         };
-        let change = preview_change(profile.clone(), ShellKind::Pwsh, Some(&cfg)).unwrap();
+        let change = preview_change(
+            profile.clone(),
+            ShellKind::Pwsh,
+            Some(&cfg),
+            guarded::read(&profile).unwrap(),
+        )
+        .unwrap();
         change.write(false).unwrap();
         assert!(change.matches(false));
 
         // No-op preview is rejected once already matching
-        assert!(preview_change(profile.clone(), ShellKind::Pwsh, Some(&cfg)).is_err());
+        assert!(preview_change(
+            profile.clone(),
+            ShellKind::Pwsh,
+            Some(&cfg),
+            guarded::read(&profile).unwrap()
+        )
+        .is_err());
 
         // External edit blocks undo overwrite
         let written = std::fs::read_to_string(&profile).unwrap();
@@ -621,12 +709,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         assert!(preview_shell(tmp.path(), "pwsh", Some("7897")).is_err());
         std::fs::create_dir(tmp.path().join("Documents")).unwrap();
-        let (change, view) = preview_shell(
-            tmp.path(),
-            "pwsh",
-            Some("7897|gitlab.com,secret.corp.internal"),
-        )
-        .unwrap();
+        let (change, view) = preview_shell(tmp.path(), "pwsh", Some("7897|gitlab,gitee")).unwrap();
         let view_json = serde_json::to_string(&view).unwrap();
         assert!(!view_json.contains("secret.corp.internal"));
         assert!(view_json.contains("127.0.0.1:7897"));
@@ -646,5 +729,125 @@ mod tests {
         assert!(remove_view.to.is_none());
         remove.write(false).unwrap();
         assert!(!scan_in(Some(tmp.path()))[0].status.managed);
+    }
+
+    #[test]
+    fn shell_requests_reject_raw_domains_and_ambiguous_deletion() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (initial, _) = preview_shell(tmp.path(), "gitbash", Some("7897")).unwrap();
+        initial.write(false).unwrap();
+        for bad in [
+            "",
+            " ",
+            "7898|private.invalid",
+            "7898|gitlab.com",
+            "7898|*",
+            "7898|gitlab,",
+            "7898|gitlab|gitee",
+            "7898|unknown",
+        ] {
+            assert!(preview_shell(tmp.path(), "gitbash", Some(bad)).is_err());
+        }
+        assert!(initial.matches(false));
+    }
+
+    #[test]
+    fn updates_merge_presets_without_exporting_or_replacing_existing_exceptions() {
+        let tmp = tempfile::tempdir().unwrap();
+        for kind in [
+            ShellKind::GitBash,
+            ShellKind::Pwsh,
+            ShellKind::WindowsPowerShell,
+        ] {
+            let path = profile_path(tmp.path(), kind);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            let cfg = ShellProxyConfig {
+                port: 7897,
+                no_proxy: vec![".private.invalid".into(), "gitlab.com".into()],
+            };
+            let original = apply_profile(Some("# keep me\n"), kind, Some(&cfg)).unwrap();
+            std::fs::write(&path, &original).unwrap();
+            let (change, view) = preview_shell(tmp.path(), kind.id(), Some("7898")).unwrap();
+            assert_eq!(change.after, original.replace("7897", "7898"));
+            assert!(!serde_json::to_string(&view)
+                .unwrap()
+                .contains("private.invalid"));
+            let (add, _) =
+                preview_shell(tmp.path(), kind.id(), Some("7898|gitlab,npmmirror")).unwrap();
+            assert!(add
+                .after
+                .contains(".private.invalid,gitlab.com,registry.npmmirror.com'"));
+            std::fs::write(&path, "# changed").unwrap();
+            assert!(add.write(false).is_err());
+            std::fs::write(&path, &original).unwrap();
+            add.write(false).unwrap();
+            assert!(add.matches(false));
+            add.write(true).unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), original.as_bytes());
+        }
+    }
+
+    #[test]
+    fn never_replace_or_delete_noncanonical_blocks() {
+        let kind = ShellKind::GitBash;
+        let cfg = ShellProxyConfig {
+            port: 7777,
+            no_proxy: vec![],
+        };
+        let clean = render_block(kind, &cfg, "\n").unwrap();
+        for modified in [
+            clean.replacen("7777", "7778", 1),
+            clean.replace(END_MARKER, &format!("# custom\n{END_MARKER}")),
+            clean.replace("NO_PROXY", "OTHER"),
+            clean.replace("# ", " # "),
+            render_block(ShellKind::Pwsh, &cfg, "\n").unwrap(),
+        ] {
+            assert!(apply_profile(Some(&modified), kind, Some(&cfg)).is_err());
+            assert!(apply_profile(Some(&modified), kind, None).is_err());
+        }
+    }
+
+    #[test]
+    fn preview_checks_the_scanned_bytes_including_absence() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join(".bashrc");
+        // Both files can be absent; the target must still be the scanned profile.
+        let other = tempfile::tempdir().unwrap();
+        let scanned = scan_in(Some(tmp.path()));
+        assert!(preview_scanned_shell(other.path(), &scanned, "gitbash", Some("7897")).is_err());
+        assert!(!scanned.iter().find(|e| e.id == "pwsh").unwrap().editable);
+        for text in ["", "# user", "# external"] {
+            let entries = scan_in(Some(tmp.path()));
+            assert!(preview_scanned_shell(tmp.path(), &entries, "gitbash", Some("7897")).is_ok());
+            std::fs::write(&path, text).unwrap();
+            assert!(preview_scanned_shell(tmp.path(), &entries, "gitbash", Some("7897")).is_err());
+            let json = serde_json::to_string(&entries).unwrap();
+            assert!(!json.contains("fingerprint") && !json.contains("# user"));
+        }
+    }
+
+    #[test]
+    fn a_redirected_parent_blocks_profile_apply_and_undo_even_if_bytes_match() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let other = tmp.path().join("other");
+        std::fs::create_dir(&home).unwrap();
+        std::fs::create_dir(&other).unwrap();
+        let (change, _) = preview_shell(&home, "gitbash", Some("7897")).unwrap();
+        change.write(false).unwrap();
+        std::fs::rename(&home, tmp.path().join("original")).unwrap();
+        let status = crate::cmd("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-Command", "New-Item -ItemType Junction -Path $env:LINK -Target $env:TARGET -ErrorAction Stop | Out-Null"])
+            .env("LINK", &home).env("TARGET", &other).output().unwrap();
+        assert!(status.status.success());
+        let redirected = other.join(".bashrc");
+        std::fs::write(&redirected, &change.after).unwrap();
+        assert!(preview_shell(&home, "gitbash", Some("7898")).is_err());
+        assert!(!change.matches(false));
+        assert!(change.write(true).is_err());
+        assert!(redirected.is_file());
+        std::fs::remove_file(&redirected).unwrap();
+        assert!(change.write(false).is_err());
+        assert!(!redirected.exists());
     }
 }

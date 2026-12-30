@@ -22,11 +22,14 @@ export const english = {
   暂不可达: "Unreachable",
   "终端环境托管（gh / glab / curl / uv 等）":
     "Managed shell environments (gh / glab / curl / uv, etc.)",
-  "统一 NO_PROXY 直连名单（逗号分隔，自动保留本机回环）":
-    "Unified NO_PROXY direct list (comma-separated, loopback always kept)",
+  追加直连例外: "Add NO_PROXY exceptions",
+  "保留本机回环和已有例外。不勾选不会删除旧项。":
+    "Loopback and existing entries are kept. Unchecked items are not removed.",
+  "移除整个托管区块，包括其中的直连例外。":
+    "Remove the managed block, including all its NO_PROXY entries.",
   已检测到: "Detected",
   "未在 PATH 检测到": "Not in PATH",
-  托管标记异常: "Corrupted markers",
+  配置受保护或不可用: "Protected or unavailable",
   "已托管 · :{port} · 直连 {count} 项":
     "Managed · :{port} · {count} direct entries",
   未托管: "Unmanaged",
@@ -429,9 +432,8 @@ export const english = {
     "Only the new window and its children are affected. Windows environment settings are not changed.",
   临时代理端口: "Temporary proxy port",
   本次会话: "This session",
-  "设置 HTTP_PROXY、HTTPS_PROXY、ALL_PROXY。下方地址追加到已有 NO_PROXY，使用英文逗号分隔。":
-    "Sets HTTP_PROXY, HTTPS_PROXY and ALL_PROXY. Addresses below are appended to NO_PROXY. Separate them with commas.",
-  追加绕过地址: "Additional bypass addresses",
+  "设置 HTTP_PROXY、HTTPS_PROXY、ALL_PROXY。所选例外仅追加到新窗口的 NO_PROXY。":
+    "Sets HTTP_PROXY, HTTPS_PROXY and ALL_PROXY. Selected exceptions are appended to NO_PROXY in the new window only.",
   "已请求打开 PowerShell。请在新窗口中运行开发命令。":
     "PowerShell launch requested. Run your commands in the new window.",
   打开代理终端: "Open proxy terminal",

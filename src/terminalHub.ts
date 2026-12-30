@@ -1,7 +1,11 @@
 import type { ProbeOutcome, ProbeRow, Snapshot } from "./api.ts";
 
-export const DEFAULT_DIRECT_DOMAINS =
-  "gitlab.com,gitee.com,registry.npmmirror.com,mirrors.tuna.tsinghua.edu.cn";
+export const DIRECT_PRESETS = {
+  gitlab: "gitlab.com",
+  gitee: "gitee.com",
+  npmmirror: "registry.npmmirror.com",
+  tuna: "mirrors.tuna.tsinghua.edu.cn",
+} as const;
 
 export const PROBE_TARGETS = [
   "github",
@@ -12,17 +16,13 @@ export const PROBE_TARGETS = [
   "tuna",
 ] as const;
 
-export function shellPayload(port: string, directList: string): string | null {
+export function shellPayload(port: string, ids: readonly string[]): string | null {
   const trimmed = port.trim();
   if (!/^\d+$/.test(trimmed)) return null;
   const num = Number(trimmed);
   if (num < 1 || num > 65535) return null;
-  const cleaned = directList
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .join(",");
-  return cleaned ? `${num}|${cleaned}` : String(num);
+  if (new Set(ids).size !== ids.length || ids.some((id) => !Object.hasOwn(DIRECT_PRESETS, id))) return null;
+  return ids.length ? `${num}|${ids.join(",")}` : String(num);
 }
 
 export type ProbeVerdict =

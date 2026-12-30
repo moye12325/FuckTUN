@@ -51,7 +51,7 @@ pub(super) fn open(path: &Path, dir: bool, limit: u64) -> Result<Option<File>, (
     Ok(Some(file))
 }
 
-pub(super) fn pin(home: &Path) -> Result<Option<Vec<File>>, ()> {
+pub(crate) fn pin(home: &Path) -> Result<Option<Vec<File>>, ()> {
     if !fixed_disk(home) {
         return Err(());
     }
@@ -81,7 +81,7 @@ pub(super) fn pin(home: &Path) -> Result<Option<Vec<File>>, ()> {
     Ok(Some(held))
 }
 
-pub(super) fn read(path: &Path) -> Result<Option<String>, ()> {
+pub(crate) fn read(path: &Path) -> Result<Option<String>, ()> {
     const LIMIT: u64 = 4 * 1024 * 1024;
     let Some(_parents) = pin(path.parent().ok_or(())?)? else {
         return Ok(None);

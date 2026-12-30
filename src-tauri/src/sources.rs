@@ -1,6 +1,6 @@
 mod dotnet;
 mod ecosystem;
-mod guarded;
+pub(crate) mod guarded;
 mod js;
 mod mamba;
 mod python;

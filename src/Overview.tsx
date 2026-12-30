@@ -9,12 +9,9 @@ import { validPort, type ProbeRow, type ShellEntry, type Snapshot } from "./api"
 import { gitSetting } from "./guidance";
 import { useText } from "./Language";
 import type { Translate } from "./i18n";
+import { DirectPresets } from "./DirectPresets";
 import { QuickProbe } from "./QuickProbe";
-import {
-  DEFAULT_DIRECT_DOMAINS,
-  npmMismatch,
-  shellPayload,
-} from "./terminalHub";
+import { npmMismatch, shellPayload } from "./terminalHub";
 
 const icons = {
   GitHub: new URL("./art/GitHub.svg", import.meta.url).href,
@@ -79,7 +76,7 @@ export function Overview({
   settings: (tool: "git" | "npm" | "pip" | "conda") => void;
 }) {
   const t = useText();
-  const [directList, setDirectList] = useState(DEFAULT_DIRECT_DOMAINS);
+  const [directList, setDirectList] = useState<string[]>([]);
   const portOk = validPort(port);
   const npm = data.evidence.length === 3 ? data.evidence[2] : undefined;
   const source =
@@ -187,14 +184,7 @@ export function Overview({
         </button>
       </div>
       <section className="ft-box ft-shells">
-        <label className="ft-noproxy">
-          <span>{t("统一 NO_PROXY 直连名单（逗号分隔，自动保留本机回环）")}</span>
-          <input
-            value={directList}
-            onChange={(e) => setDirectList(e.target.value)}
-            placeholder="gitlab.com,gitee.com,.corp.internal"
-          />
-        </label>
+        <DirectPresets selected={directList} onChange={setDirectList} />
         <div className="ft-shell-list">
           {(data.shells ?? []).map((shell) => (
             <div className="ft-shell-row" key={shell.id}>
@@ -215,7 +205,7 @@ export function Overview({
                 }
               >
                 {shell.status.corrupted
-                  ? t("托管标记异常")
+                  ? t("配置受保护或不可用")
                   : shell.status.managed
                     ? t("已托管 · :{port} · 直连 {count} 项", {
                         port: shell.status.port ?? "?",

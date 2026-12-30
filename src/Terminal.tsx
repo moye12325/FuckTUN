@@ -1,7 +1,9 @@
 import type { Message } from "./i18n";
 import { useText } from "./Language";
 import { useState } from "react";
-import { api, validPort } from "./api";
+import { DirectPresets } from "./DirectPresets";
+import { api } from "./api";
+import { shellPayload } from "./terminalHub";
 import { SquareTerminal, ArrowUpRight } from "lucide-react";
 const groups = [
   [
@@ -46,7 +48,8 @@ export function Terminal({
   setPort: (value: string) => void;
 }) {
   const t = useText();
-  const [bypass, exclude] = useState("localhost,127.0.0.1");
+  const [presets, select] = useState<string[]>([]);
+  const request = shellPayload(port, presets);
   const [msg, notify] = useState<Message>();
   return (
     <>
@@ -73,23 +76,18 @@ export function Terminal({
         <h2>{t("本次会话")}</h2>
         <p>
           {t(
-            "设置 HTTP_PROXY、HTTPS_PROXY、ALL_PROXY。下方地址追加到已有 NO_PROXY，使用英文逗号分隔。",
+            "设置 HTTP_PROXY、HTTPS_PROXY、ALL_PROXY。所选例外仅追加到新窗口的 NO_PROXY。",
           )}
         </p>
+        <DirectPresets selected={presets} onChange={select} />
         <div className="controls">
-          <input
-            className="bypass"
-            aria-label={t("追加绕过地址")}
-            value={bypass}
-            onChange={(e) => exclude(e.target.value)}
-            placeholder="localhost,127.0.0.1,.company.com"
-          />
           <button
             className="primary"
-            disabled={!validPort(port)}
+            disabled={testing || !request}
             onClick={async () => {
               try {
-                await api.terminal(Number(port), bypass);
+                if (!request) return;
+                await api.terminal(request);
                 notify("已请求打开 PowerShell。请在新窗口中运行开发命令。");
               } catch {
                 notify("无法打开 PowerShell，请检查端口与绕过地址。");

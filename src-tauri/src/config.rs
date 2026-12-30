@@ -457,6 +457,19 @@ pub struct Change {
     pub label: String,
 }
 impl Change {
+    fn is_profile(&self) -> bool {
+        matches!(
+            self.file.file_name().and_then(|n| n.to_str()),
+            Some(".bashrc" | "Microsoft.PowerShell_profile.ps1")
+        )
+    }
+    fn read_current(&self) -> Result<Option<String>> {
+        if self.is_profile() {
+            crate::sources::guarded::read(&self.file).map_err(|_| "原配置受保护或规则重叠".into())
+        } else {
+            read(&self.file)
+        }
+    }
     pub fn validate(&self) -> Result<()> {
         if self.after.len() > 4_194_304
             || self.after.contains('\0')
@@ -472,7 +485,7 @@ impl Change {
         } else {
             Some(&self.after)
         };
-        read(&self.file).is_ok_and(|s| s.as_ref() == target)
+        self.read_current().is_ok_and(|s| s.as_ref() == target)
     }
     pub fn write(&self, undo: bool) -> Result<()> {
         self.validate()?;
@@ -482,15 +495,33 @@ impl Change {
             (self.before.as_ref(), Some(&self.after))
         };
         let verify = || -> Result<()> {
-            if read(&self.file)?.as_ref() != expected {
+            if self.read_current()?.as_ref() != expected {
                 Err("配置已在外部变更，已阻止覆盖。请重新扫描。".into())
             } else {
                 Ok(())
             }
         };
+        let dir = self.file.parent().ok_or("无目录")?;
+        // Hold handles without FILE_SHARE_DELETE across both writes and undo.
+        // A first PowerShell profile may need one new directory under Documents.
+        let mut parents = Vec::new();
+        if self.is_profile() {
+            let pin = |p: &Path| {
+                crate::sources::guarded::pin(p)
+                    .ok()
+                    .flatten()
+                    .ok_or("用户目录不可安全写入")
+            };
+            if self.file.ends_with("Microsoft.PowerShell_profile.ps1") && expected.is_none() {
+                parents.extend(pin(dir.parent().ok_or("无目录")?)?);
+                if !dir.exists() {
+                    fs::create_dir(dir).map_err(|_| "无法创建用户配置目录")?;
+                }
+            }
+            parents.extend(pin(dir)?);
+        }
         verify()?;
         if let Some(data) = next {
-            let dir = self.file.parent().ok_or("无目录")?;
             if expected.is_none() && !dir.exists() {
                 fs::create_dir(dir).map_err(|_| "无法创建用户配置目录")?;
             }
@@ -757,7 +788,12 @@ impl Scan {
             return Err("视图已过期".into());
         }
         if r.tool == "shell" {
-            return crate::shell::preview_shell(&home()?, &r.key, r.value.as_deref());
+            return crate::shell::preview_scanned_shell(
+                &crate::shell::home()?,
+                &self.shells,
+                &r.key,
+                r.value.as_deref(),
+            );
         }
         let key = &r.key;
         let val = r.value.as_deref();

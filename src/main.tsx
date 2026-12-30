@@ -311,6 +311,9 @@ function Editor({
       {diff ? (
         <>
           <h3>{diff.label}</h3>
+          {tool === "shell" && diff.to === null && (
+            <p>{t("移除整个托管区块，包括其中的直连例外。")}</p>
+          )}
           {tool === "git" && (
             <p>
               {t(
