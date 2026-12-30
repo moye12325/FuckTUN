@@ -46,7 +46,7 @@ import {
   type Preview,
   type Row,
 } from "./api";
-import { PROBE_TARGETS } from "./terminalHub";
+import { PROBE_TARGETS, PUBLIC_ROUTES, ROUTE_HOSTS } from "./terminalHub";
 import { Terminal } from "./Terminal";
 import { Evidence } from "./Evidence.tsx";
 import { Activity, type LabMode } from "./lab";
@@ -77,7 +77,8 @@ const modes = {
   cargo:
     "Cargo 用户 config.toml · http.proxy 影响所有源。项目配置或环境变量可能优先",
   clash: "当前订阅前置规则 · 仅新增精确域名，不修改订阅下载文件",
-  shell: "终端环境 Profile · 仅修改受控标记区块，不影响浏览器与 Windows 系统代理",
+  shell:
+    "终端环境 Profile · 仅修改受控标记区块，不影响浏览器与 Windows 系统代理",
 } as const;
 const native = ["git", "npm", "pip", "conda", "cargo", "yarn"] as const;
 const files = {
@@ -89,7 +90,7 @@ const files = {
   yarn: ".yarnrc.yml",
 };
 const presets = {
-  git: ["github.com", "gitlab.com", "gitee.com"],
+  git: PUBLIC_ROUTES.git,
   npm: ["https-proxy", "proxy", "noproxy"],
   pip: ["global.proxy", "install.proxy", "download.proxy"],
   conda: ["https", "http"],
@@ -137,6 +138,19 @@ function text(t: Translate, v: string | null, tool: Tool) {
         ? t("禁用 Git 代理（空值）")
         : t("空值")
       : v;
+}
+function ruleText(t: Translate, value: string) {
+  if (
+    value === "其他规则（已隐藏）" ||
+    value === "已隐藏" ||
+    value === "自定义域名（已隐藏）"
+  ) {
+    return t(value);
+  }
+  const count = /^(\d+) 项 · 请在原文件中核对$/.exec(value);
+  return count
+    ? t("{count} 项 · 请在原文件中核对", { count: count[1] })
+    : value;
 }
 function Dialog({
   children,
@@ -186,7 +200,12 @@ function Editor({
     edit.value === "" && tool === "git" ? "direct" : "proxy",
   );
   const [p, setP] = useState(port);
-  const [list, setList] = useState(edit.value || "localhost,127.0.0.1");
+  const [list, setList] = useState(() =>
+    (edit.value ?? "localhost,127.0.0.1")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean),
+  );
   const [group, setGroup] = useState("");
   const [diff, setDiff] = useState<Preview>();
   const [err, error] = useState("");
@@ -230,7 +249,7 @@ function Editor({
           : mode === "direct"
             ? ""
             : exclude
-              ? list.trim()
+              ? list.join(",")
               : `http://127.0.0.1:${p}`;
   useEffect(() => {
     // A guide opens directly at the same one-use native preview as the advanced editor.
@@ -333,17 +352,18 @@ function Editor({
           {guided && tool === "git" && (
             <p>{t("GitLab 保持不变。项目配置仍可覆盖这条用户规则。")}</p>
           )}
+          {clash && (
+            <p>
+              {t(
+                "策略组编号对应 Clash 当前运行配置中的顺序，从 1 开始。无法核对时请勿写入。",
+              )}
+            </p>
+          )}
           <code>{diff.file}</code>
           <pre className="diff">
             − {text(t, diff.from, tool)}
             <br />
             <strong>+ {text(t, diff.to, tool)}</strong>
-            {exclude && diff.to?.startsWith("自定义排除列表") && (
-              <>
-                <br />
-                {list.trim()}
-              </>
-            )}
           </pre>
           <p>
             {t(
@@ -360,22 +380,31 @@ function Editor({
           <fieldset disabled={busy} style={{ display: "contents" }}>
             <label>
               {tool === "git" || clash ? t("精确域名") : t("配置项")}
-              <input
-                placeholder="example.com"
-                value={
-                  sourceAction
-                    ? tool === "pip"
-                      ? "global.index-url"
-                      : tool === "conda"
-                        ? "channels[0]"
-                        : key === "mirror-bypass"
-                          ? "noproxy"
-                          : "registry"
-                    : host
-                }
-                readOnly={!!edit.key}
-                onChange={(e) => setHost(e.target.value)}
-              />
+              {!edit.key ? (
+                <select value={host} onChange={(e) => setHost(e.target.value)}>
+                  <option value="" disabled>
+                    {t("选择公共域名")}
+                  </option>
+                  {(clash ? ROUTE_HOSTS : PUBLIC_ROUTES.git).map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  readOnly
+                  value={
+                    sourceAction
+                      ? tool === "pip"
+                        ? "global.index-url"
+                        : tool === "conda"
+                          ? "channels[0]"
+                          : key === "mirror-bypass"
+                            ? "noproxy"
+                            : "registry"
+                      : host
+                  }
+                />
+              )}
             </label>
             {sourceAction ? (
               <p>
@@ -405,6 +434,11 @@ function Editor({
                     ))}
                   </select>
                 </label>
+                <p>
+                  {t(
+                    "策略组编号对应 Clash 当前运行配置中的顺序，从 1 开始。无法核对时请勿写入。",
+                  )}
+                </p>
                 <p>
                   {t("快选：")}
                   {data.info.groups.slice(0, 3).map((g) => (
@@ -447,13 +481,23 @@ function Editor({
                 </label>
                 {mode === "proxy" &&
                   (exclude ? (
-                    <label>
-                      {t("域名或地址，用逗号隔开")}
-                      <input
-                        value={list}
-                        onChange={(e) => setList(e.target.value)}
-                      />
-                    </label>
+                    PUBLIC_ROUTES.npm.map((item) => (
+                      <label key={item}>
+                        <input
+                          type="checkbox"
+                          style={{ width: "auto" }}
+                          checked={list.includes(item)}
+                          onChange={(e) =>
+                            setList(
+                              e.target.checked
+                                ? [...list, item]
+                                : list.filter((name) => name !== item),
+                            )
+                          }
+                        />
+                        {item}
+                      </label>
+                    ))
                   ) : (
                     <label>
                       {t("HTTP 代理端口 · 127.0.0.1")}
@@ -508,7 +552,15 @@ function Editor({
         </button>
         <button
           className="primary"
-          disabled={busy || (guided && !diff)}
+          disabled={
+            busy ||
+            (guided && !diff) ||
+            (!diff &&
+              !guided &&
+              (!key ||
+                (clash && !group) ||
+                (exclude && mode === "proxy" && !list.length)))
+          }
           onClick={action}
         >
           {guided ? t("应用并检查") : diff ? t("确认写入") : t("预览变更")}
@@ -959,13 +1011,13 @@ function App() {
                           <b>
                             {key === "*"
                               ? t("默认代理")
-                              : key
+                              : ruleText(t, key)
                                   .replace("DOMAIN-SUFFIX:", "*.")
                                   .replace("DOMAIN-KEYWORD:", t("关键词 · "))}
                           </b>
                         </div>
                         <span
-                          title={value}
+                          title={value && ruleText(t, value)}
                           className={
                             value === undefined
                               ? "muted"
@@ -980,7 +1032,7 @@ function App() {
                               ? selected === "git"
                                 ? t("禁用 Git 代理")
                                 : t("空值")
-                              : value}
+                              : ruleText(t, value)}
                         </span>
                         <span className="muted">
                           {value === undefined
@@ -1001,7 +1053,7 @@ function App() {
                               {t("编辑")}
                             </button>
                           ) : selected === "clash" &&
-                            !key.includes(":") &&
+                            PUBLIC_ROUTES.git.includes(key) &&
                             !value?.startsWith("重复项") &&
                             (value === "DIRECT" ||
                               data.info.groups.includes(value || "")) ? (
@@ -1259,7 +1311,8 @@ function App() {
                 edit={edit}
                 close={() => open(undefined)}
                 done={(msg) => {
-                  const isGitGuide = edit.tool === "git" ? edit.guided : undefined;
+                  const isGitGuide =
+                    edit.tool === "git" ? edit.guided : undefined;
                   open(undefined);
                   scan(msg, undefined, isGitGuide);
                 }}

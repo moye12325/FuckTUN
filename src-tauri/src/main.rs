@@ -58,6 +58,7 @@ struct Confirmation {
 fn preview(request: Request) -> Result<Confirmation> {
     let mut m = STATE.lock().map_err(|_| "请重启")?;
     m.pending = None;
+    request.check_public_target()?;
     let (change, view) = m
         .snapshot
         .as_ref()

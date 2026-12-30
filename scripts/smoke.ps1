@@ -186,7 +186,7 @@ $img.Dispose()
  Click '开发工具';Click '代理规则';Click '编辑'; Save
  if((Get-Content "$fixture/.gitconfig" -Raw) -notmatch '127.0.0.1:7897'){throw 'Git write'}
  Click '高级工具';Click 'Clash 联动';Click 'github.com'
- Click 'Development'
+ Click '#1'
  Save
  if((Get-Content "$dir/profiles/X.yaml" -Raw) -notmatch 'DOMAIN,github.com,Development'){throw 'Clash extension write'}
  Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'

@@ -76,3 +76,51 @@ test("npmMismatch flags official registry without proxy and mirror detour", () =
     "mirror_via_proxy",
   );
 });
+
+test("advanced route requests never forward private keys, groups or exclusions", async () => {
+  const { publicRouteRequest } = await import("../src/terminalHub.ts");
+  assert.equal(publicRouteRequest("git", "private.invalid", ""), false);
+  assert.equal(
+    publicRouteRequest("git", "github.com", "http://private.invalid"),
+    false,
+  );
+  assert.equal(
+    publicRouteRequest("git", "github.com", "http://127.0.0.1:7897"),
+    true,
+  );
+  assert.equal(
+    publicRouteRequest("npm", "proxy", "http://private.invalid"),
+    false,
+  );
+  assert.equal(
+    publicRouteRequest("shell", "pwsh", "7897|private.invalid"),
+    false,
+  );
+  assert.equal(
+    publicRouteRequest("shell", "gitbash", "7897|gitlab,gitee"),
+    true,
+  );
+  assert.equal(publicRouteRequest("shell", "powershell", null), true);
+  assert.equal(
+    publicRouteRequest("clash", "github.com.private.invalid", "DIRECT"),
+    false,
+  );
+  assert.equal(
+    publicRouteRequest("clash", "github.com", "private.invalid"),
+    false,
+  );
+  assert.equal(
+    publicRouteRequest("npm", "noproxy", "localhost,private.invalid"),
+    false,
+  );
+  assert.equal(
+    publicRouteRequest(
+      "npm",
+      "noproxy",
+      "localhost,127.0.0.1,registry.npmmirror.com",
+    ),
+    true,
+  );
+  assert.equal(publicRouteRequest("git", "gitlab.com", ""), true);
+  assert.equal(publicRouteRequest("clash", "github.com", "#1"), true);
+});

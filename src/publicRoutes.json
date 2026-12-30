@@ -1,0 +1,10 @@
+{
+  "git": ["github.com", "gitlab.com", "gitee.com"],
+  "sources": [
+    "registry.npmjs.org", "registry.npmmirror.com", "registry.yarnpkg.com",
+    "pypi.org", "files.pythonhosted.org", "pypi.tuna.tsinghua.edu.cn",
+    "mirrors.tuna.tsinghua.edu.cn", "repo.anaconda.com", "conda.anaconda.org",
+    "index.crates.io", "static.crates.io"
+  ],
+  "npm": ["localhost", "127.0.0.1", "registry.npmjs.org", "registry.npmmirror.com"]
+}

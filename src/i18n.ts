@@ -275,6 +275,13 @@ export const english = {
   "保留既有排除项，追加 registry.npmmirror.com。":
     "Keep existing exclusions and append registry.npmmirror.com.",
   出站策略: "Outbound policy",
+  选择公共域名: "Choose a public host",
+  "策略组编号对应 Clash 当前运行配置中的顺序，从 1 开始。无法核对时请勿写入。":
+    "Group numbers follow the active Clash configuration, starting at 1. Only write if you can verify the group.",
+  "其他规则（已隐藏）": "Other rule (hidden)",
+  已隐藏: "Hidden",
+  "自定义域名（已隐藏）": "Custom hosts (hidden)",
+  "{count} 项 · 请在原文件中核对": "{count} entries · Check the original file",
   选择当前订阅中的策略组: "Choose a group from the active profile",
   "快选：": "Quick picks: ",
   "运行配置中首条相关域名规则：":

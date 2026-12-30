@@ -2,6 +2,65 @@
 mod tests {
     use super::*;
     #[test]
+    fn group_numbers_are_one_based_and_bound_to_the_scanned_order() {
+        let info = Info {
+            groups: vec!["DIRECT".into(), "Development".into(), "Other".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            serde_json::to_value(&info).unwrap()["groups"],
+            serde_json::json!(["DIRECT", "#1", "#2"])
+        );
+        assert_eq!(info.resolve_group("#1", &info).unwrap(), "Development");
+        for bad in ["#0", "#01", "#3", "Other", "private.invalid"] {
+            assert!(info.resolve_group(bad, &info).is_err());
+        }
+        let other = Info {
+            groups: vec!["DIRECT".into(), "Other".into(), "Development".into()],
+            ..Default::default()
+        };
+        assert!(info.resolve_group("#1", &other).is_err());
+        assert_eq!(info.resolve_group("DIRECT", &other).unwrap(), "DIRECT");
+        let old = "prepend: []\n";
+        let changed = edit(old, "github.com", info.resolve_group("#1", &info).unwrap()).unwrap();
+        assert!(changed.contains("DOMAIN,github.com,Development"));
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("rules.yaml");
+        let change = config::Change {
+            file: file.clone(),
+            before: Some(old.into()),
+            after: changed,
+            label: "Clash".into(),
+        };
+        fs::write(&file, "# external").unwrap();
+        assert!(change.write(false).is_err());
+        fs::write(&file, old).unwrap();
+        change.write(false).unwrap();
+        assert!(change.matches(false));
+        fs::write(&file, "# external").unwrap();
+        assert!(change.write(true).is_err());
+        assert_eq!(fs::read(&file).unwrap(), b"# external");
+        fs::write(&file, &change.after).unwrap();
+        change.write(true).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), old.as_bytes());
+    }
+    #[test]
+    fn no_private_rules_groups_or_runtime_fields_leave_native_code() {
+        let rows = rows("prepend: ['DOMAIN,private.invalid,DIRECT','DOMAIN,github.com,private.invalid','DOMAIN-KEYWORD,private,DIRECT']").unwrap();
+        let json = serde_json::to_string(&rows).unwrap();
+        assert!(json.contains("github.com"));
+        assert!(!json.contains("private"));
+        let info = Info {
+            groups: vec!["DIRECT".into(), "private.invalid".into()],
+            rules: vec!["DOMAIN-KEYWORD,hub,private.invalid,extra".into()],
+            ..Default::default()
+        };
+        assert!(!serde_json::to_string(&info).unwrap().contains("private"));
+        let hit = info.hit("github.com").unwrap();
+        assert!(!hit.contains("private") && !hit.contains("extra"));
+        assert!(info.hit("hub.private.invalid").is_none());
+    }
+    #[test]
     fn merge() {
         let old = "prepend:\n  - 'DOMAIN,gitlab.com,DIRECT'\nappend: []\ndelete: []\n";
         let next = edit(old, "github.com", "Test").unwrap();
@@ -117,12 +176,19 @@ pub fn rows(s: &str) -> Result<Vec<Row>> {
         .iter()
         .filter_map(|x| fields(x.as_str()?))
         .map(|(kind, h, g)| Row {
-            key: if kind == "DOMAIN" {
+            key: if !config::public_route(h) || kind == "DOMAIN-KEYWORD" {
+                "其他规则（已隐藏）".into()
+            } else if kind == "DOMAIN" {
                 h.into()
             } else {
                 format!("{kind}:{h}")
             },
-            value: g.into(),
+            value: if g == "DIRECT" && config::public_route(h) && kind != "DOMAIN-KEYWORD" {
+                "DIRECT"
+            } else {
+                "已隐藏"
+            }
+            .into(),
             editable: false,
         })
         .collect())
@@ -163,12 +229,32 @@ pub fn edit(old: &str, h: &str, g: &str) -> Result<String> {
 pub struct Info {
     port: Option<u16>,
     online: bool,
-    pub groups: Vec<String>,
+    #[serde(serialize_with = "group_ids")]
+    groups: Vec<String>,
     mode: String,
     count: usize,
     #[serde(skip)]
     pub rules: Vec<String>,
 }
+fn group_ids<S: serde::Serializer>(
+    groups: &[String],
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    groups
+        .iter()
+        .enumerate()
+        .filter(|(_, name)| !name.is_empty())
+        .map(|(i, _)| {
+            if i == 0 {
+                "DIRECT".to_owned()
+            } else {
+                format!("#{i}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .serialize(serializer)
+}
+
 pub fn info() -> Info {
     let Ok(runtime) = root().and_then(|dir| load(&dir.join("clash-verge.yaml"))) else {
         return Info::default();
@@ -187,12 +273,12 @@ pub fn info() -> Info {
     let mut groups = vec!["DIRECT".into()];
     if let Some(seq) = runtime["proxy-groups"].as_sequence() {
         for group in seq {
-            if let Some(name) = group["name"]
+            // Never renumber later groups when a malformed name is skipped.
+            let name = group["name"]
                 .as_str()
-                .filter(|x| !x.contains([',', '@', '\r', '\n']))
-            {
-                groups.push(name.into())
-            }
+                .filter(|s| s.trim() == *s && !s.contains([',', '@', '\r', '\n']) && *s != "DIRECT")
+                .unwrap_or_default();
+            groups.push(name.into());
         }
     }
     let rules: Vec<_> = runtime["rules"]
@@ -205,18 +291,49 @@ pub fn info() -> Info {
         port,
         online,
         groups,
-        mode: runtime["mode"].as_str().unwrap_or("").into(),
+        mode: runtime["mode"]
+            .as_str()
+            .filter(|v| matches!(*v, "rule" | "global" | "direct"))
+            .unwrap_or("")
+            .into(),
         count: rules.len(),
         rules,
     }
 }
+pub fn group_index(id: &str) -> Option<usize> {
+    if id == "DIRECT" {
+        return Some(0);
+    }
+    let index = id.strip_prefix('#')?.parse::<usize>().ok()?;
+    (index > 0 && format!("#{index}") == id).then_some(index)
+}
 impl Info {
+    pub fn resolve_group(&self, id: &str, current: &Info) -> Result<&str> {
+        const INVALID: &str = "请先选择有效的策略组";
+        let index = group_index(id).ok_or(INVALID)?;
+        let group = self
+            .groups
+            .get(index)
+            .filter(|g| !g.is_empty())
+            .ok_or(INVALID)?;
+        if current.groups.get(index) != Some(group) {
+            return Err("来源已变化，请重新扫描".into());
+        }
+        Ok(group)
+    }
     pub fn hit(&self, h: &str) -> Option<String> {
+        if !config::public_route(h) {
+            return None;
+        }
         self.rules
             .iter()
             .enumerate()
             .find(|(_, r)| matches_host(r, h) && fields(r).is_some())
-            .map(|(i, r)| format!("#{} · {r}", i + 1))
+            .and_then(|(i, r)| {
+                let (kind, _, group) = fields(r)?;
+                let target = if group == "DIRECT" { "DIRECT" } else { "…" };
+                Some(format!("#{} · {kind} → {target}", i + 1))
+            })
     }
 }
 #[test]

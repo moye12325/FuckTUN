@@ -6,6 +6,9 @@
 
 - **工作树与隔离约束**：本分支位于独立 worktree `C:\Users\Kane\.worktrees\FuckTUN-terminal-hub`（基于 `main` @ `6a1ae4a`），**不合并到主工作区 `main`**。
 - **新产品定位已固化**：[TERMINAL-HUB.md](TERMINAL-HUB.md) · [重构计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)。核心方向为“浏览器归 Clash，开发终端归 FuckTUN”——不开 TUN、不改系统代理、默认不改 Clash 规则，统一管理各类 Shell（`cmd` / `PowerShell` / `pwsh` / `Git Bash` / Agent 子终端）与命令行工具的代理分流、镜像源及配置文件。
+- **M4-C1 · 高级规则隐私边界**：前端和 Rust 共用 `src/publicRoutes.json`。Git、Clash 只从公共域名中选择；npm 排除项改为公共勾选，已有私有列表保持只读，镜像例外仍由原生侧保留原值并追加。Clash 组名、私有域名、关键词、原始命中规则与扩展文件名不回传；`#1` 表示运行配置中第一个策略组，不是组名。预览和确认都核对所选位置与扫描时的名称；不确定对应关系请勿写入。只改了联动入口，未启用自动联动。
+  - **离线验证**：先复现前端和原生接受非公开输入，再验证拦截。合成的独立目录验证扫描与预览脱敏、组变更拒绝、扩展写入/外改拦截/撤销后逐字节一致。`node --experimental-strip-types --test --test-concurrency=2 scripts/*.test.mjs` 135/135；`npm.cmd run build`、`cargo fmt --manifest-path src-tauri/Cargo.toml --check`、PowerShell Parser 检查 `scripts/smoke.ps1` 通过；`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml` 132 通过、9 忽略。未写真实配置或注册表，未做公网实验。
+  - **当前限制与下一步**：不弹窗，不启动应用或任何交互验收。A2 九组桌面实测待用户明确允许；未做 M4 Release 包，旧 M3 便携包不含这些修改。C1 是过渡限制，不是自定义规则功能完成；C2 先做原生私有输入与匿名 ID、可选保存/清空、逐目标预览与撤销，再继续 D–H。下文为此前阶段断点。
 - **M4-B · Shell 安全收口**：首页和临时终端均只传端口与显式选择的公共预设 ID；不勾选只保留回环及已有例外。更新托管端口不覆盖私有列表，移除须显式确认。非本工具可原样重建的区块禁改/禁删。扫描与预览统一目录依据，原生侧绑定路径与内容摘要，防止同内容改道；读取、写入及撤销保护父目录，拒绝重解析点。新窗口仍限 PowerShell，未打开任何交互窗口。
   - **先红后绿**：旧实现接受原始域名、改端口丢失名单、覆盖非标准区块、同字节重定向错误回读；已用合成临时 Profile、目录联接、隐藏 `-NoProfile` 子进程覆盖。`node --experimental-strip-types --test --test-concurrency=2 scripts/*.test.mjs` 134/134；`npm.cmd run build`、`cargo fmt --manifest-path src-tauri/Cargo.toml --check` 通过；`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml` 130 通过、9 忽略。临时文件放工作树内，未写真实配置。
   - **范围**：本批仅收紧 Shell 与临时终端。旧高级 Git/Clash 域名与 npm 手填排除项仍需收口，不能称全局 IPC 已完成。自定义规则的原生输入、保存与定向应用留给 C；未构建新 Release、未跑桌面或公网。

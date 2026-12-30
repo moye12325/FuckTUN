@@ -119,6 +119,8 @@ test("offline workers use the four-section navigation and scope shell actions by
   assert.ok(project.includes("Click 'Advanced'; Click 'Project diagnostics'"));
   assert.ok(smoke.includes("Click '高级工具';Click '网络实验室'"));
   assert.ok(smoke.includes("Click '高级工具';Click '配置检查'"));
+  assert.ok(smoke.includes("Click '#1'"));
+  assert.ok(smoke.includes("DOMAIN,github.com,Development"));
   assert.ok(read("scripts/shell-smoke.ps1").includes("Click 'Git Bash · 托管代理'"));
   assert.ok(read("src/Overview.tsx").includes('aria-label={`${shell.name} ·'));
 });

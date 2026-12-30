@@ -1,3 +1,4 @@
+import { publicRouteRequest, ROUTE_HOSTS } from "./terminalHub";
 import type { ProjectReport } from "./project.ts";
 import { invoke } from "@tauri-apps/api/core";
 import type { EvidenceRow } from "./evidence.ts";
@@ -100,9 +101,12 @@ export const api = {
   chooseProject: () => invoke<ProjectReport | null>("choose_project"),
   terminal: (request: string) => invoke("terminal", { request }),
   scan: () => invoke<Snapshot>("scan"),
-  hit: (host: string) => invoke<string | null>("hit", { host }),
+  hit: (host: string) =>
+    ROUTE_HOSTS.includes(host) ? invoke<string | null>("hit", { host }) : Promise.resolve(null),
   preview: (tool: Tool, key: string, value: string | null, rev: number) =>
-    invoke<Preview>("preview", { request: { tool, key, value, rev } }),
+    publicRouteRequest(tool, key, value)
+      ? invoke<Preview>("preview", { request: { tool, key, value, rev } })
+      : Promise.reject("原配置受保护或规则重叠"),
   verify: (rev: number) => invoke<string[]>("verify", { rev }),
   apply: (rev: number, token: number) =>
     invoke<boolean>("apply", { rev, token }),

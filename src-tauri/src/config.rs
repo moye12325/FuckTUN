@@ -85,6 +85,30 @@ mod tests {
                 rev: 0,
             };
             assert!(scan.preview(request("npm", "noproxy", None)).is_err());
+            assert!(request("git", "private.example.invalid", Some(""))
+                .check_public_target()
+                .is_err());
+            assert!(
+                request("clash", "github.com", Some("private.example.invalid"))
+                    .check_public_target()
+                    .is_err()
+            );
+            assert!(request("npm", "noproxy", Some("private.example.invalid"))
+                .check_public_target()
+                .is_err());
+            assert!(!json.contains("PrivateConfig"));
+            let group = request("clash", "github.com", Some("#1"));
+            assert!(group.check_public_target().is_ok());
+            let (change, view) = scan.preview(group).unwrap();
+            let view = serde_json::to_string(&view).unwrap();
+            assert!(
+                view.contains("#1")
+                    && !view.contains("PrivateConfig")
+                    && !view.contains("private.example.invalid")
+            );
+            assert!(change
+                .after
+                .contains("DOMAIN,github.com,private.example.invalid"));
             for r in [
                 request("npm", "mirror-bypass", None),
                 request("git", "private.example.invalid", Some("")),
@@ -106,6 +130,15 @@ mod tests {
         .unwrap();
         fs::write(tmp.path().join(".gitconfig"), "[http \"https://private.example.invalid/\"]\n proxy = http://127.0.0.1:23\n[http \"https://github.com/\"]\n proxy =\n").unwrap();
         fs::write(tmp.path().join(".npmrc"), "registry=https://registry.npmmirror.com/\nproxy=http://127.0.0.1:23\nnoproxy=private.example.invalid,localhost\n").unwrap();
+        let dir = tmp.path().join("io.github.clash-verge-rev.clash-verge-rev");
+        fs::create_dir_all(dir.join("profiles")).unwrap();
+        fs::write(dir.join("profiles.yaml"), "current: A\nitems:\n- {uid: A, option: {rules: X}}\n- {uid: X, type: rules, file: PrivateConfig.yaml}\n").unwrap();
+        fs::write(dir.join("profiles/PrivateConfig.yaml"), "prepend: []\n").unwrap();
+        fs::write(
+            dir.join("clash-verge.yaml"),
+            "mode: private.example.invalid\nproxy-groups:\n- name: private.example.invalid\n",
+        )
+        .unwrap();
         let exe = env::current_exe().unwrap();
         let git_dir = env::split_paths(&env::var_os("PATH").unwrap())
             .find(|path| path.join("git.exe").is_file())
@@ -308,12 +341,8 @@ fn safe_list(s: &str) -> bool {
 fn safe(key: &str, s: &str) -> bool {
     if key == "noproxy" {
         safe_list(s)
-            && s.split(',').all(|host| {
-                matches!(
-                    host.trim(),
-                    "localhost" | "127.0.0.1" | "registry.npmjs.org" | "registry.npmmirror.com"
-                )
-            })
+            && s.split(',')
+                .all(|host| PUBLIC_ROUTES.npm.contains(&host.trim()))
     } else {
         safe_proxy(s)
     }
@@ -647,8 +676,22 @@ fn version_label(output: &str) -> &str {
         ""
     }
 }
+#[derive(Deserialize)]
+struct PublicRoutes<'a> {
+    #[serde(borrow)]
+    git: Vec<&'a str>,
+    sources: Vec<&'a str>,
+    npm: Vec<&'a str>,
+}
+static PUBLIC_ROUTES: std::sync::LazyLock<PublicRoutes<'static>> = std::sync::LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../src/publicRoutes.json"))
+        .expect("bundled public routes")
+});
 fn preset_domain(key: &str) -> bool {
-    matches!(key, "github.com" | "gitlab.com" | "gitee.com")
+    PUBLIC_ROUTES.git.contains(&key)
+}
+pub fn public_route(key: &str) -> bool {
+    preset_domain(key) || PUBLIC_ROUTES.sources.contains(&key)
 }
 // Keep exact user keys in memory for collision checks, not in scan IPC.
 fn public_git<S: serde::Serializer>(
@@ -667,7 +710,7 @@ fn public_git<S: serde::Serializer>(
     if hidden > 0 {
         rows.push(Row {
             key: "自定义域名（已隐藏）".into(),
-            value: format!("{hidden} 项 · 输入精确域名编辑"),
+            value: format!("{hidden} 项 · 请在原文件中核对"),
             editable: false,
         });
     }
@@ -809,7 +852,7 @@ impl Scan {
             "conda" if key == "public-source" || tools::allowed("conda", key) => &self.conda,
             "yarn" if tools::allowed("yarn", key) => &self.yarn,
             "cargo" if tools::allowed("cargo", key) => &self.cargo,
-            "clash" if domain(key) => &self.clash,
+            "clash" if public_route(key) => &self.clash,
             _ => return Err("目标须为小写精确域名或有效配置项".into()),
         };
         if !src.error.is_empty() {
@@ -851,16 +894,18 @@ impl Scan {
                 },
             ));
         }
-        if let Some(v) = val {
-            if r.tool == "clash" {
-                if !self.info.groups.contains(&v.to_owned())
-                    || !clash::info().groups.contains(&v.to_owned())
-                {
-                    return Err("请先选择有效的策略组".into());
-                }
-            } else if key == "noproxy" {
-                if !safe_list(v) || v.trim().is_empty() {
-                    return Err("请使用英文逗号分隔域名".into());
+        let resolved_group = if r.tool == "clash" {
+            Some(
+                self.info
+                    .resolve_group(val.ok_or("请先选择有效的策略组")?, &clash::info())?,
+            )
+        } else {
+            None
+        };
+        if let Some(v) = val.filter(|_| r.tool != "clash") {
+            if key == "noproxy" {
+                if !safe(key, v) || v.trim().is_empty() {
+                    return Err("原配置受保护或规则重叠".into());
                 }
             } else if !(v.is_empty() && r.tool == "git"
                 || v.strip_prefix("http://127.0.0.1:")
@@ -881,7 +926,7 @@ impl Scan {
             "git" => git_edit(old, &format!("http.https://{key}/.proxy"), val)?,
             "npm" => npm_edit(old, key, val)?,
             "pip" | "conda" | "cargo" | "yarn" => tools::edit(&r.tool, old, key, val)?,
-            _ => clash::edit(old, key, val.ok_or("请选择策略组")?)?,
+            _ => clash::edit(old, key, resolved_group.ok_or("请选择策略组")?)?,
         };
         if old == after || before.map(|x| x.value.as_str()) == val {
             return Err("规则已一致，无需写入".into());
@@ -894,19 +939,16 @@ impl Scan {
         let preview = Preview {
             label: label.clone(),
             from: before.map(|x| x.value.clone()),
-            to: r.value.map(|v| {
-                if key == "noproxy" && !safe(key, &v) {
-                    "自定义排除列表（确认后隐藏，后续请在原文件编辑）".into()
-                } else {
-                    v
-                }
-            }),
-            file: src
-                .path
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned(),
+            to: r.value,
+            file: if r.tool == "clash" {
+                "Clash · rules".into()
+            } else {
+                src.path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned()
+            },
         };
         Ok((
             Change {
@@ -925,6 +967,24 @@ pub struct Request {
     key: String,
     value: Option<String>,
     rev: u64,
+}
+impl Request {
+    pub fn check_public_target(&self) -> Result<()> {
+        match self.tool.as_str() {
+            "git" if !preset_domain(&self.key) => Err("域名格式无效".into()),
+            "clash" if !public_route(&self.key) => Err("域名格式无效".into()),
+            "clash" if self.value.as_deref().and_then(clash::group_index).is_none() => {
+                Err("请先选择有效的策略组".into())
+            }
+            "npm"
+                if self.key == "noproxy"
+                    && self.value.as_deref().is_some_and(|v| !safe("noproxy", v)) =>
+            {
+                Err("原配置受保护或规则重叠".into())
+            }
+            _ => Ok(()),
+        }
+    }
 }
 #[derive(Serialize)]
 pub struct Preview {

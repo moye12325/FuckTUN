@@ -1,5 +1,41 @@
 import type { ProbeOutcome, ProbeRow, Snapshot } from "./api.ts";
 
+import routes from "./publicRoutes.json" with { type: "json" };
+
+export const PUBLIC_ROUTES = routes;
+export const ROUTE_HOSTS = [...routes.git, ...routes.sources];
+
+export function publicRouteRequest(
+  tool: string,
+  key: string,
+  value: string | null,
+): boolean {
+  if (tool === "git" && !routes.git.includes(key)) return false;
+  if (tool === "shell") {
+    if (value === null) return true;
+    const [port, ids] = value.split("|");
+    return shellPayload(port, ids ? ids.split(",") : []) === value;
+  }
+  if (tool === "clash") {
+    return (
+      ROUTE_HOSTS.includes(key) &&
+      (value === "DIRECT" || /^#[1-9][0-9]*$/.test(value ?? ""))
+    );
+  }
+  if (tool === "npm" && key === "noproxy" && value !== null) {
+    return value.split(",").every((item) => routes.npm.includes(item.trim()));
+  }
+  if (value === null || (tool === "git" && value === "")) return true;
+  const prefix = "http://127.0.0.1:";
+  const port = value.slice(prefix.length);
+  return (
+    value.startsWith(prefix) &&
+    /^\d+$/.test(port) &&
+    Number(port) > 0 &&
+    Number(port) <= 65535
+  );
+}
+
 export const DIRECT_PRESETS = {
   gitlab: "gitlab.com",
   gitee: "gitee.com",
