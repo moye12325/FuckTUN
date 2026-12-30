@@ -400,3 +400,8 @@ button.ft-reminder {
 .direct-routes > p { font-size: 13px; line-height: 1.6; }
 .direct-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .direct-controls select { width: auto; max-width: 100%; }
+
+.ft-launch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 12px; }
+.ft-launch .controls { margin: 0; flex-wrap: wrap; }
+.ft-launch select { max-width: 100%; }
+.ft-launch p[role="status"] { flex-basis: 100%; margin: 0; }

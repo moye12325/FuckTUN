@@ -9,6 +9,7 @@ import { validPort, type ProbeRow, type ShellEntry, type Snapshot } from "./api"
 import { gitSetting } from "./guidance";
 import { useText } from "./Language";
 import type { Translate } from "./i18n";
+import { SessionLauncher } from "./SessionLauncher";
 import { DirectPresets } from "./DirectPresets";
 import { QuickProbe } from "./QuickProbe";
 import { npmMismatch, shellPayload } from "./terminalHub";
@@ -185,6 +186,7 @@ export function Overview({
       </div>
       <section className="ft-box ft-shells">
         <DirectPresets selected={directList} onChange={setDirectList} />
+        <SessionLauncher port={port} presets={directList} launchers={data.launchers} busy={probing} />
         <div className="ft-shell-list">
           {(data.shells ?? []).map((shell) => (
             <div className="ft-shell-row" key={shell.id}>

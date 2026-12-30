@@ -43,6 +43,7 @@ export type ProbeRow = {
 export type Snapshot = Record<Exclude<Tool, "shell">, Source> & {
   evidence: EvidenceRow[];
   shells: ShellEntry[];
+  launchers: string[];
   direct: DirectBook;
   sources: {
     tool:
@@ -107,7 +108,7 @@ export const api = {
     return request ? invoke<Preview>("preview", { request }) : Promise.reject("原配置受保护或规则重叠");
   },
   chooseProject: () => invoke<ProjectReport | null>("choose_project"),
-  terminal: (request: string) => invoke("terminal", { request }),
+  terminal: (params: import("./sessionLaunch").SessionRequest) => invoke<boolean>("terminal", { ...params }),
   scan: () => invoke<Snapshot>("scan"),
   hit: (host: string) =>
     ROUTE_HOSTS.includes(host) ? invoke<string | null>("hit", { host }) : Promise.resolve(null),

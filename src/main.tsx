@@ -1202,6 +1202,7 @@ function App() {
             {page === "session" && (
               <Terminal
                 testing={testing}
+                launchers={data.launchers}
                 installed={data.installed}
                 port={port}
                 setPort={changePort}

@@ -1,10 +1,8 @@
-import type { Message } from "./i18n";
+import { SessionLauncher } from "./SessionLauncher";
 import { useText } from "./Language";
 import { useState } from "react";
 import { DirectPresets } from "./DirectPresets";
-import { api } from "./api";
-import { shellPayload } from "./terminalHub";
-import { SquareTerminal, ArrowUpRight } from "lucide-react";
+import { SquareTerminal } from "lucide-react";
 const groups = [
   [
     "Python",
@@ -39,25 +37,25 @@ const groups = [
 export function Terminal({
   testing,
   installed,
+  launchers,
   port,
   setPort,
 }: {
   testing: boolean;
   installed: string[];
+  launchers: string[];
   port: string;
   setPort: (value: string) => void;
 }) {
   const t = useText();
   const [presets, select] = useState<string[]>([]);
-  const request = shellPayload(port, presets);
-  const [msg, notify] = useState<Message>();
   return (
     <>
       <div className="band">
         <div>
           <h2>
             <SquareTerminal />
-            {t("独立 PowerShell")}
+            {t("启动开发环境")}
           </h2>
           <p>{t("只影响新窗口及其子进程，不写 Windows 环境变量。")}</p>
         </div>
@@ -80,25 +78,7 @@ export function Terminal({
           )}
         </p>
         <DirectPresets selected={presets} onChange={select} />
-        <div className="controls">
-          <button
-            className="primary"
-            disabled={testing || !request}
-            onClick={async () => {
-              try {
-                if (!request) return;
-                await api.terminal(request);
-                notify("已请求打开 PowerShell。请在新窗口中运行开发命令。");
-              } catch {
-                notify("无法打开 PowerShell，请检查端口与绕过地址。");
-              }
-            }}
-          >
-            {t("打开代理终端")}
-            <ArrowUpRight />
-          </button>
-        </div>
-        {msg && <p role="status">{t(msg)}</p>}
+        <SessionLauncher port={port} presets={presets} launchers={launchers} busy={testing} />
         <small>
           {t(
             "例如 uv sync、go mod download。原生配置可能优先；已运行的 IDE、容器、后台服务不受影响。关闭窗口前请结束子进程。",

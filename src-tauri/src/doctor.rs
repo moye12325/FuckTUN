@@ -302,7 +302,7 @@ impl Report {
     }
 }
 
-fn command(
+pub(crate) fn command(
     mut args: impl Iterator<Item = OsString>,
     get: impl Fn(&str) -> Option<OsString>,
 ) -> Option<(i32, String)> {
