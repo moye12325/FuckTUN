@@ -2,6 +2,7 @@
 mod bench;
 mod clash;
 mod config;
+mod doctor;
 mod probe;
 mod project;
 mod routes;
@@ -237,6 +238,9 @@ fn confirm_exit(window: &tauri::Window) -> bool {
 }
 #[cfg(not(test))]
 fn main() {
+    if let Some(code) = doctor::dispatch() {
+        std::process::exit(code);
+    }
     tauri::Builder::default()
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {

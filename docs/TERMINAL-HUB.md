@@ -48,3 +48,23 @@
 4. 每次只改一个目标。到「变更记录」可按最近写入顺序反向撤销（本次运行最多 20 次）；文件被外部改动时拒绝覆盖。另开加载 Profile 的终端核对；不同工具对子域名、项目覆盖项的处理不同，文件回读不证明请求实际经过哪条路径。
 
 **保存与应用独立。** 不保存也可以应用规则。确认「保存直连清单」后，会在用户目录的 `.fucktun-direct-v1` **明文**替换域名列表，第一行是版本头，不计入行号。放弃导入将重新使用本地清单。「清空本地清单」只保留版本头，不删除原 `.txt`、不撤销已应用的工具配置。清单不是自动同步服务，也不对私有站点发起探测。
+
+## M4-D · 在出问题的终端运行 doctor（2026-12-30）
+
+遇到「PowerShell 正常，AI Agent 却没走代理」时，在**两个终端里分别**调用同一个包含 M4-D 的 `fucktun.exe`。用当前工作树 Release 构建举例，在项目根目录运行：
+
+```powershell
+# PowerShell：管道可以等子进程输出完成，适用于 Windows GUI 子系统的 exe
+.\src-tauri\target\release\fucktun.exe doctor | Out-Host
+.\src-tauri\target\release\fucktun.exe doctor --json | ConvertFrom-Json
+.\src-tauri\target\release\fucktun.exe doctor --en | Out-Host
+```
+
+**不要拿旧版试命令**，不识别 `doctor` 的版本可能直接打开桌面窗口。本功能不安装到 PATH。默认中文，`--en` 英文，`--json` 使用固定字段。成功返回 0 只代表诊断已输出；参数错误返回 2，不回显输入。
+
+- 对比 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY` 和部分工具专用代理变量。只显示可识别的回环代理端口；未设置、空值和已设置但内容隐藏是三种不同情况。如果 Agent 中没有继承同样的变量，先核对启动方式与 Profile 加载情况。
+- `NO_PROXY` 仅列出逐项完全匹配的部分常用公共站点，另标记独立的 `*`。前导点、后缀、端口等不做推测，没有列出不表示一定经过代理。
+- 源变量覆盖 npm、pnpm、Yarn、pip、uv、conda、Cargo 的部分常用键；只将精确匹配目录的 npm、npmmirror、PyPI 与清华镜像 URL 显示为公共标签，其余只显示状态。比如环境里看见 npmmirror，但没有明确列出对应直连例外，可以再去核对项目和用户配置。
+- 只看这次调用继承的环境变量。**不读取 `.gitconfig`、`.npmrc` 或其他配置，不检查端口通断，不访问站点，不判断最终生效路径。** 变量相同也可能因为仓库配置、工具版本或命令参数而走不同路径。
+
+开发者可在该工作树完成 Release 构建后运行 `node scripts/doctor-smoke.mjs`：只用合成变量和隐藏管道，检查三种输出、脱敏及非法参数退出码。每次耗时包含创建子进程，不是联网测速。

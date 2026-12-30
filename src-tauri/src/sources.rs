@@ -378,9 +378,9 @@ mod python_tests {
         .is_none());
     }
 }
-const PYPI: &str = "https://pypi.org/simple/";
-const TUNA: &str = "https://pypi.tuna.tsinghua.edu.cn/simple/";
-const MIRRORS: &str = "https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple/";
+pub(crate) const PYPI: &str = "https://pypi.org/simple/";
+pub(crate) const TUNA: &str = "https://pypi.tuna.tsinghua.edu.cn/simple/";
+pub(crate) const MIRRORS: &str = "https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple/";
 fn pip(s: &str, env: &Vars, purpose: &'static str) -> Entry {
     let mut section = "";
     let mut fields = BTreeMap::new();
