@@ -1,4 +1,6 @@
-# FuckTUN 使用与排查
+# FuckTUN 使用与排查（历史参考）
+
+> **v0.6.0 请从这里开始：[三分钟配置与排错](TERMINAL-QUICKSTART.md) · [English](TERMINAL-QUICKSTART.en.md)**。下方为早期版本说明。新版不写 Clash 规则，Profile 仅能移除旧区块，临时终端须整窗授权；下载、导航与确认流程请按新版手册。
 
 [返回首页](../README.md) · [下载 v0.4.1](https://github.com/moye12325/FuckTUN/releases/tag/v0.4.1) · [路线图](ROADMAP.md) · [参与开发](../CONTRIBUTING.md)
 

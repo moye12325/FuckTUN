@@ -1,10 +1,18 @@
 # 更新日志
 
-[下载 Windows x64 便携版](https://github.com/moye12325/FuckTUN/releases/tag/v0.5.0) · [使用手册](docs/USAGE.md) · [路线图](docs/ROADMAP.md) · [安全反馈](SECURITY.md)
+[下载 Windows x64 便携版](https://github.com/moye12325/FuckTUN/releases/tag/v0.6.0) · [使用手册](docs/TERMINAL-QUICKSTART.md) · [路线图](docs/ROADMAP.md) · [安全反馈](SECURITY.md)
 
 ## 未发布（Unreleased）
 
-- 后续待推进：复杂 Git 来源与优先级解释（`includeIf`、URL 重写、remote 专属规则、多工作树，D06–D07）、项目诊断到实验室公共任务的授权联动（D09）、授权文件监听（D10），以及终端/IDE/AI 主动脱敏环境对比（v0.5.1）。
+- 后续待推进：复杂 Git 来源与优先级解释（`includeIf`、URL 重写、remote 专属规则、多工作树，D06–D07）、项目诊断到实验室公共任务的授权联动（D09）、授权文件监听（D10），以及跨终端与 IDE 的主动脱敏对比。
+
+## [v0.6.0](https://github.com/moye12325/FuckTUN/releases/tag/v0.6.0) · 按开发工具授权
+
+- **首页和预览**：先看 GitHub、GitLab、npm 等用户声明，再按工具选择。一次预览授权一次；显示潜在共享读者和环境覆盖线索，应用前重新核对。共享文件不承诺只改当前项目。
+- **收窄影响范围**：关闭 Clash 规则写入、新建或更新 Profile、直接启动 Agent。旧版 Profile 只可显式预览移除。高级临时终端须另行同意整窗及子进程范围。升级不会清除旧设置。
+- **诊断**：`doctor --json` 离线报告当前进程脱敏环境；自选公共站点响应检查只展示单次 HEAD 结果，不给克隆、安装或选路建议。网络实验室仍需主动启动。
+- **工具适配**：新增 Git HTTPS 自定义直连清单和受限 uv 默认公共索引切换。pnpm 独立写入未开放；用户 `.npmrc` 的影响不局限于 npm。
+- [三分钟上手](docs/TERMINAL-QUICKSTART.md) · [English](docs/TERMINAL-QUICKSTART.en.md) · [发布验收](docs/releases/v0.6.0.md)。
 
 ## [v0.5.0](https://github.com/moye12325/FuckTUN/releases/tag/v0.5.0) · Windows 便携版
 

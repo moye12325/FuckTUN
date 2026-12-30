@@ -1,3 +1,5 @@
+> **旧版验收归档**：本文的 Agent 启动和 Profile 写入场景不适用于 v0.6.0。见[当前产品边界](TERMINAL-HUB.md)和[当前断点](HANDOFF.md)。
+
 # 终端中心 · Windows x64 离线验收记录（2026-12-31）
 
 `feat/terminal-hub` · 代码 `bc196be` · [验收矩阵](TERMINAL-MATRIX.md) · [三分钟试用](TERMINAL-QUICKSTART.md)
