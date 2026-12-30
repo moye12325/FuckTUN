@@ -125,8 +125,8 @@ test("offline workers use the four-section navigation and scope shell actions by
   assert.ok(read("src/Overview.tsx").includes('aria-label={`${shell.name} ·'));
 });
 
-test("terminal and uv workers cannot run online or alongside another mode", options, () => {
-  for (const mode of ["-VerifySession", "-VerifyUv"]) {
+test("terminal, routes and uv workers cannot run online or alongside another mode", options, () => {
+  for (const mode of ["-VerifyRoutes", "-VerifySession", "-VerifyUv"]) {
     for (const [flags, reason] of [
       [[], /require -SkipPublic/],
       [["-SkipPublic", "-VerifyShell"], /Select one verification mode/],

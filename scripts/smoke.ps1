@@ -3,20 +3,20 @@
 param(
  [string]$Executable='src-tauri/target/release/fucktun.exe',
  [switch]$SkipPublic, [switch]$VerifyTools, [switch]$VerifyGit, [switch]$VerifyHistory,
- [switch]$VerifySession, [switch]$VerifyUv, [switch]$VerifyShell, [switch]$VerifyProject, [switch]$VerifyGuided, [string]$CaptureDir,
+ [switch]$VerifyRoutes, [switch]$VerifySession, [switch]$VerifyUv, [switch]$VerifyShell, [switch]$VerifyProject, [switch]$VerifyGuided, [string]$CaptureDir,
  [ValidateSet('Standard','Cancel','Confirm')][string]$GuidedCase='Standard'
 )
 $ErrorActionPreference='Stop'
 if($PSBoundParameters.ContainsKey('GuidedCase') -and !$VerifyGuided){throw 'GuidedCase requires -VerifyGuided'}
 if($GuidedCase -ne 'Standard' -and $CaptureDir){throw 'Only the standard guided flow supports captures'}
-if(@($VerifySession,$VerifyUv,$VerifyShell,$VerifyGuided,$VerifyProject,$VerifyHistory,$VerifyTools,$VerifyGit | Where-Object {$_}).Count -gt 1){
+if(@($VerifyRoutes,$VerifySession,$VerifyUv,$VerifyShell,$VerifyGuided,$VerifyProject,$VerifyHistory,$VerifyTools,$VerifyGit | Where-Object {$_}).Count -gt 1){
  throw 'Select one verification mode per run'
 }
-if(($VerifySession -or $VerifyUv -or $VerifyShell -or $VerifyGuided -or $VerifyHistory -or $VerifyProject) -and !$SkipPublic){throw 'Session, uv, shell, guided, history and project verification require -SkipPublic'}
+if(($VerifyRoutes -or $VerifySession -or $VerifyUv -or $VerifyShell -or $VerifyGuided -or $VerifyHistory -or $VerifyProject) -and !$SkipPublic){throw 'Routes, session, uv, shell, guided, history and project verification require -SkipPublic'}
 $version=(Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw|ConvertFrom-Json).version
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
-if($VerifyUv -or $VerifySession -or $VerifyGit -or $VerifyGuided -or $VerifyProject){
+if($VerifyRoutes -or $VerifyUv -or $VerifySession -or $VerifyGit -or $VerifyGuided -or $VerifyProject){
  $env:XDG_CONFIG_HOME=$null
  foreach($key in (Get-ChildItem Env: | Where-Object { $_.Name -like 'GIT_*' })){Remove-Item -LiteralPath ('Env:' + $key.Name)}
 }
@@ -47,7 +47,7 @@ if($VerifyHistory){
  if($env:PATH.Contains(';') -or !(Test-Path -LiteralPath "$env:PATH/git.exe") -or (Test-Path -LiteralPath "$env:PATH/node.exe")){throw 'Need a Git-only PATH for the history fixture'}
 }
 if($VerifyGuided){"[http `"https://gitlab.com/`"]`n proxy =" | Add-Content "$fixture/.gitconfig"}
-if($VerifySession -or $VerifyProject){New-Item -ItemType Directory -Path "$fixture/Desktop","$fixture/Documents"|Out-Null}
+if($VerifyRoutes -or $VerifySession -or $VerifyProject){New-Item -ItemType Directory -Path "$fixture/Desktop","$fixture/Documents"|Out-Null}
 if($VerifyUv){
  New-Item -ItemType Directory -Path "$env:APPDATA/uv",$env:PROGRAMDATA | Out-Null
  $uvFile=Join-Path $env:APPDATA 'uv/uv.toml'
@@ -92,7 +92,7 @@ try {
  }
  function Capture([string]$name){
   if(!$CaptureDir){return}
-  if(!$SkipPublic -or !($VerifyGuided -or $VerifyProject -or $VerifyUv -or $VerifySession) -or $proc.HasExited -or !$proc.MainWindowHandle){throw 'Not a synthetic window'}
+  if(!$SkipPublic -or !($VerifyRoutes -or $VerifyGuided -or $VerifyProject -or $VerifyUv -or $VerifySession) -or $proc.HasExited -or !$proc.MainWindowHandle){throw 'Not a synthetic window'}
   if((AllElements).Current.Name -match 'private-canary|ft-smoke-|\b[a-z]:[\\/]'){throw 'Unexpected fixture disclosure'}
   Start-Sleep -Milliseconds 300
   if(!('Shot' -as [type])){
@@ -129,7 +129,7 @@ $img.Dispose()
  Start-Sleep -Milliseconds 800
  $beforeClash=Get-Content "$dir/profiles/X.yaml" -Raw
  $before=Get-Content "$fixture/.gitconfig" -Raw
- if($VerifyUv -or $VerifySession -or $VerifyShell -or $VerifyTools -or $VerifyGit -or $VerifyHistory -or $VerifyProject -or $VerifyGuided){
+ if($VerifyRoutes -or $VerifyUv -or $VerifySession -or $VerifyShell -or $VerifyTools -or $VerifyGit -or $VerifyHistory -or $VerifyProject -or $VerifyGuided){
   function Expect([string]$name,[int]$count=1){
    $until=(Get-Date).AddSeconds(12)
    do {
@@ -139,6 +139,7 @@ $img.Dispose()
    } while((Get-Date) -lt $until)
    throw "Evidence expected $name $count found $found"
   }
+  if($VerifyRoutes){. (Join-Path $PSScriptRoot 'routes-smoke.ps1');return}
   if($VerifySession){. (Join-Path $PSScriptRoot 'session-smoke.ps1');return}
   if($VerifyUv){. (Join-Path $PSScriptRoot 'uv-smoke.ps1');return}
   if($VerifyShell){. (Join-Path $PSScriptRoot 'shell-smoke.ps1');return}
