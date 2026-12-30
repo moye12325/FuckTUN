@@ -2,10 +2,11 @@
 
 2026-12-28 · [夜间执行与断点](overnight/2026-12-28/MISSION.md) · 先读[设计](SOURCE-HUB.md)和[任务](superpowers/plans/2026-12-26-source-hub.md)。
 
-## 当前断点 · 2026-12-30 `feat/terminal-hub` 独立工作树演进
+## 当前断点 · 2026-12-31 `feat/terminal-hub` 独立工作树演进
 
 - **工作树与隔离约束**：本分支位于独立 worktree `C:\Users\Kane\.worktrees\FuckTUN-terminal-hub`（基于 `main` @ `6a1ae4a`），**不合并到主工作区 `main`**。
 - **新产品定位已固化**：[TERMINAL-HUB.md](TERMINAL-HUB.md) · [重构计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)。核心方向为“浏览器归 Clash，开发终端归 FuckTUN”——不开 TUN、不改系统代理、默认不改 Clash 规则，统一管理各类 Shell（`cmd` / `PowerShell` / `pwsh` / `Git Bash` / Agent 子终端）与命令行工具的代理分流、镜像源及配置文件。
+- **T01 · 2026-12-31**：从 `51ebbcb` 接手，`git status -sb` 干净且领先远端跟踪分支 6 提交，`git diff 9202434..HEAD --check` 通过。[执行矩阵](TERMINAL-MATRIX.md) 为本轮验收标准；下一步建立功能分支恢复点并推进 M4-E。T17–18 可见验收仍暂停，不启动真实 Agent。
 - **M4-D · 当前终端离线自检**：`fucktun.exe doctor [--json | --en]` 在 Tauri 初始化前返回，只读取固定名单的当前进程环境变量。显示本地代理端口、`NO_PROXY` 部分公共站点明确条目与 `*`、常用源变量的公共标签或隐藏状态；不读配置文件、不推断真实流量。见 [终端自检说明](TERMINAL-HUB.md)。旧便携包不支持此命令，可能弹出界面。
   - **先红后绿**：`cargo test -j 2 --locked --offline --manifest-path src-tauri/Cargo.toml doctor::tests` 3/3（参数与退出码、代理和源证据、三种输出脱敏）。`cargo fmt --manifest-path src-tauri/Cargo.toml --check`、`cargo check --locked --offline --manifest-path src-tauri/Cargo.toml`、`cargo build --locked --offline --release --manifest-path src-tauri/Cargo.toml` 通过；`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml` 137 通过、9 忽略。`node --check scripts/doctor-smoke.mjs`、`node scripts/doctor-smoke.mjs` 通过；Windows Release 仅执行 doctor 分支，合成环境隐藏管道，JSON / 中文 / 英文各一次含进程启动 310 / 18 / 18 ms，错误参数返回 2。不是性能保证或网络测试。前端沿用 C2 回归结果。
   - **未测与下一步**：未打开桌面窗口、未检验无重定向控制台附着和各交互 Shell、未生成新版独立包。继续 E 子终端/Agent 受控继承；A2 九组与清单桌面交互待明确允许。未改真实配置或注册表，未开启公网实验。下文为历史断点。
