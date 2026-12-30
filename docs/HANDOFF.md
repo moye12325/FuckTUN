@@ -6,6 +6,7 @@
 
 - **工作树与隔离约束**：本分支位于独立 worktree `C:\Users\Kane\.worktrees\FuckTUN-terminal-hub`（基于 `main` @ `6a1ae4a`），**不合并到主工作区 `main`**。
 - **新产品定位已固化**：[TERMINAL-HUB.md](TERMINAL-HUB.md) · [重构计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)。核心方向为“浏览器归 Clash，开发终端归 FuckTUN”——不开 TUN、不改系统代理、默认不改 Clash 规则，统一管理各类 Shell（`cmd` / `PowerShell` / `pwsh` / `Git Bash` / Agent 子终端）与命令行工具的代理分流、镜像源及配置文件。
+- **M4 已获确认**：从 `9202434` 按重构计划 A–H 分批推进。先恢复桌面验收，再收紧 Shell 隐私与旧规则保护。用户级环境变量只允许模拟，真实配置与公网均不参与验收。
 - **已完成交付（M1 + M2 + M3 可运行成品已打包）**：
   - **可运行便携成品**：`C:\Users\Kane\.worktrees\FuckTUN-terminal-hub\portable\FuckTUN-terminal-hub-preview\FuckTUN.exe`（EXE SHA-256 `04c691f86c1dfb464e8a04fcca9ee62a67fc2a69c435edc0e5d165b846ea1c82`，同目录含 `WebView2Loader.dll` 与 `LICENSE`）。
   - **M1（Shell 托管与统一 `NO_PROXY`）**：`src-tauri/src/shell.rs` + `config.rs` 完整接入 `pwsh` / `Windows PowerShell` / `Git Bash` / `cmd` 发现、只读脱敏状态、受控 Profile 预览/写入/外部修改保护/20 次 LIFO 撤销。
