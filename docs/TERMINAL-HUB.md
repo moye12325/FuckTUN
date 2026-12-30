@@ -1,6 +1,6 @@
 # FuckTUN · 开发工具代理分流管理器
 
-**只管开发工具，其他网络保持原样。** Windows x64 · Tauri 2 / Rust / React + TypeScript · 2026-12-31 用户确认。此处规定产品应当做什么，不表示旧版已经满足。与 12 月 30 日的“整终端托管”、旧版 Clash 联动及全局环境规划冲突时，以本页为准。[接手记录](HANDOFF.md) · [阶段计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)
+**只管开发工具，其他网络保持原样。** Windows x64 · Tauri 2 / Rust / React + TypeScript · 2026-12-31 用户确认。此处规定产品应当做什么，不表示旧版已经满足。与 12 月 30 日的“整终端托管”、旧版 Clash 联动及全局环境规划冲突时，以本页为准。[架构复核](TOOL-SCOPE-REVIEW.md) · [接手记录](HANDOFF.md) · [阶段计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)
 
 ## 产品承诺
 

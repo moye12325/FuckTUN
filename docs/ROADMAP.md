@@ -1,25 +1,27 @@
 # FuckTUN 路线图
 
-[首页](../README.md) · [使用手册](USAGE.md) · [开发终端新定位](TERMINAL-HUB.md) · [GitHub Issues](https://github.com/moye12325/FuckTUN/issues)
+[首页](../README.md) · [使用手册](USAGE.md) · [开发工具边界](TERMINAL-HUB.md) · [GitHub Issues](https://github.com/moye12325/FuckTUN/issues)
 
-**新方向（`feat/terminal-hub` 独立工作树演进中）：浏览器归 Clash，开发终端归 FuckTUN。**
+**`feat/terminal-hub` · 只管开发工具，其他网络保持原样。**
 
-不开 TUN、不改系统代理、不干扰浏览器，统一管理 Windows 开发终端（`cmd`、`PowerShell`、`pwsh`、`Git Bash`、AI Agent 子终端及其中运行的各类开发命令）的代理分流、镜像源与配置文件。详见 [产品定位基线](TERMINAL-HUB.md) 与 [重构计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)。
+终端和 AI Agent 是入口，不是整棵进程树的代理授权。先收窄旧行为，再增加适配器。[产品定位基线](TERMINAL-HUB.md) · [当前架构复核与验证缺口](TOOL-SCOPE-REVIEW.md) · [阶段计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)
 
 ## 2026-12-31 路线（计划，不是发行承诺）
 
-- **v0.5.x**：终端和 Agent 继承、工具适配、独立包；先完成 [T01–T18 能力与验收矩阵](TERMINAL-MATRIX.md)。
+- **v0.5.x**：先关闭 Clash 写入、缩小 Profile / Agent 继承范围，再验证 Git、npm 共享读者与非目标隔离，修正测速和配置结论。[T01–T18](TERMINAL-MATRIX.md) 是旧能力记录，不是新边界验收。
 - **v0.6**：统一策略，将意图、实测配置、逐文件变更和验证证据分开；配置漂移只提示，多文件部分失败不可强行覆盖。
 - **v0.7**：离线体检与项目冲突；文件、进程、工具、网络四层证据分别展示。
 - **v0.8**：用户主动选择的网络实验室，分离源和路径，区分冷/热缓存与失败样本。
 - **v0.9 → v1.0**：首次引导、恢复、兼容性与稳定发行。跨会话恢复需单独审查敏感数据存储。
+
+## 历史 M1–M4（非当前任务，整终端托管及 Clash 写入不再延续）
 
 | 阶段 | 目标 | 核心内容 |
 | --- | --- | --- |
 | **M1** | 终端壳层与 `NO_PROXY` 统一托管 | 无损管理 `pwsh` / `Windows PowerShell` / `Git Bash` 受控 Profile 区块与统一 `NO_PROXY` 直连名单，覆盖 `gh`、`glab`、`curl`、`uv`、`go` 等吃环境变量命令 |
 | **M2** | 3 秒轻量连通性探测 | 不锁死 Node/Git 版本、不下载大包，快速对比直连 vs 本地代理耗时 |
 | **M3** | 主界面大瘦身 | 收拢为「开发终端总览」「分流与源规则」「变更与高级工具」，默认隐藏修改 Clash 规则以免影响浏览器 |
-| **M4（当前）** | 工具深化与终端自检 | 先验证工具配置边界，再开放受限写入；终端自检与受控子进程 |
+| **M4** | 工具深化与终端自检 | 先验证工具配置边界，再开放受限写入；终端自检与受控子进程 |
 
 ---
 

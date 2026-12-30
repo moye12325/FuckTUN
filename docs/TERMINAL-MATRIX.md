@@ -1,5 +1,7 @@
 # 终端中心 · v0.5.x 能力与验收矩阵
 
+> 历史能力记录。整窗口环境继承通过不代表单工具隔离。新增验收以[架构复核](TOOL-SCOPE-REVIEW.md)和[产品边界](TERMINAL-HUB.md)为准。
+
 只在 `feat/terminal-hub` 开发。进度见 [交接](HANDOFF.md)，[产品定位](TERMINAL-HUB.md) 和 [长期路线](ROADMAP.md)。勾选表示本项检查完成，不等于发布。失败反例先行；不在真实用户配置做写入实验，不改 Windows 系统代理、注册表或 Clash，不自动联网测速。
 
 | 边界 | 能力与门槛 |
