@@ -9,3 +9,14 @@ for (const en of [false,true]) {
     assert.doesNotMatch(guide,/TODO|3 秒测通断|开发预览/);
   });
 }
+
+test('v0.6 download version matches the desktop and lockfiles', () => {
+  for (const path of ['package.json','package-lock.json','src-tauri/tauri.conf.json']) {
+    const data = JSON.parse(read('../'+path));
+    assert.equal(data.version, '0.6.0');
+    if (data.packages) assert.equal(data.packages[''].version, data.version);
+  }
+  for (const file of ['Cargo.toml','Cargo.lock']) {
+    assert.ok(/name\s*=\s*"fucktun"\s+version\s*=\s*"0\.6\.0"/.test(read('../src-tauri/'+file)));
+  }
+});

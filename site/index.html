@@ -22,7 +22,7 @@
     <a class="brand" href="#top"><img src="assets/icon.png" width="36" height="36" alt="">FuckTUN</a>
     <nav aria-label="站内导航">
       <a href="#preview">界面预览</a><a href="#tools">支持工具</a><a href="#install">安装指南</a>
-      <a href="https://github.com/moye12325/FuckTUN/blob/main/docs/USAGE.md">使用手册 ↗</a>
+      <a href="https://github.com/moye12325/FuckTUN/wiki/Home-zh">使用手册 ↗</a>
     </nav>
     <div class="links">
       <a href="en.html" lang="en" hreflang="en"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>English</a>
@@ -32,39 +32,36 @@
   <main>
     <div class="hero">
       <h1>按工具设代理，<span>不用开 TUN</span></h1>
-      <p>给 GitHub 单独设置代理，为 npm 镜像保留直连。<wbr>换源和分流分开管理，不改 Windows 系统代理。</p>
+      <p>GitHub 走代理，GitLab 保留原设置。<wbr>单独管理 npm 的源和代理，不改 Windows 系统代理。</p>
       <div class="actions">
-        <a class="primary" href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip">
+        <a class="primary" href="https://github.com/moye12325/FuckTUN/releases/download/v0.6.0/FuckTUN-v0.6.0-windows-x64.zip">
           <svg class="solid" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 2h9.2v9.2H2zm10.8 0H22v9.2h-9.2zM2 12.8h9.2V22H2zm10.8 0H22V22h-9.2z"/></svg>下载 Windows 版
         </a>
-        <a class="demo" href="assets/demo.gif"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path class="solid" d="m10 7.5 7 4.5-7 4.5z"/></svg>观看演示 <small>14 秒</small></a>
+        <a class="demo" href="assets/demo.gif"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path class="solid" d="m10 7.5 7 4.5-7 4.5z"/></svg>观看演示 <small>v0.4.1 · 14 秒</small></a>
       </div>
-      <div class="meta">v0.5.0 便携版 · x64 ZIP · <a href="#install">未签名</a> <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip.sha256">SHA-256 ↗</a></div>
+      <div class="meta">v0.6.0 便携版 · x64 ZIP · <a href="#install">未签名</a> <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.6.0/FuckTUN-v0.6.0-windows-x64.zip.sha256">SHA-256 ↗</a></div>
     </div>
     <figure id="preview">
       <nav class="views" aria-label="切换界面截图">
-        <a href="assets/rules-v0.4.1.png" aria-current="true" data-caption="Git HTTPS 可按主机设置代理。其他主机可以沿用原配置，SSH 不受影响。" data-alt="GitHub 使用本地代理，GitLab 禁用 Git 代理，Gitee 继承默认值">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M15 6H6a3 3 0 0 0 0 6h12a3 3 0 0 1 0 6H9"/></svg>代理规则</a>
-        <a href="assets/sources-v0.4.1.png" data-caption="保留 npm 的 registry，单独调整 noproxy。也可以只换源，不动代理。" data-alt="软件源中心展示 npm 和 pip 的源地址、配置来源与操作选项">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>软件源中心</a>
-        <a href="assets/lab-v0.4.1.png" data-caption="固定同一个公共源，对照直连与本地代理参数。配置和耗时都不能证明 Clash 实际出站。" data-alt="网络实验室中的 Claude Code 隔离冷安装对照，等待测试">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0M12 14l5-6"/><circle cx="12" cy="14" r="1"/></svg>网络实验室</a>
+        <a href="assets/home-v0.6.0.png" aria-current="true" data-caption="先看 GitHub、GitLab 和 npm 的用户配置，不猜测出站路径。v0.6.0 合成场景实拍。" data-alt="先看 GitHub、GitLab 和 npm 的用户配置，不猜测出站路径。v0.6.0 合成场景实拍。">01 · 首页</a>
+        <a href="assets/preview-v0.6.0.png" data-caption="核对目标主机、影响范围和文件差异，再点击「授权以上范围」。" data-alt="核对目标主机、影响范围和文件差异，再点击「授权以上范围」。">02 · 授权预览</a>
+        <a href="assets/result-v0.6.0.png" data-caption="写入后离线复核 Git。文件和工具读回一致，不等于克隆成功。" data-alt="写入后离线复核 Git。文件和工具读回一致，不等于克隆成功。">03 · 复核结果</a>
       </nav>
-      <a class="screen" href="assets/rules-v0.4.1.png">
-        <img src="assets/rules-v0.4.1.png" width="1450" height="985" alt="GitHub 使用本地代理，GitLab 禁用 Git 代理，Gitee 继承默认值">
+      <a class="screen" href="assets/home-v0.6.0.png">
+        <img src="assets/home-v0.6.0.png" width="1468" height="1032" alt="先看 GitHub、GitLab 和 npm 的用户配置，不猜测出站路径。v0.6.0 合成场景实拍。">
       </a>
-      <figcaption aria-live="polite">Git HTTPS 可按主机设置代理。其他主机可以沿用原配置，SSH 不受影响。</figcaption>
+      <figcaption aria-live="polite">先看 GitHub、GitLab 和 npm 的用户配置，不猜测出站路径。v0.6.0 合成场景实拍。</figcaption>
     </figure>
     <section id="tools">
       <div>
         <h2>哪些工具能改配置？</h2>
-        <p>v0.5.0 可检查 18 种工具的用户层配置线索，并支持独立 npm 项目与普通 Git 工作树的只读项目诊断。写入前先预览差异，遇到冲突或不支持的配置时停止写入。项目文件、环境变量和命令行参数可能覆盖用户设置。</p>
-        <a class="more" href="https://github.com/moye12325/FuckTUN/blob/main/docs/USAGE.md">查看各工具的配置范围 ↗</a>
+        <p>v0.6.0 可检查 18 种工具的用户层配置线索，并支持独立 npm 项目与普通 Git 工作树的只读项目诊断。写入前先预览差异，遇到冲突或不支持的配置时停止写入。项目文件、环境变量和命令行参数可能覆盖用户设置。</p>
+        <a class="more" href="https://github.com/moye12325/FuckTUN/wiki/Home-zh">查看各工具的配置范围 ↗</a>
       </div>
       <dl>
-        <div><dt>可编辑用户配置 · 6</dt><dd>Git HTTPS、npm、pip、Conda、Cargo、Yarn 2+</dd></div>
+        <div><dt>可编辑用户配置 · 7</dt><dd>Git HTTPS、npm、pip、Conda、Cargo、Yarn 2+、uv（受限索引切换）</dd></div>
         <div><dt>其中支持实验 · 4</dt><dd>Git、npm、pip、Conda</dd></div>
-        <div><dt>仅检查 · 12</dt><dd>pnpm、Bun、uv、PDM、Poetry、Go、Maven、Gradle、NuGet、.NET CLI、Mamba、Micromamba</dd></div>
+        <div><dt>仅检查 · 11</dt><dd>pnpm、Bun、PDM、Poetry、Go、Maven、Gradle、NuGet、.NET CLI、Mamba、Micromamba</dd></div>
       </dl>
     </section>
     <section id="sample">
@@ -84,21 +81,24 @@
     <section id="install">
       <div>
         <h2>校验后再运行</h2>
-        <p>v0.5.0 是未签名的 Windows x64 便携版。需要 WebView2 Runtime，无需管理员权限。</p>
-        <a class="more" href="https://github.com/moye12325/FuckTUN/releases/tag/v0.5.0">阅读发布说明 ↗</a>
+        <p>v0.6.0 是未签名的 Windows x64 便携版。需要 WebView2 Runtime，无需管理员权限。</p>
+        <a class="more" href="https://github.com/moye12325/FuckTUN/releases/tag/v0.6.0">阅读发布说明 ↗</a>
       </div>
       <div class="steps">
-        <p>将 <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip">ZIP</a> 和 <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip.sha256">SHA-256 校验文件</a> 放在同一目录，在该目录打开 PowerShell，运行以下命令：</p>
-        <pre><code>$zip = 'FuckTUN-v0.5.0-windows-x64.zip'
+        <p>将 <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.6.0/FuckTUN-v0.6.0-windows-x64.zip">ZIP</a> 和 <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.6.0/FuckTUN-v0.6.0-windows-x64.zip.sha256">SHA-256 校验文件</a> 放在同一目录，在该目录打开 PowerShell，运行以下命令：</p>
+        <pre><code>$zip = 'FuckTUN-v0.6.0-windows-x64.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 (Get-FileHash $zip -Algorithm SHA256).Hash -eq $expected</code></pre>
-        <p>仅在结果为 <strong>True</strong> 时继续。完整解压 ZIP，在 v0.5.0 目录中保留 WebView2Loader.dll，运行 FuckTUN.exe。</p>
+        <p>仅在结果为 <strong>True</strong> 时继续。完整解压 ZIP，在 v0.6.0 目录中保留 WebView2Loader.dll，运行 FuckTUN.exe。</p>
+        <details><summary>GitHub 的 HEAD 响应快，就该直连吗？</summary>
+          <p>不能据此判断。配置检查仅在你点击时对每个站点、每种方式发一次请求，不测克隆或安装速度，也不会自动改规则。先查工具和项目配置。</p>
+        </details>
         <details open><summary>首次使用前</summary>
-          <p>FuckTUN 不提供代理服务。请先启动本机 HTTP 代理或使用 Clash Verge Rev 的混合端口。手动添加 Clash 域名规则也会影响其他经过 Clash 的应用。</p>
+          <p>FuckTUN 不提供代理服务。请先启动本机 HTTP 代理或使用 Clash Verge Rev 的混合端口。不修改 Clash 公共规则。高级临时终端可能影响整个窗口的子进程。</p>
           <p>先备份重要配置。本次运行可逆序撤销最近 20 次写入。退出后配置保留，撤销记录清空。</p>
         </details>
         <details open><summary>运行 npm 实验前</summary>
-          <p>v0.4.0 对临时工作区和跨站下载的限制不足。请先升级至 v0.5.0（或 v0.4.1 及以上），再运行 npm 冷安装实验。仅支持 Node.js 22.22.3 与 npm 10.9.8，可能下载数百 MB。私有、需要认证或未知的源不参与实验。<a href="https://github.com/moye12325/FuckTUN/blob/main/docs/LAB-V041.md">实验限制 ↗</a></p>
+          <p>v0.4.0 对临时工作区和跨站下载的限制不足。请先升级至 v0.6.0（或 v0.4.1 及以上），再运行 npm 冷安装实验。仅支持 Node.js 22.22.3 与 npm 10.9.8，可能下载数百 MB。私有、需要认证或未知的源不参与实验。<a href="https://github.com/moye12325/FuckTUN/blob/main/docs/LAB-V041.md">实验限制 ↗</a></p>
         </details>
       </div>
     </section>
@@ -112,7 +112,7 @@ $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
     <a href="https://github.com/moye12325/FuckTUN/blob/main/AUTHOR-STATEMENT.md">作者立场声明</a>
   </footer>
   <dialog aria-labelledby="demo-label">
-    <form method="dialog"><strong id="demo-label">中文演示 · 约 14 秒</strong><button aria-label="关闭" autofocus>×</button></form>
+    <form method="dialog"><strong id="demo-label">中文演示 · 约 v0.4.1 · 14 秒</strong><button aria-label="关闭" autofocus>×</button></form>
   </dialog>
 </body>
 </html>

@@ -22,7 +22,7 @@
     <a class="brand" href="#top"><img src="assets/icon.png" width="36" height="36" alt="">FuckTUN</a>
     <nav aria-label="Main navigation">
       <a href="#preview">Preview</a><a href="#tools">Tools</a><a href="#install">Installation</a>
-      <a href="https://github.com/moye12325/FuckTUN/blob/main/docs/USAGE.md">User guide ↗</a>
+      <a href="https://github.com/moye12325/FuckTUN/wiki/Home">User guide ↗</a>
     </nav>
     <div class="links">
       <a href="index.html" lang="zh-CN" hreflang="zh-CN"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>简体中文</a>
@@ -32,39 +32,36 @@
   <main>
     <div class="hero">
       <h1>Per-tool proxies. <span>No TUN.</span></h1>
-      <p>Use a proxy for GitHub and connect directly to your npm mirror.<wbr> Keep your Windows system proxy unchanged.</p>
+      <p>Proxy GitHub without changing GitLab.<wbr> Manage npm registries separately. Leave Windows proxy settings alone.</p>
       <div class="actions">
-        <a class="primary" href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip">
+        <a class="primary" href="https://github.com/moye12325/FuckTUN/releases/download/v0.6.0/FuckTUN-v0.6.0-windows-x64.zip">
           <svg class="solid" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 2h9.2v9.2H2zm10.8 0H22v9.2h-9.2zM2 12.8h9.2V22H2zm10.8 0H22V22h-9.2z"/></svg>Download for Windows
         </a>
-        <a class="demo" href="assets/demo.gif"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path class="solid" d="m10 7.5 7 4.5-7 4.5z"/></svg>Watch demo <small>14s · Chinese</small></a>
+        <a class="demo" href="assets/demo.gif"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path class="solid" d="m10 7.5 7 4.5-7 4.5z"/></svg>Watch demo <small>v0.4.1 · 14s</small></a>
       </div>
-      <div class="meta">v0.5.0 portable · x64 ZIP · <a href="#install">unsigned</a> <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip.sha256">SHA-256 ↗</a></div>
+      <div class="meta">v0.6.0 portable · x64 ZIP · <a href="#install">unsigned</a> <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.6.0/FuckTUN-v0.6.0-windows-x64.zip.sha256">SHA-256 ↗</a></div>
     </div>
     <figure id="preview">
       <nav class="views" aria-label="App screenshots in Chinese">
-        <a href="assets/rules-v0.4.1.png" aria-current="true" data-caption="Set an HTTPS proxy for one Git host without changing other hosts or SSH remotes." data-alt="GitHub uses a local proxy, GitLab disables the Git proxy, and Gitee inherits the default">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M15 6H6a3 3 0 0 0 0 6h12a3 3 0 0 1 0 6H9"/></svg>Proxy rules</a>
-        <a href="assets/sources-v0.4.1.png" data-caption="Edit npm’s noproxy list without switching registries, or change registries without touching the proxy." data-alt="Registry settings showing npm and pip endpoints, configuration sources and actions">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>Registries</a>
-        <a href="assets/lab-v0.4.1.png" data-caption="Compare direct and proxy settings on the same public registry. Neither settings nor timings prove the Clash outbound route." data-alt="Network Lab ready for an isolated Claude Code cold install comparison">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0M12 14l5-6"/><circle cx="12" cy="14" r="1"/></svg>Network Lab</a>
+        <a href="assets/home-v0.6.0.png" aria-current="true" data-caption="Read user settings by tool, not inferred network routes. Synthetic v0.6.0 example." data-alt="Read user settings by tool, not inferred network routes. Synthetic v0.6.0 example.">01 · Home</a>
+        <a href="assets/preview-v0.6.0.png" data-caption="Review the host and shared scope before choosing Allow this scope." data-alt="Review the host and shared scope before choosing Allow this scope.">02 · Preview</a>
+        <a href="assets/result-v0.6.0.png" data-caption="Verify saved Git settings offline. A matching file is not a successful clone." data-alt="Verify saved Git settings offline. A matching file is not a successful clone.">03 · Verify</a>
       </nav>
-      <a class="screen" href="assets/rules-v0.4.1.png">
-        <img src="assets/rules-v0.4.1.png" width="1450" height="985" alt="GitHub uses a local proxy, GitLab disables the Git proxy, and Gitee inherits the default">
+      <a class="screen" href="assets/home-v0.6.0.png">
+        <img src="assets/home-v0.6.0.png" width="1468" height="1032" alt="Read user settings by tool, not inferred network routes. Synthetic v0.6.0 example.">
       </a>
-      <figcaption aria-live="polite">Set an HTTPS proxy for one Git host without changing other hosts or SSH remotes.</figcaption>
+      <figcaption aria-live="polite">Read user settings by tool, not inferred network routes. Synthetic v0.6.0 example.</figcaption>
     </figure>
     <section id="tools">
       <div>
         <h2>What can I edit?</h2>
-        <p>v0.5.0 inspects user-level settings for 18 tools and adds read-only project diagnostics for standalone npm projects and ordinary Git working trees. Review the diff before writing. Conflicts and unsupported settings block edits. Project files, environment variables and CLI flags may override user settings.</p>
-        <a class="more" href="https://github.com/moye12325/FuckTUN/blob/main/docs/USAGE.md">See settings by tool ↗</a>
+        <p>v0.6.0 inspects user-level settings for 18 tools and adds read-only project diagnostics for standalone npm projects and ordinary Git working trees. Review the diff before writing. Conflicts and unsupported settings block edits. Project files, environment variables and CLI flags may override user settings.</p>
+        <a class="more" href="https://github.com/moye12325/FuckTUN/wiki/Home">See settings by tool ↗</a>
       </div>
       <dl>
-        <div><dt>Editable user settings · 6</dt><dd>Git HTTPS, npm, pip, Conda, Cargo, Yarn 2+</dd></div>
+        <div><dt>Editable user settings · 7</dt><dd>Git HTTPS, npm, pip, Conda, Cargo, Yarn 2+, uv (limited index switch)</dd></div>
         <div><dt>Also available in Network Lab · 4</dt><dd>Git, npm, pip, Conda</dd></div>
-        <div><dt>Read only · 12</dt><dd>pnpm, Bun, uv, PDM, Poetry, Go, Maven, Gradle, NuGet, .NET CLI, Mamba, Micromamba</dd></div>
+        <div><dt>Read only · 11</dt><dd>pnpm, Bun, PDM, Poetry, Go, Maven, Gradle, NuGet, .NET CLI, Mamba, Micromamba</dd></div>
       </dl>
     </section>
     <section id="sample">
@@ -84,21 +81,24 @@
     <section id="install">
       <div>
         <h2>Verify before launch</h2>
-        <p>v0.5.0 is an unsigned portable release for Windows x64. Requires WebView2 Runtime. No administrator privileges needed.</p>
-        <a class="more" href="https://github.com/moye12325/FuckTUN/releases/tag/v0.5.0">Read release notes ↗</a>
+        <p>v0.6.0 is an unsigned portable release for Windows x64. Requires WebView2 Runtime. No administrator privileges needed.</p>
+        <a class="more" href="https://github.com/moye12325/FuckTUN/releases/tag/v0.6.0">Read release notes ↗</a>
       </div>
       <div class="steps">
-        <p>Save the <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip">ZIP</a> and <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.5.0/FuckTUN-v0.5.0-windows-x64.zip.sha256">SHA-256 checksum</a> in the same folder. Open PowerShell there and run:</p>
-        <pre><code>$zip = 'FuckTUN-v0.5.0-windows-x64.zip'
+        <p>Save the <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.6.0/FuckTUN-v0.6.0-windows-x64.zip">ZIP</a> and <a href="https://github.com/moye12325/FuckTUN/releases/download/v0.6.0/FuckTUN-v0.6.0-windows-x64.zip.sha256">SHA-256 checksum</a> in the same folder. Open PowerShell there and run:</p>
+        <pre><code>$zip = 'FuckTUN-v0.6.0-windows-x64.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 (Get-FileHash $zip -Algorithm SHA256).Hash -eq $expected</code></pre>
-        <p>Continue only if the result is <strong>True</strong>. Extract the entire ZIP. In the v0.5.0 folder, launch FuckTUN.exe with WebView2Loader.dll beside it.</p>
+        <p>Continue only if the result is <strong>True</strong>. Extract the entire ZIP. In the v0.6.0 folder, launch FuckTUN.exe with WebView2Loader.dll beside it.</p>
+        <details><summary>Does a faster HEAD mean a faster clone?</summary>
+          <p>No. Config checks sends one request per site and path only on demand. It does not measure package downloads or select a route. Check the project and tool first.</p>
+        </details>
         <details open><summary>Before your first edit</summary>
-          <p>FuckTUN does not provide a proxy service. Start a local HTTP proxy or use the Clash Verge Rev mixed port. Adding domain rules to Clash also affects other apps using it.</p>
+          <p>FuckTUN does not provide a proxy service. Start a local HTTP proxy or use the Clash Verge Rev mixed port. No shared Clash rule edits. Temporary shells can affect all descendants.</p>
           <p>Back up important files first. Undo the last 20 writes in reverse order during the current session. Closing the app clears undo history but keeps your edits.</p>
         </details>
         <details open><summary>Before npm experiments</summary>
-          <p>Upgrade from v0.4.0 to v0.5.0 (or v0.4.1+) before npm cold installs. The older version has insufficient safeguards for temporary workspaces and cross-site downloads. Experiments require Node.js 22.22.3 and npm 10.9.8 and may download hundreds of MB. Private, authenticated and unknown registries are excluded. <a href="https://github.com/moye12325/FuckTUN/blob/main/docs/LAB-V041.md">Limitations ↗</a></p>
+          <p>Upgrade from v0.4.0 to v0.6.0 (or v0.4.1+) before npm cold installs. The older version has insufficient safeguards for temporary workspaces and cross-site downloads. Experiments require Node.js 22.22.3 and npm 10.9.8 and may download hundreds of MB. Private, authenticated and unknown registries are excluded. <a href="https://github.com/moye12325/FuckTUN/blob/main/docs/LAB-V041.md">Limitations ↗</a></p>
         </details>
       </div>
     </section>

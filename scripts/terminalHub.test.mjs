@@ -51,6 +51,7 @@ test("probe state is scoped to scan and port, off home and only run by click", a
     read("main"),
     /page === "audit"[\s\S]*<QuickProbe\s+key=\{probeKey\(data.rev, port\)\}/,
   );
+  assert.ok(read("Overview").indexOf("常用工具配置") < read("Overview").indexOf("旧版终端配置"));
   const panel = read("QuickProbe");
   assert.doesNotMatch(panel, /建议直连|更快|3 秒|useEffect|setInterval/);
   assert.match(panel, /onClick=\{run\}/);

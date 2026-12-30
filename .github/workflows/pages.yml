@@ -13,6 +13,11 @@ on:
       - 'src-tauri/icons/icon.png'
       - 'README*.md'
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Feature branch: leave blank to build only; enter v0.6.0 for a verified release deployment'
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -20,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/terminal-hub')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -31,10 +36,19 @@ jobs:
           node-version: '22.22.3'
       - run: node --test scripts/site.test.mjs scripts/showcase.test.mjs
       - run: node scripts/build-site.mjs
+      - name: Require published release with both downloads before feature deployment
+        if: github.ref == 'refs/heads/feat/terminal-hub' && inputs.release == 'v0.6.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v0.6.0 --json isDraft,isPrerelease,assets | jq -e '
+            (.isDraft == false) and (.isPrerelease == false) and
+            ([.assets[] | select(.size > 0) | .name] | contains(["FuckTUN-v0.6.0-windows-x64.zip", "FuckTUN-v0.6.0-windows-x64.zip.sha256"]))'
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site-dist
   deploy:
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/terminal-hub' && inputs.release == 'v0.6.0')
     needs: build
     runs-on: ubuntu-latest
     environment:

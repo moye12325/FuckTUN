@@ -12,7 +12,7 @@ for (const file of ["index.html", "en.html", "style.css", "site.js", "traces.svg
   copy(`site/${file}`, file);
 }
 copy("src-tauri/icons/icon.png", "assets/icon.png");
-for (const file of ["rules-v0.4.1.png", "sources-v0.4.1.png", "lab-v0.4.1.png", "demo.gif", "social-preview.png"]) {
+for (const file of ["home-v0.6.0.png", "preview-v0.6.0.png", "result-v0.6.0.png", "demo.gif", "social-preview.png"]) {
   copy(`docs/images/${file}`, `assets/${file}`);
 }
 console.log("Static site: site-dist/");

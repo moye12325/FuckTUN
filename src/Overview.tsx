@@ -144,6 +144,42 @@ export function Overview({
         </div>
       </section>
 
+      <div className="ft-line ft-heading">
+        <h2>{t("常用工具配置")}</h2>
+        <button className="plain" onClick={() => nav("sources")}>
+          {t("软件源中心")}
+          <ChevronRight />
+        </button>
+      </div>
+      <section className="ft-list">
+        <div className="ft-grid">
+          <span>{t("访问目标")}</span>
+          <span>{t("用户配置")}</span>
+          <span>{t("操作")}</span>
+        </div>
+        {entries.map(([name, detail, status, action, tone]) => (
+          <div className="ft-grid" key={name}>
+            <Target name={name} detail={detail} />
+            <span className={tone}>{status}</span>
+            <button onClick={action} aria-label={`${name} · ${t("查看设置")}`}>
+              {t("查看设置")}
+            </button>
+          </div>
+        ))}
+      </section>
+      <div className="ft-line ft-foot">
+        <p>
+          <ShieldCheck />
+          {t(
+            "这里显示用户配置，不代表实际出站路径。项目和环境变量可能覆盖设置。",
+          )}
+        </p>
+        <button className="plain" onClick={() => nav("project")}>
+          {t("检查项目覆盖")}
+          <ChevronRight />
+        </button>
+      </div>
+
       {data.shells.some((s) => s.status.managed || s.status.corrupted) && (
         <section className="ft-box ft-shells">
           <h2>
@@ -197,42 +233,6 @@ export function Overview({
           </div>
         </section>
       )}
-
-      <div className="ft-line ft-heading">
-        <h2>{t("常用工具配置")}</h2>
-        <button className="plain" onClick={() => nav("sources")}>
-          {t("软件源中心")}
-          <ChevronRight />
-        </button>
-      </div>
-      <section className="ft-list">
-        <div className="ft-grid">
-          <span>{t("访问目标")}</span>
-          <span>{t("用户配置")}</span>
-          <span>{t("操作")}</span>
-        </div>
-        {entries.map(([name, detail, status, action, tone]) => (
-          <div className="ft-grid" key={name}>
-            <Target name={name} detail={detail} />
-            <span className={tone}>{status}</span>
-            <button onClick={action} aria-label={`${name} · ${t("查看设置")}`}>
-              {t("查看设置")}
-            </button>
-          </div>
-        ))}
-      </section>
-      <div className="ft-line ft-foot">
-        <p>
-          <ShieldCheck />
-          {t(
-            "这里显示用户配置，不代表实际出站路径。项目和环境变量可能覆盖设置。",
-          )}
-        </p>
-        <button className="plain" onClick={() => nav("project")}>
-          {t("检查项目覆盖")}
-          <ChevronRight />
-        </button>
-      </div>
     </div>
   );
 }

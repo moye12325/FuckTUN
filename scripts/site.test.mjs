@@ -6,7 +6,7 @@ import test from "node:test";
 const root = new URL("../", import.meta.url);
 const text = path => readFileSync(new URL(path, root), "utf8").replaceAll("\r\n", "\n");
 const repo = "https://github.com/moye12325/FuckTUN";
-const screenshots = ["rules", "sources", "lab"].map(name => `${name}-v0.4.1.png`);
+const screenshots = ["home", "preview", "result"].map(name => `${name}-v0.6.0.png`);
 const pages = [["index.html", "zh-CN", "en.html", "README.md"], ["en.html", "en", "index.html", "README.en.md"]];
 
 for (const [file, lang, other, readme] of pages) {
@@ -27,7 +27,7 @@ for (const [file, lang, other, readme] of pages) {
     assert.doesNotMatch(html, /<(?:script|img|link)[^>]+(?:https?:|demo\.gif)/i);
     assert.match(html, /<a [^>]*href="assets\/demo\.gif"/);
     for (const image of screenshots) assert.ok(html.includes(`href="assets/${image}"`), image);
-    assert.ok(html.includes(`${repo}/blob/main/docs/USAGE.md`));
+    assert.ok(html.includes(`${repo}/wiki/Home${lang === "en" ? "" : "-zh"}`));
   });
 
   test(`${lang}: footer and README link separately to MIT and the author's statement`, () => {
@@ -45,9 +45,12 @@ for (const [file, lang, other, readme] of pages) {
 
   test(`${lang}: pinned preview, verification and safety guidance match the README`, () => {
     const doc = text(readme);
+    assert.ok(html.includes(lang === "en" ? "Allow this scope" : "授权以上范围"));
+    assert.match(html, /HEAD/);
+    assert.doesNotMatch(html, /v0\.5\.0/);
     for (const key of ["zip", "checksum", "release"]) {
       const url = doc.split(`[${key}]: `)[1].split("\n")[0];
-      assert.ok(url.includes("v0.5.0") && html.includes(`href="${url}"`), url);
+      assert.ok(url.includes("v0.6.0") && html.includes(`href="${url}"`), url);
     }
     assert.ok(html.includes(doc.split("```powershell\n")[1].split("\n```")[0]), "PowerShell verification");
     for (const word of ["WebView2 Runtime", "WebView2Loader.dll", "True", "FuckTUN.exe", "v0.4.0", "22.22.3", "10.9.8", "20", lang === "en" ? "unsigned" : "未签名"]) {
@@ -83,4 +86,13 @@ test("build emits standalone pages and exact repository assets in site-dist", ()
     const source = file === "icon.png" ? "src-tauri/icons/" : "docs/images/";
     assert.ok(readFileSync(new URL(`site-dist/assets/${file}`, root)).equals(readFileSync(new URL(source + file, root))), file);
   }
+});
+
+test('Pages staging is manual on the isolated branch, publishing still needs its environment', () => {
+  const workflow = text('.github/workflows/pages.yml');
+  assert.match(workflow, /branches: \[main\]/);
+  assert.match(workflow, /github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/feat\/terminal-hub'/);
+  assert.match(workflow, /inputs.release == 'v0.6.0'/);
+  assert.match(workflow, /name: github-pages/);
+  assert.match(workflow, /gh release view v0.6.0/);
 });
