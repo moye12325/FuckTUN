@@ -96,7 +96,7 @@ export const capabilities: Record<Id, Capability> = {
   micromamba: reader("Micromamba", "Python / Conda", "渠道声明"),
 };
 export const toolIds = Object.keys(capabilities) as Id[];
-export function isNative(id: SourceTool): id is Exclude<Tool, "git" | "clash" | "shell"> {
+export function isNative(id: SourceTool): id is Exclude<Tool, "git" | "shell"> {
   return id !== "uv" && capabilities[id].edit !== null;
 }
 export function selectTools(
@@ -109,7 +109,7 @@ export function selectTools(
   const q = query.trim().toLowerCase();
   const review = new Set<Id>();
   if (facet === "review") {
-    const protectedRows = (tool: "git" | Exclude<Tool, "git" | "clash" | "shell">) =>
+    const protectedRows = (tool: "git" | Exclude<Tool, "git" | "shell">) =>
       data[tool]?.error || data[tool]?.rows?.some((row) => !row.editable);
     if (protectedRows("git")) review.add("git");
     for (const row of data.sources) {

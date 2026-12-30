@@ -1,5 +1,5 @@
 import { directRequest, type DirectBook } from "./routeBook";
-import { publicRouteRequest, ROUTE_HOSTS } from "./terminalHub";
+import { publicRouteRequest } from "./terminalHub";
 import type { ProjectReport } from "./project.ts";
 import { invoke } from "@tauri-apps/api/core";
 import type { EvidenceRow } from "./evidence.ts";
@@ -12,7 +12,6 @@ export type Tool =
   | "conda"
   | "cargo"
   | "yarn"
-  | "clash"
   | "shell";
 export type ManagedStatus = {
   managed: boolean;
@@ -47,7 +46,7 @@ export type Snapshot = Record<Exclude<Tool, "shell">, Source> & {
   direct: DirectBook;
   sources: {
     tool:
-      | Exclude<Tool, "git" | "clash" | "shell">
+      | Exclude<Tool, "git" | "shell">
       | "pnpm"
       | "bun"
       | "uv"
@@ -76,9 +75,6 @@ export type Snapshot = Record<Exclude<Tool, "shell">, Source> & {
   info: {
     port: number | null;
     online: boolean;
-    count: number;
-    mode: string;
-    groups: string[];
   };
   env: string[];
   git_version: string;
@@ -110,8 +106,6 @@ export const api = {
   chooseProject: () => invoke<ProjectReport | null>("choose_project"),
   terminal: (params: import("./sessionLaunch").SessionRequest) => invoke<boolean>("terminal", { ...params }),
   scan: () => invoke<Snapshot>("scan"),
-  hit: (host: string) =>
-    ROUTE_HOSTS.includes(host) ? invoke<string | null>("hit", { host }) : Promise.resolve(null),
   preview: (tool: Tool | "uv", key: string, value: string | null, rev: number) =>
     publicRouteRequest(tool, key, value)
       ? invoke<Preview>("preview", { request: { tool, key, value, rev } })

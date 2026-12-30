@@ -184,7 +184,7 @@ $img.Dispose()
    Click '高级工具';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
    Click '开发工具';Click '代理规则';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
    Click '高级工具';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
-   Click '变更记录';Click '撤销';Click '确认撤销';Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
+   Click '变更记录';Click '撤销';Click '确认撤销';Expect '已撤销，文件回读一致。'
    Click '高级工具';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
    'Offline Git replay smoke passed';return
   }
@@ -192,7 +192,7 @@ $img.Dispose()
   Click '高级工具';Click '配置检查';Expect '未复核';Expect '已阻止' 2;Click '工具复核';Expect '读回一致'
   Click '开发工具';Click '代理规则';Click 'npm';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
   Click '高级工具';Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
-  Click '变更记录';Click '撤销';Click '确认撤销';Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
+  Click '变更记录';Click '撤销';Click '确认撤销';Expect '已撤销，文件回读一致。'
   Click '高级工具';Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
   Click '重新扫描';Expect '已阻止' 2;Expect '未复核'
   Add-Content -LiteralPath "$fixture/.npmrc" -Value '; external'
@@ -202,13 +202,10 @@ $img.Dispose()
  }
  Click '开发工具';Click '代理规则';Click '编辑'; Save
  if((Get-Content "$fixture/.gitconfig" -Raw) -notmatch '127.0.0.1:7897'){throw 'Git write'}
- Click '高级工具';Click 'Clash 联动';Click 'github.com'
- Click '#1'
- Save
- if((Get-Content "$dir/profiles/X.yaml" -Raw) -notmatch 'DOMAIN,github.com,Development'){throw 'Clash extension write'}
- Click '变更记录';Click '撤销';Click '确认撤销';Click '撤销';Click '确认撤销'
+ Click '高级工具'; Expect 'Clash 联动' 0
+ Click '变更记录';Click '撤销';Click '确认撤销'
  if((Get-Content "$fixture/.gitconfig" -Raw) -ne $before){throw 'Git undo'}
- if((Get-Content "$dir/profiles/X.yaml" -Raw) -cne $beforeClash){throw 'Clash undo'}
+ if((Get-Content "$dir/profiles/X.yaml" -Raw) -cne $beforeClash){throw 'Unexpected Clash change'}
  Click '开发工具';Click '代理规则';Click 'npm';Click '编辑';Save
  if((Get-Content "$fixture/.npmrc" -Raw) -notmatch 'https-proxy=http://127.0.0.1:7897'){throw 'npm write'}
  foreach($pair in @(@('pip',"$env:APPDATA/pip/pip.ini"),@('Conda',"$fixture/.condarc"),@('Cargo',"$fixture/.cargo/config.toml"),@('Yarn',"$fixture/.yarnrc.yml"))){

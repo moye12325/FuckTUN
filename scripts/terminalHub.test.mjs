@@ -122,5 +122,7 @@ test("advanced route requests never forward private keys, groups or exclusions",
     true,
   );
   assert.equal(publicRouteRequest("git", "gitlab.com", ""), true);
-  assert.equal(publicRouteRequest("clash", "github.com", "#1"), true);
+  assert.equal(publicRouteRequest("clash", "github.com", "#1"), false);
+  assert.equal(publicRouteRequest("clash", "github.com", "DIRECT"), false);
+  assert.equal(publicRouteRequest("clash", "github.com", null), false);
 });

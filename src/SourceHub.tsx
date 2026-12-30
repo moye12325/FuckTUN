@@ -6,7 +6,6 @@ import {
   Database,
   FlaskConical,
   Route,
-  CloudCog,
   Search,
   ListChecks,
 } from "lucide-react";
@@ -74,14 +73,12 @@ export function SourceHub({
   data,
   settings,
   lab,
-  clash,
   edit,
   testing,
 }: {
   data: Snapshot;
   settings: (t: Native) => void;
   lab: (s: string, mode?: "current" | "dual") => void;
-  clash: (host: string) => void;
   testing: boolean;
   edit: (
     tool: Native | "uv",
@@ -251,7 +248,6 @@ export function SourceHub({
               );
             }
             const canTest = !!capabilities[tool].lab;
-            const host = endpoint && new URL(endpoint).hostname;
             return (
               <section key={i} className="hubItem">
                 <div className="hubTop">
@@ -306,16 +302,6 @@ export function SourceHub({
                     >
                       <FlaskConical />
                       {tool === "npm" ? t("双源实验") : t("官方基准")}
-                    </button>
-                  )}
-                  {host && (
-                    <button
-                      className="plain"
-                      disabled={!!data.clash.error}
-                      onClick={() => clash(host)}
-                    >
-                      <CloudCog />
-                      {t("Clash 规则")}
                     </button>
                   )}
                   {row.bypass && (

@@ -48,11 +48,6 @@ fn scan() -> Result<serde_json::Value> {
     m.snapshot = Some(snapshot);
     Ok(json)
 }
-#[tauri::command]
-fn hit(host: String) -> Result<Option<String>> {
-    let m = STATE.lock().map_err(|_| "请重启")?;
-    Ok(m.snapshot.as_ref().and_then(|s| s.info.hit(&host)))
-}
 #[derive(serde::Serialize)]
 struct Confirmation {
     #[serde(flatten)]
@@ -254,7 +249,6 @@ fn main() {
             import_direct,
             discard_direct,
             scan,
-            hit,
             preview,
             apply,
             undo,
@@ -272,16 +266,6 @@ fn main() {
 #[ignore = "read-only local detection"]
 fn local_scan() {
     let v = scan().unwrap();
-    println!(
-        "git={} npm={} port={} groups={} prepend={} rules={} error={}",
-        v["git"]["error"],
-        v["npm"]["error"],
-        v["info"]["port"],
-        v["info"]["groups"].as_array().unwrap().len(),
-        v["clash"]["rows"].as_array().unwrap().len(),
-        v["info"]["count"],
-        v["clash"]["error"]
-    );
     assert!(v["info"]["port"].is_number());
     assert!(v["git"].get("base").is_none());
 }

@@ -201,18 +201,19 @@ mod tests {
                 .check_public_target()
                 .is_err());
             assert!(!json.contains("PrivateConfig"));
-            let group = request("clash", "github.com", Some("#1"));
-            assert!(group.check_public_target().is_ok());
-            let (change, view) = scan.preview(group).unwrap();
-            let view = serde_json::to_string(&view).unwrap();
-            assert!(
-                view.contains("#1")
-                    && !view.contains("PrivateConfig")
-                    && !view.contains("private.example.invalid")
-            );
-            assert!(change
-                .after
-                .contains("DOMAIN,github.com,private.example.invalid"));
+            let extension = Path::new(&root)
+                .join("io.github.clash-verge-rev.clash-verge-rev/profiles/PrivateConfig.yaml");
+            let original = fs::read(&extension).unwrap();
+            let revision = crate::scan().unwrap()["rev"].as_u64().unwrap();
+            for policy in [Some("#1"), Some("DIRECT"), None] {
+                let r = request("clash", "github.com", policy);
+                assert!(r.check_public_target().is_err());
+                assert!(scan.preview(r.clone()).is_err());
+                assert!(crate::preview(Request { rev: revision, ..r }).is_err());
+                assert!(crate::STATE.lock().unwrap().pending.is_none());
+                assert_eq!(original, fs::read(&extension).unwrap());
+            }
+            assert!(serde_json::to_value(&scan).unwrap().get("clash").is_none());
             for r in [
                 request("npm", "mirror-bypass", None),
                 request("git", "private.example.invalid", Some("")),
@@ -422,7 +423,6 @@ fn file_for(tool: &str) -> Result<PathBuf> {
             Ok(h.join(".npmrc"))
         }
         "pip" | "conda" | "cargo" | "yarn" => tools::path(tool),
-        "clash" => clash::profile(),
         _ => Err("未知工具".into()),
     }
 }
@@ -781,7 +781,6 @@ fn source(tool: &str) -> Result<Source> {
                 }
             }
             "pip" | "conda" | "cargo" | "yarn" => rows = tools::rows(tool, s)?,
-            "clash" => rows = clash::rows(s)?,
             _ => (),
         }
     }
@@ -896,7 +895,6 @@ pub struct Scan {
     conda: Source,
     cargo: Source,
     yarn: Source,
-    clash: Source,
     pub info: clash::Info,
     env: Vec<String>,
     installed: Vec<&'static str>,
@@ -962,7 +960,6 @@ impl Scan {
             conda,
             cargo,
             yarn,
-            clash: load("clash"),
             info: clash::info(),
             env: [
                 "HTTP_PROXY",
@@ -1074,7 +1071,6 @@ impl Scan {
             "conda" if key == "public-source" || tools::allowed("conda", key) => &self.conda,
             "yarn" if tools::allowed("yarn", key) => &self.yarn,
             "cargo" if tools::allowed("cargo", key) => &self.cargo,
-            "clash" if public_route(key) => &self.clash,
             _ => return Err("目标须为小写精确域名或有效配置项".into()),
         };
         if !src.error.is_empty() {
@@ -1116,15 +1112,7 @@ impl Scan {
                 },
             ));
         }
-        let resolved_group = if r.tool == "clash" {
-            Some(
-                self.info
-                    .resolve_group(val.ok_or("请先选择有效的策略组")?, &clash::info())?,
-            )
-        } else {
-            None
-        };
-        if let Some(v) = val.filter(|_| r.tool != "clash") {
+        if let Some(v) = val {
             if key == "noproxy" {
                 if !safe(key, v) || v.trim().is_empty() {
                     return Err("原配置受保护或规则重叠".into());
@@ -1151,7 +1139,7 @@ impl Scan {
             "git" => git_edit(old, &format!("http.https://{key}/.proxy"), val)?,
             "npm" => npm_edit(old, key, val)?,
             "pip" | "conda" | "cargo" | "yarn" => tools::edit(&r.tool, old, key, val)?,
-            _ => clash::edit(old, key, resolved_group.ok_or("请选择策略组")?)?,
+            _ => return Err("不支持的工具".into()),
         };
         if old == after || before.map(|x| x.value.as_str()) == val {
             return Err("规则已一致，无需写入".into());
@@ -1165,15 +1153,12 @@ impl Scan {
             label: label.clone(),
             from: before.map(|x| x.value.clone()),
             to: r.value,
-            file: if r.tool == "clash" {
-                "Clash · rules".into()
-            } else {
-                src.path
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned()
-            },
+            file: src
+                .path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
         };
         Ok((
             Change {
@@ -1197,10 +1182,7 @@ impl Request {
     pub fn check_public_target(&self) -> Result<()> {
         match self.tool.as_str() {
             "git" if !preset_domain(&self.key) => Err("域名格式无效".into()),
-            "clash" if !public_route(&self.key) => Err("域名格式无效".into()),
-            "clash" if self.value.as_deref().and_then(clash::group_index).is_none() => {
-                Err("请先选择有效的策略组".into())
-            }
+            "clash" => Err("不支持修改公共规则".into()),
             "npm"
                 if self.key == "noproxy"
                     && self.value.as_deref().is_some_and(|v| !safe("noproxy", v)) =>

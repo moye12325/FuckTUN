@@ -3,7 +3,7 @@ import type { ProbeOutcome, ProbeRow, Snapshot } from "./api.ts";
 import routes from "./publicRoutes.json" with { type: "json" };
 
 export const PUBLIC_ROUTES = routes;
-export const ROUTE_HOSTS = [...routes.git, ...routes.sources];
+
 
 export function publicRouteRequest(
   tool: string,
@@ -18,12 +18,7 @@ export function publicRouteRequest(
     const [port, ids] = value.split("|");
     return shellPayload(port, ids ? ids.split(",") : []) === value;
   }
-  if (tool === "clash") {
-    return (
-      ROUTE_HOSTS.includes(key) &&
-      (value === "DIRECT" || /^#[1-9][0-9]*$/.test(value ?? ""))
-    );
-  }
+  if (tool === "clash") return false;
   if (tool === "npm" && key === "noproxy" && value !== null) {
     return value.split(",").every((item) => routes.npm.includes(item.trim()));
   }

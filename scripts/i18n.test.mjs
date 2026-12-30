@@ -38,7 +38,7 @@ test("both languages cover navigation, Git preview, approval and undo distinctly
     "软件源中心",
     "网络实验室",
     "临时终端",
-    "Clash 联动",
+    "本地代理入口",
     "配置检查",
     "变更记录",
     "项目诊断",

@@ -78,8 +78,6 @@ export const english = {
   高级工具: "Advanced",
   "终端环境 Profile · 仅修改受控标记区块，不影响浏览器与 Windows 系统代理":
     "Shell profile · Edits only the FuckTUN managed block. Browsers and Windows system proxy are untouched",
-  "注意：修改 Clash 规则会同时影响浏览器等所有经过 Clash 的应用。浏览器通常直接走 Clash 自身规则，无需在此修改。":
-    "Note: Clash rules also affect browsers and other apps routed through Clash. Browsers normally follow Clash directly without edits here.",
   "连通性检测失败，请稍后重试。": "Connectivity check failed. Please retry.",
   "复核未通过，请重新扫描并在配置检查中核对工具版本与覆盖项。":
     "Check incomplete. Rescan, then review tool versions and overrides in Config checks.",
@@ -252,7 +250,6 @@ export const english = {
     "Workspaces are not supported. Choose a standalone project.",
   "无法打开目录选择器，请在 Windows 桌面应用中重试。":
     "Cannot open the folder picker. Retry in the Windows desktop app.",
-  "Clash 规则": "Clash rules",
   "用户级 .gitconfig · 仅修改 HTTPS 精确域名，不影响 SSH":
     "User .gitconfig · Exact HTTPS hosts only. SSH is unaffected",
   "用户级 .npmrc · 也可能影响 pnpm，项目配置可能覆盖这里的设置":
@@ -271,7 +268,6 @@ export const english = {
   软件源中心: "Source hub",
   网络实验室: "Network lab",
   临时终端: "Temp terminal",
-  "Clash 联动": "Clash integration",
   配置检查: "Config checks",
   变更记录: "Change history",
   "未设置 · 继承": "Not set · Inherit",
@@ -280,13 +276,10 @@ export const english = {
   关闭: "Close",
   "已执行写入，但文件回读未确认。请检查外部修改后再操作。":
     "Write performed, but file contents could not be verified. Check for external changes before continuing.",
-  "扩展文件已写入，文件回读一致。请在 Clash 重新加载并核对规则。":
-    "Extension written and verified on disk. Reload in Clash and check the rules.",
   "已写入，文件回读一致。请在对应工具中核对生效范围。":
     "Written and verified on disk. Check the effective scope in the tool.",
   "端口必须在 1 到 65535 之间": "Enter a port from 1 to 65535",
   确认写入: "Confirm write",
-  "添加 Clash 前置规则": "Prepend a Clash rule",
   "只改用户 pip.ini 的 global.index-url，可能影响 install、download 等命令。不会更改证书或代理。":
     "Only global.index-url in your pip.ini changes. This may affect install, download and other commands. Certificates and proxies stay unchanged.",
   "只替换 .condarc 中唯一的 main 地址，不展开 defaults，不改代理或排序。请确认镜像可信度和同步状态。":
@@ -309,8 +302,6 @@ export const english = {
     "Keep existing exclusions and append registry.npmmirror.com.",
   出站策略: "Outbound policy",
   选择公共域名: "Choose a public host",
-  "策略组编号对应 Clash 当前运行配置中的顺序，从 1 开始。无法核对时请勿写入。":
-    "Group numbers follow the active Clash configuration, starting at 1. Only write if you can verify the group.",
   "其他规则（已隐藏）": "Other rule (hidden)",
   已隐藏: "Hidden",
   "自定义域名（已隐藏）": "Custom hosts (hidden)",
@@ -328,8 +319,6 @@ export const english = {
   "继承 · 移除此项": "Inherit · Remove this setting",
   "域名或地址，用逗号隔开": "Domains or addresses, comma-separated",
   "HTTP 代理端口 · 127.0.0.1": "HTTP proxy port · 127.0.0.1",
-  "插入当前订阅前置规则首位，可能覆盖其他应用的出站策略。建议先退出 Clash，写入后重启核对。":
-    "This rule goes first in the active profile and may override outbound policies for other apps. Quit Clash first, then restart and verify after writing.",
   "含条件引用时不写入。仓库、环境变量和 URL 重写仍可能影响结果；空值不证明实际直连。":
     "Writes are blocked for conditional includes. Repository settings, environment variables and URL rewrites may still affect the result. An empty value does not prove a direct connection.",
   "这是工具级配置，不仅限于官方源。请先核对私有源和环境变量。":
@@ -344,8 +333,8 @@ export const english = {
     "Stop the benchmark before editing configuration.",
   "操作进行中，请稍后编辑。":
     "An operation is in progress. Please wait before editing.",
-  "已撤销，文件回读一致。如涉及 Clash 请重载。":
-    "Undo verified on disk. Reload Clash if applicable.",
+  "已撤销，文件回读一致。":
+    "Undo verified on disk.",
   "已执行撤销，但文件回读未确认。请检查外部修改。":
     "Undo performed, but file contents could not be verified. Check for external changes.",
   未检测到端口: "No port detected",
@@ -363,7 +352,6 @@ export const english = {
   端口: "Port",
   已监听: "Listening",
   未验证: "Unverified",
-  "从 Git 添加到 Clash": "Add to Clash from Git",
   "前置规则 ·": "Prepended rules ·",
   搜索域名或配置项: "Find domain or setting",
   目标域名: "Target domain",
@@ -387,7 +375,6 @@ export const english = {
     "Reload and verify in the client after saving. Saving does not prove a match.",
   "已配置 pip 子命令代理。修改 global.proxy 不会替换 install 或 download 的专项设置。":
     "pip has command-specific proxies. Changing global.proxy will not replace install or download settings.",
-  "常用源 · 添加到 Clash": "Common sources · Add to Clash",
   "只给这次构建使用代理？": "Use a proxy just for this build?",
   "直连和代理，哪条更快？": "Which is faster: direct or proxy?",
   "GitHub / GitLab 浅克隆对照": "Compare shallow clones from GitHub and GitLab",
