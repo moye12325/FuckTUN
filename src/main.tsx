@@ -4,7 +4,7 @@ import { ProjectDiagnostics } from "./ProjectDiagnostics";
 import { npmPreviewHint } from "./npmPreview";
 import { refreshResult } from "./evidence.ts";
 import { version } from "../package.json";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   House,
@@ -52,6 +52,8 @@ import { Evidence } from "./Evidence.tsx";
 import { Activity, type LabMode } from "./lab";
 import { Bench, type Native } from "./Bench";
 import { SourceHub } from "./SourceHub";
+import { Dialog } from "./Dialog";
+import { DirectRoutes } from "./DirectRoutes";
 import { Overview } from "./Overview";
 import { GuidedGit } from "./GuidedGit";
 import { receiptFor, type Receipt } from "./guidance";
@@ -151,33 +153,6 @@ function ruleText(t: Translate, value: string) {
   return count
     ? t("{count} 项 · 请在原文件中核对", { count: count[1] })
     : value;
-}
-function Dialog({
-  children,
-  close,
-}: {
-  children: React.ReactNode;
-  close: () => void;
-}) {
-  const t = useText();
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-    >
-      <button className="plain close" onClick={close} aria-label={t("关闭")}>
-        <X />
-      </button>
-      {children}
-    </dialog>
-  );
 }
 function Editor({
   data,
@@ -638,6 +613,24 @@ function App() {
     if (item) setCheck(undefined);
     setEdit(item);
   }
+  async function changeDraft(action: "import" | "discard") {
+    if (!data || !activity.begin("scan")) return;
+    load(true);
+    try {
+      if (action === "import") {
+        if (!(await api.importDirect(data.rev))) return;
+      } else {
+        await api.discardDirect(data.rev);
+      }
+    } catch (e) {
+      notice(e === "来源已变化，请重新扫描" ? e : "未能读取清单，请检查本地 .txt 文件及域名格式。");
+      return;
+    } finally {
+      load(false);
+      activity.end("scan");
+    }
+    await scan();
+  }
   async function scan(report?: WriteReport, undoRev?: number, guided?: string) {
     if (!activity.begin("scan")) return;
     setCheck(undefined);
@@ -939,6 +932,15 @@ function App() {
                     </span>
                   </div>
                 </div>
+                {page === "rules" && (
+                  <DirectRoutes
+                    key={data.rev}
+                    data={data}
+                    busy={loading || checking || testing}
+                    draft={changeDraft}
+                    done={(report) => scan(report)}
+                  />
+                )}
                 {page === "sync" && linked.length > 0 && (
                   <div className="links">
                     <b>{t("从 Git 添加到 Clash")}</b>

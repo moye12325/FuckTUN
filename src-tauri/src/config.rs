@@ -85,6 +85,72 @@ mod tests {
                 rev: 0,
             };
             assert!(scan.preview(request("npm", "noproxy", None)).is_err());
+            if !pip {
+                let mut isolated = Scan::get(0, vec![]);
+                isolated.direct = crate::routes::Book::read(
+                    Some(Path::new(&root)),
+                    Some(vec![
+                        "one.example.invalid".into(),
+                        "private.example.invalid".into(),
+                    ]),
+                );
+                for target in ["git", "gitbash", "powershell", "pwsh"] {
+                    let r = request("routes", target, Some("1"));
+                    let (change, view) = isolated.preview(r).unwrap();
+                    assert!(!serde_json::to_string(&view)
+                        .unwrap()
+                        .contains("example.invalid"));
+                    assert!(!change.label.contains("example.invalid"));
+                    assert!(change.after.contains("one.example.invalid"));
+                    if target == "git" {
+                        assert!(change.after.contains("private.example.invalid"));
+                    } else {
+                        assert!(change.after.contains("127.0.0.1:7897"));
+                        assert!(change.after.contains("gitlab.com"));
+                    }
+                    let before = fs::read(&change.file).unwrap();
+                    change.write(false).unwrap();
+                    assert!(change.matches(false));
+                    assert!(isolated
+                        .preview(request("routes", target, Some("1")))
+                        .is_err());
+                    if target == "git" {
+                        let entries = git_list(&change.file).unwrap();
+                        assert!(entries
+                            .iter()
+                            .any(|(key, value)| proxy_domain(key).as_deref()
+                                == Some("one.example.invalid")
+                                && value.is_empty()));
+                    }
+                    change.write(true).unwrap();
+                    assert_eq!(before, fs::read(&change.file).unwrap());
+                }
+                for (target, value) in [
+                    ("cmd", "1"),
+                    ("git", "2"),
+                    ("git", "3"),
+                    ("git", "one.example.invalid"),
+                    ("clash", "1"),
+                    ("save", "1"),
+                ] {
+                    assert!(isolated
+                        .preview(request("routes", target, Some(value)))
+                        .is_err());
+                }
+                let mut manager = crate::Manager::default();
+                manager.snapshot = Some(isolated);
+                let r = request("routes", "git", Some("1"));
+                let (c, _) = manager
+                    .snapshot
+                    .as_ref()
+                    .unwrap()
+                    .preview(r.clone())
+                    .unwrap();
+                let token = manager.stage(c, r).unwrap();
+                manager.replace_draft(0, None).unwrap();
+                assert!(manager.take_confirmed(0, token).is_err());
+                assert!(manager.replace_draft(0, None).is_err());
+            }
             assert!(request("git", "private.example.invalid", Some(""))
                 .check_public_target()
                 .is_err());
@@ -130,6 +196,21 @@ mod tests {
         .unwrap();
         fs::write(tmp.path().join(".gitconfig"), "[http \"https://private.example.invalid/\"]\n proxy = http://127.0.0.1:23\n[http \"https://github.com/\"]\n proxy =\n").unwrap();
         fs::write(tmp.path().join(".npmrc"), "registry=https://registry.npmmirror.com/\nproxy=http://127.0.0.1:23\nnoproxy=private.example.invalid,localhost\n").unwrap();
+        use crate::shell::{apply_profile, parse_shell_value, profile_path, ShellKind};
+        let cfg = parse_shell_value("7897|gitlab").unwrap();
+        for kind in [
+            ShellKind::GitBash,
+            ShellKind::Pwsh,
+            ShellKind::WindowsPowerShell,
+        ] {
+            let path = profile_path(tmp.path(), kind);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(
+                path,
+                apply_profile(Some("# untouched\n"), kind, Some(&cfg)).unwrap(),
+            )
+            .unwrap();
+        }
         let dir = tmp.path().join("io.github.clash-verge-rev.clash-verge-rev");
         fs::create_dir_all(dir.join("profiles")).unwrap();
         fs::write(dir.join("profiles.yaml"), "current: A\nitems:\n- {uid: A, option: {rules: X}}\n- {uid: X, type: rules, file: PrivateConfig.yaml}\n").unwrap();
@@ -378,6 +459,27 @@ fn proxy_domain(k: &str) -> Option<String> {
     let h = h.strip_suffix(":443").unwrap_or(h);
     domain(h).then(|| h.to_owned())
 }
+// Only append new entries. No private host on the Git process command line.
+fn append_direct_git(old: &str, host: &str) -> Result<String> {
+    let nl = if old.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut next = old.to_owned();
+    if !next.is_empty() && !next.ends_with('\n') {
+        next.push_str(nl);
+    }
+    next.push_str(&format!("[http \"https://{host}/\"]{nl}\tproxy ={nl}"));
+    let dir = tempfile::tempdir().map_err(|_| "无法建立临时目录")?;
+    let path = dir.path().join("config");
+    let list = |text: &str| {
+        fs::write(&path, text).map_err(|_| "无法写入副本")?;
+        git_list(&path)
+    };
+    let mut expected = list(old)?;
+    expected.push((format!("http.https://{host}/.proxy"), String::new()));
+    if list(&next)? != expected {
+        return Err("原配置受保护或规则重叠".into());
+    }
+    Ok(next)
+}
 fn git_edit(s: &str, key: &str, val: Option<&str>) -> Result<String> {
     let dir = tempfile::tempdir().map_err(|_| "无法建立临时目录")?;
     let path = dir.path().join("config");
@@ -486,14 +588,19 @@ pub struct Change {
     pub label: String,
 }
 impl Change {
-    fn is_profile(&self) -> bool {
+    fn needs_guard(&self) -> bool {
         matches!(
             self.file.file_name().and_then(|n| n.to_str()),
-            Some(".bashrc" | "Microsoft.PowerShell_profile.ps1")
+            Some(
+                ".bashrc"
+                    | "Microsoft.PowerShell_profile.ps1"
+                    | ".gitconfig"
+                    | crate::routes::STORE
+            )
         )
     }
     fn read_current(&self) -> Result<Option<String>> {
-        if self.is_profile() {
+        if self.needs_guard() {
             crate::sources::guarded::read(&self.file).map_err(|_| "原配置受保护或规则重叠".into())
         } else {
             read(&self.file)
@@ -534,7 +641,7 @@ impl Change {
         // Hold handles without FILE_SHARE_DELETE across both writes and undo.
         // A first PowerShell profile may need one new directory under Documents.
         let mut parents = Vec::new();
-        if self.is_profile() {
+        if self.needs_guard() {
             let pin = |p: &Path| {
                 crate::sources::guarded::pin(p)
                     .ok()
@@ -724,6 +831,7 @@ fn public_git<S: serde::Serializer>(
 }
 #[derive(Serialize)]
 pub struct Scan {
+    direct: crate::routes::Book,
     evidence: evidence::Plan,
     sources: Vec<crate::sources::Entry>,
     shells: Vec<crate::shell::ShellEntry>,
@@ -744,7 +852,11 @@ pub struct Scan {
     pub rev: u64,
 }
 impl Scan {
+    #[cfg(test)]
     pub fn get(rev: u64, history: Vec<String>) -> Self {
+        Self::get_with_draft(None, rev, history)
+    }
+    pub fn get_with_draft(draft: Option<Vec<String>>, rev: u64, history: Vec<String>) -> Self {
         let git_version = git()
             .arg("--version")
             .output()
@@ -783,6 +895,7 @@ impl Scan {
         Self {
             sources: crate::sources::scan(&npm, &pip, &conda, &cargo, &yarn),
             shells: crate::shell::scan(),
+            direct: crate::routes::Book::read(crate::shell::home().ok().as_deref(), draft),
             installed: crate::session::installed(),
             evidence: evidence::Plan::new(&git, &npm, evidence::layers()),
             git,
@@ -829,6 +942,29 @@ impl Scan {
     pub fn preview(&self, r: Request) -> Result<(Change, Preview)> {
         if r.rev != self.rev {
             return Err("视图已过期".into());
+        }
+        if r.tool == "routes" {
+            if r.value.is_none() {
+                return self.direct.storage(&r.key);
+            }
+            let id = r.value.as_deref().ok_or("直连清单格式无效")?;
+            let host = self.direct.host(id)?;
+            let (mut change, mut view) = if r.key == "git" {
+                if self.git.rows.iter().any(|row| row.key == host) {
+                    return Err("原配置受保护或规则重叠".into());
+                }
+                self.preview(Request {
+                    tool: "git".into(),
+                    key: host.into(),
+                    value: Some(String::new()),
+                    rev: r.rev,
+                })?
+            } else {
+                crate::shell::append_direct(&crate::shell::home()?, &self.shells, &r.key, host)?
+            };
+            change.label = format!("{} · #{}", change.label, id);
+            view.label = change.label.clone();
+            return Ok((change, view));
         }
         if r.tool == "shell" {
             return crate::shell::preview_scanned_shell(
@@ -923,6 +1059,9 @@ impl Scan {
         }
         let old = src.base.as_deref().unwrap_or("");
         let after = match r.tool.as_str() {
+            "git" if !preset_domain(key) && before.is_none() && val == Some("") => {
+                append_direct_git(old, key)?
+            }
             "git" => git_edit(old, &format!("http.https://{key}/.proxy"), val)?,
             "npm" => npm_edit(old, key, val)?,
             "pip" | "conda" | "cargo" | "yarn" => tools::edit(&r.tool, old, key, val)?,

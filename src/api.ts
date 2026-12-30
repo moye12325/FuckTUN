@@ -1,3 +1,4 @@
+import { directRequest, type DirectBook } from "./routeBook";
 import { publicRouteRequest, ROUTE_HOSTS } from "./terminalHub";
 import type { ProjectReport } from "./project.ts";
 import { invoke } from "@tauri-apps/api/core";
@@ -42,6 +43,7 @@ export type ProbeRow = {
 export type Snapshot = Record<Exclude<Tool, "shell">, Source> & {
   evidence: EvidenceRow[];
   shells: ShellEntry[];
+  direct: DirectBook;
   sources: {
     tool:
       | Exclude<Tool, "git" | "clash" | "shell">
@@ -98,6 +100,12 @@ export type Sample = {
   port: number | null;
 };
 export const api = {
+  importDirect: (rev: number) => invoke<boolean>("import_direct", { rev }),
+  discardDirect: (rev: number) => invoke<void>("discard_direct", { rev }),
+  previewDirect: (data: Snapshot, target: string, line: string | null) => {
+    const request = directRequest(data.direct, data.rev, target, line);
+    return request ? invoke<Preview>("preview", { request }) : Promise.reject("原配置受保护或规则重叠");
+  },
   chooseProject: () => invoke<ProjectReport | null>("choose_project"),
   terminal: (request: string) => invoke("terminal", { request }),
   scan: () => invoke<Snapshot>("scan"),

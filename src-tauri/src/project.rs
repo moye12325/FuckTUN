@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 mod files;
 mod git;
 #[cfg(not(test))]
-mod picker;
+pub(crate) mod picker;
 #[cfg(test)]
 mod tests;
 const LIMIT: usize = 64 * 1024;
@@ -189,7 +189,7 @@ fn inspect(root: &Path, home: Option<&Path>, environment: Environment) -> Result
 pub async fn choose_project(window: tauri::WebviewWindow) -> Result<Option<Report>, Failure> {
     let owner = window.hwnd().map_err(|_| Failure::Picker)?.0 as usize;
     tauri::async_runtime::spawn_blocking(move || {
-        let Some(root) = picker::select(owner).map_err(|_| Failure::Picker)? else {
+        let Some(root) = picker::select(owner, true).map_err(|_| Failure::Picker)? else {
             return Ok(None);
         };
         let home = npm_home(

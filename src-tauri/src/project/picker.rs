@@ -8,7 +8,7 @@ use windows::{
     },
 };
 
-pub(super) fn select(owner: usize) -> Result<Option<PathBuf>> {
+pub(crate) fn select(owner: usize, folder: bool) -> Result<Option<PathBuf>> {
     // SAFETY: initialize and balance COM on this worker. All shell objects
     // are dropped on this thread before uninitializing, including on cancel.
     unsafe {
@@ -16,9 +16,14 @@ pub(super) fn select(owner: usize) -> Result<Option<PathBuf>> {
         let result = (|| {
             let dialog: IFileOpenDialog =
                 CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+            let mode = if folder {
+                FOS_PICKFOLDERS
+            } else {
+                FOS_FILEMUSTEXIST
+            };
             dialog.SetOptions(
                 dialog.GetOptions()?
-                    | FOS_PICKFOLDERS
+                    | mode
                     | FOS_FORCEFILESYSTEM
                     | FOS_NOCHANGEDIR
                     | FOS_DONTADDTORECENT

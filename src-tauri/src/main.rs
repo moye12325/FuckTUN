@@ -4,6 +4,7 @@ mod clash;
 mod config;
 mod probe;
 mod project;
+mod routes;
 mod session;
 mod shell;
 mod sources;
@@ -19,6 +20,7 @@ fn cmd(name: &str) -> Command {
 #[derive(Default)]
 struct Manager {
     snapshot: Option<Scan>,
+    draft: Option<Vec<String>>,
     pending: Option<(Change, Request)>,
     undo: Vec<Change>,
     rev: u64,
@@ -26,6 +28,7 @@ struct Manager {
 }
 static STATE: Mutex<Manager> = Mutex::new(Manager {
     snapshot: None,
+    draft: None,
     pending: None,
     undo: vec![],
     rev: 0,
@@ -35,7 +38,8 @@ static STATE: Mutex<Manager> = Mutex::new(Manager {
 fn scan() -> Result<serde_json::Value> {
     let mut m = STATE.lock().map_err(|_| "请重新启动")?;
     m.invalidate();
-    let snapshot = Scan::get(
+    let snapshot = Scan::get_with_draft(
+        m.draft.clone(),
         m.rev,
         m.undo.iter().rev().map(|v| v.label.clone()).collect(),
     );
@@ -78,7 +82,39 @@ fn apply(rev: u64, token: u64) -> Result<bool> {
     c.write(false)?;
     Ok(m.record(c))
 }
+#[cfg(not(test))]
+#[tauri::command]
+async fn import_direct(window: tauri::WebviewWindow, rev: u64) -> Result<bool> {
+    let owner = window.hwnd().map_err(|_| "无法选择清单")?.0 as usize;
+    // Do not hold the state mutex while the user is choosing a local file.
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = project::picker::select(owner, false).map_err(|_| "无法选择清单")?
+        else {
+            return Ok(false);
+        };
+        let hosts = routes::import(&path)?;
+        STATE
+            .lock()
+            .map_err(|_| "请重启")?
+            .replace_draft(rev, Some(hosts))?;
+        Ok(true)
+    })
+    .await
+    .map_err(|_| "无法选择清单")?
+}
+#[tauri::command]
+fn discard_direct(rev: u64) -> Result<()> {
+    STATE.lock().map_err(|_| "请重启")?.replace_draft(rev, None)
+}
 impl Manager {
+    fn replace_draft(&mut self, rev: u64, hosts: Option<Vec<String>>) -> Result<()> {
+        if self.rev != rev || self.snapshot.is_none() {
+            return Err("来源已变化，请重新扫描".into());
+        }
+        self.invalidate();
+        self.draft = hosts;
+        Ok(())
+    }
     fn invalidate(&mut self) {
         self.pending = None;
         self.snapshot = None;
@@ -104,6 +140,9 @@ impl Manager {
     }
     fn record(&mut self, c: Change) -> bool {
         let matched = c.matches(false);
+        if c.file.ends_with(routes::STORE) && matched {
+            self.draft = None;
+        }
         self.undo.push(c);
         if self.undo.len() > 20 {
             self.undo.remove(0);
@@ -208,6 +247,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             project::choose_project,
+            import_direct,
+            discard_direct,
             scan,
             hit,
             preview,

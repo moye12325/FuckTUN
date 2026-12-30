@@ -6,6 +6,9 @@
 
 - **工作树与隔离约束**：本分支位于独立 worktree `C:\Users\Kane\.worktrees\FuckTUN-terminal-hub`（基于 `main` @ `6a1ae4a`），**不合并到主工作区 `main`**。
 - **新产品定位已固化**：[TERMINAL-HUB.md](TERMINAL-HUB.md) · [重构计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)。核心方向为“浏览器归 Clash，开发终端归 FuckTUN”——不开 TUN、不改系统代理、默认不改 Clash 规则，统一管理各类 Shell（`cmd` / `PowerShell` / `pwsh` / `Git Bash` / Agent 子终端）与命令行工具的代理分流、镜像源及配置文件。
+- **M4-C2 · 自定义直连清单**：见 [使用说明](TERMINAL-HUB.md)。在「开发工具 → 代理规则」手动导入本地 `.txt`，界面只使用数量和行号。临时导入、明确确认后明文保存/清空、单独向 Git HTTPS 或已托管的三种 Shell 追加例外互相独立。保存不自动应用，清空不移除已应用规则。未增加常驻同步、自由文本输入或任意域名代理改写。
+  - **先红后绿**：原生解析、匿名请求、外部变更和撤销；追加覆盖十六进制 IP 拒绝、存储损坏仍可放弃草稿。合成目录验证 Git 解析及同域保护、三种 Profile 保留端口和旧例外、快照失效、回读及撤销字节一致。`node --experimental-strip-types --test --test-concurrency=2 scripts/*.test.mjs` 137/137；`node node_modules/typescript/bin/tsc --noEmit`、`npm.cmd run build`、`cargo fmt --manifest-path src-tauri/Cargo.toml --check`、`cargo check --locked --offline --manifest-path src-tauri/Cargo.toml` 通过；`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml` 134 通过、9 忽略。
+  - **未测与下一步**：未打开桌面程序或文件选择框，未写真实用户配置/注册表、未做公网实验或重新打包。A2 九组及新增清单交互待用户明确允许弹窗后再验。继续 D 离线终端自检；下文为此前阶段记录。
 - **M4-C1 · 高级规则隐私边界**：前端和 Rust 共用 `src/publicRoutes.json`。Git、Clash 只从公共域名中选择；npm 排除项改为公共勾选，已有私有列表保持只读，镜像例外仍由原生侧保留原值并追加。Clash 组名、私有域名、关键词、原始命中规则与扩展文件名不回传；`#1` 表示运行配置中第一个策略组，不是组名。预览和确认都核对所选位置与扫描时的名称；不确定对应关系请勿写入。只改了联动入口，未启用自动联动。
   - **离线验证**：先复现前端和原生接受非公开输入，再验证拦截。合成的独立目录验证扫描与预览脱敏、组变更拒绝、扩展写入/外改拦截/撤销后逐字节一致。`node --experimental-strip-types --test --test-concurrency=2 scripts/*.test.mjs` 135/135；`npm.cmd run build`、`cargo fmt --manifest-path src-tauri/Cargo.toml --check`、PowerShell Parser 检查 `scripts/smoke.ps1` 通过；`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml` 132 通过、9 忽略。未写真实配置或注册表，未做公网实验。
   - **当前限制与下一步**：不弹窗，不启动应用或任何交互验收。A2 九组桌面实测待用户明确允许；未做 M4 Release 包，旧 M3 便携包不含这些修改。C1 是过渡限制，不是自定义规则功能完成；C2 先做原生私有输入与匿名 ID、可选保存/清空、逐目标预览与撤销，再继续 D–H。下文为此前阶段断点。

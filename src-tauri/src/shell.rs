@@ -238,6 +238,34 @@ pub fn preview_scanned_shell(
     key: &str,
     value: Option<&str>,
 ) -> Result<(Change, Preview)> {
+    let cfg = value.map(parse_shell_value).transpose()?;
+    checked_profile(home, entries, key, cfg.as_ref())
+}
+
+pub fn append_direct(
+    home: &Path,
+    entries: &[ShellEntry],
+    key: &str,
+    host: &str,
+) -> Result<(Change, Preview)> {
+    let port = entries
+        .iter()
+        .find(|e| e.id == key && e.status.managed)
+        .and_then(|e| e.status.port)
+        .ok_or("原配置受保护或规则重叠")?;
+    let cfg = ShellProxyConfig {
+        port,
+        no_proxy: vec![host.to_owned()],
+    };
+    checked_profile(home, entries, key, Some(&cfg))
+}
+
+fn checked_profile(
+    home: &Path,
+    entries: &[ShellEntry],
+    key: &str,
+    cfg: Option<&ShellProxyConfig>,
+) -> Result<(Change, Preview)> {
     let scanned = entries
         .iter()
         .find(|entry| entry.id == key && entry.editable)
@@ -246,7 +274,7 @@ pub fn preview_scanned_shell(
     if scanned.path.as_ref() != Some(&profile_path(home, kind)) {
         return Err("来源已变化，请重新扫描".into());
     }
-    let (change, view) = preview_shell(home, key, value)?;
+    let (change, view) = preview_config(home, key, cfg)?;
     let fingerprint = change
         .before
         .as_ref()
@@ -270,11 +298,19 @@ fn status_summary(status: &ManagedStatus) -> Option<String> {
     })
 }
 
+#[cfg(test)]
 fn preview_shell(home: &Path, key: &str, value: Option<&str>) -> Result<(Change, Preview)> {
+    let cfg = value.map(parse_shell_value).transpose()?;
+    preview_config(home, key, cfg.as_ref())
+}
+fn preview_config(
+    home: &Path,
+    key: &str,
+    cfg: Option<&ShellProxyConfig>,
+) -> Result<(Change, Preview)> {
     let kind = kind_from_key(key).ok_or("不支持的终端类型")?;
     let path = profile_path(home, kind);
-    let cfg = value.map(parse_shell_value).transpose()?;
-    let change = preview_change(path, kind, cfg.as_ref(), read_profile(home, kind)?)?;
+    let change = preview_change(path, kind, cfg, read_profile(home, kind)?)?;
     let before_status = inspect_profile(change.before.as_deref(), kind);
     let after_status = inspect_profile(Some(&change.after), kind);
     let preview = Preview {

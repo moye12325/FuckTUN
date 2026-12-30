@@ -388,3 +388,15 @@ button.ft-reminder {
     display: none;
   }
 }
+
+.direct-routes {
+  margin: 16px 0;
+  padding: 14px 18px;
+  border: 1px solid #343d3d;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.direct-routes summary { cursor: pointer; font-weight: 600; }
+.direct-routes > p { font-size: 13px; line-height: 1.6; }
+.direct-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.direct-controls select { width: auto; max-width: 100%; }
