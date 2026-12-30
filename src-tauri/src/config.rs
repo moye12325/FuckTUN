@@ -237,6 +237,9 @@ mod tests {
                 assert!(!c.label.contains("private.example.invalid"));
                 assert!(c.after.contains("private.example.invalid"));
             }
+            if !pip {
+                test_tool_scope(Path::new(&root));
+            }
             return;
         }
         let tmp = tempfile::tempdir().unwrap();
@@ -286,7 +289,12 @@ mod tests {
                 .env_clear()
                 .env(
                     "PATH",
-                    env::join_paths([exe.ancestors().nth(2).unwrap(), git_dir.as_path()]).unwrap(),
+                    env::join_paths([
+                        tmp.path(),
+                        exe.ancestors().nth(2).unwrap(),
+                        git_dir.as_path(),
+                    ])
+                    .unwrap(),
                 ) // WebView2Loader.dll
                 .env("SystemRoot", env::var_os("SystemRoot").unwrap())
                 .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -297,6 +305,170 @@ mod tests {
                 child.env(key, tmp.path().join("private-prefix"));
             }
             assert!(child.status().unwrap().success(), "{key:?}");
+        }
+    }
+    fn test_tool_scope(root: &Path) {
+        let npm = root.join(".npmrc");
+        let gitfile = root.join(".gitconfig");
+        let before = [fs::read(&npm).unwrap(), fs::read(&gitfile).unwrap()];
+        let make = |rev, tool: &str, key: &str| Request {
+            tool: tool.into(),
+            key: key.into(),
+            value: Some("http://127.0.0.1:7897".into()),
+            rev,
+        };
+        let rescan = || crate::scan().unwrap()["rev"].as_u64().unwrap();
+        let rev = rescan();
+        let npm_request = || make(rev, "npm", "https-proxy");
+        let preview = || crate::preview(npm_request()).unwrap();
+        let first = preview();
+        assert!(crate::apply(rev, first.token, None).is_err());
+        let describe = |v: &crate::Confirmation| serde_json::to_value(v).unwrap()["scope"].clone();
+        let git_scope = describe(&crate::preview(make(rev, "git", "github.com")).unwrap());
+        assert_eq!(git_scope["kind"], "git_https");
+        let second = preview();
+        assert!(crate::apply(
+            rev,
+            second.token,
+            Some(serde_json::from_value(git_scope).unwrap())
+        )
+        .is_err());
+        let third = preview();
+        let scope = describe(&third);
+        assert_eq!(scope["kind"], "npm_proxy");
+        assert!(!scope.to_string().contains("invalid"));
+        assert!(!scope["detected"]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!("pnpm")));
+        // No change to .npmrc, but its set of known possible readers changed.
+        fs::write(root.join("pnpm.cmd"), "@exit /b 91").unwrap();
+        assert!(crate::apply(
+            rev,
+            third.token,
+            Some(serde_json::from_value(scope).unwrap())
+        )
+        .is_err());
+        assert_eq!(fs::read(&npm).unwrap(), before[0]);
+        let affected = [
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "ALL_PROXY",
+            "NO_PROXY",
+            "NPM_CONFIG_PROXY",
+            "GIT_CONFIG_GLOBAL",
+        ];
+        let env_before = affected.map(env::var_os);
+        let unrelated = [
+            "system/proxy",
+            "system/store",
+            "system/service",
+            "game.ini",
+            "browser.ini",
+            "runtime.env",
+            "project/.npmrc",
+            ".bashrc",
+            "io.github.clash-verge-rev.clash-verge-rev/profiles/PrivateConfig.yaml",
+        ];
+        fs::create_dir(root.join("project")).unwrap();
+        for file in &unrelated[..7] {
+            fs::write(root.join(file), b"# unchanged").unwrap();
+        }
+        let fixtures = unrelated.map(|f| fs::read(root.join(f)).unwrap());
+        for (idx, (tool, key, kind)) in [
+            ("npm", "https-proxy", "npm_proxy"),
+            ("git", "github.com", "git_https"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let revision = rescan();
+            let v = crate::preview(make(revision, tool, key)).unwrap();
+            let scoped = describe(&v);
+            assert_eq!(scoped["kind"], kind);
+            if idx == 0 {
+                assert!(scoped["detected"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&serde_json::json!("pnpm")));
+            }
+            assert!(crate::apply(
+                revision,
+                v.token,
+                Some(serde_json::from_value(scoped).unwrap())
+            )
+            .unwrap());
+            let files = [fs::read(&npm).unwrap(), fs::read(&gitfile).unwrap()];
+            assert_ne!(before[idx], files[idx]);
+            assert_eq!(before[1 - idx], files[1 - idx]);
+            if tool == "git" {
+                for (url, matched) in [
+                    ("https://github.com/project", true),
+                    ("ssh://github.com/project", false),
+                    ("https://gitlab.com/project", false),
+                ] {
+                    let out = git()
+                        .args(["config", "--file"])
+                        .arg(&gitfile)
+                        .args(["--get-urlmatch", "http.proxy", url])
+                        .output()
+                        .unwrap();
+                    assert_eq!(out.status.success(), matched);
+                    if matched {
+                        assert_eq!(
+                            String::from_utf8_lossy(&out.stdout).trim(),
+                            "http://127.0.0.1:7897"
+                        );
+                    }
+                }
+            }
+            assert_eq!(env_before, affected.map(env::var_os));
+            assert!(unrelated
+                .iter()
+                .zip(&fixtures)
+                .all(|(f, b)| fs::read(root.join(f)).unwrap() == *b));
+            let mut child = crate::cmd(env::current_exe().unwrap().to_str().unwrap());
+            assert!(child
+                .args(["--exact", "config::tests::unrelated_process"])
+                .env("FT_DEPTH", "1")
+                .output()
+                .unwrap()
+                .status
+                .success());
+            assert!(crate::undo(rescan()).unwrap());
+            assert_eq!(
+                before,
+                [fs::read(&npm).unwrap(), fs::read(&gitfile).unwrap()]
+            );
+        }
+        let link = root.join("shared.ini");
+        fs::hard_link(&npm, &link).unwrap();
+        assert!(crate::preview(make(rescan(), "npm", "https-proxy")).is_err());
+        fs::remove_file(link).unwrap();
+    }
+    #[test]
+    fn unrelated_process() {
+        if env::var_os("FT_TEST_HOME").is_none() {
+            return;
+        }
+        for k in [
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "ALL_PROXY",
+            "NO_PROXY",
+            "NPM_CONFIG_PROXY",
+            "GIT_CONFIG_GLOBAL",
+        ] {
+            assert!(env::var_os(k).is_none());
+        }
+        if env::var("FT_DEPTH").as_deref() == Ok("1") {
+            assert!(crate::cmd(env::current_exe().unwrap().to_str().unwrap())
+                .args(["--exact", "config::tests::unrelated_process"])
+                .env("FT_DEPTH", "2")
+                .output()
+                .unwrap()
+                .status
+                .success());
         }
     }
     #[test]
@@ -439,6 +611,9 @@ fn file_for(tool: &str) -> Result<PathBuf> {
     }
 }
 pub fn read(path: &Path) -> Result<Option<String>> {
+    if path.ends_with(".npmrc") || path.ends_with(".gitconfig") {
+        return crate::sources::guarded::read(path).map_err(|_| "原配置受保护或规则重叠".into());
+    }
     match fs::symlink_metadata(path) {
         Ok(m) if !m.is_file() || m.len() > 4_194_304 => {
             return Err("配置不是常规文件或超过 4 MiB".into())
@@ -652,6 +827,7 @@ impl Change {
                     | ".bashrc"
                     | "Microsoft.PowerShell_profile.ps1"
                     | ".gitconfig"
+                    | ".npmrc"
                     | crate::routes::STORE
             )
         )
@@ -1191,6 +1367,10 @@ pub struct Request {
     rev: u64,
 }
 impl Request {
+    pub fn scope(&self) -> Result<crate::scope::Scope> {
+        crate::scope::Scope::current(&self.tool, &self.key)
+    }
+
     pub fn check_public_target(&self) -> Result<()> {
         match self.tool.as_str() {
             "git" if !preset_domain(&self.key) => Err("域名格式无效".into()),

@@ -1,3 +1,4 @@
+import { ScopeReview } from "./ScopeReview";
 import { editorFailure, type Message, type Translate } from "./i18n";
 import { LanguagePicker, LanguageProvider, useText } from "./Language";
 import { ProjectDiagnostics } from "./ProjectDiagnostics";
@@ -169,6 +170,7 @@ function Editor({
       .map((item) => item.trim())
       .filter(Boolean),
   );
+  const [approved, approve] = useState<number>();
   const [diff, setDiff] = useState<Preview>();
   const [err, error] = useState("");
   const [busy, setBusy] = useState(false);
@@ -201,7 +203,8 @@ function Editor({
     error("");
     try {
       if (diff) {
-        const matched = await api.apply(data.rev, diff.token);
+        if (approved !== diff.token) return;
+        const matched = await api.apply(data.rev, diff);
         done({
           matched,
           message: !matched
@@ -296,6 +299,7 @@ function Editor({
             <br />
             <strong>+ {text(t, diff.to, tool)}</strong>
           </pre>
+          <ScopeReview diff={diff} approved={approved} approve={approve} />
           <p>
             {t(
               "本次会修改原配置文件。可在本次运行期间撤销，关闭软件后不保留备份。",
@@ -440,6 +444,7 @@ function Editor({
           className="primary"
           disabled={
             busy ||
+            (!!diff && approved !== diff.token) ||
             (guided && !diff) ||
             (!diff &&
               !guided &&

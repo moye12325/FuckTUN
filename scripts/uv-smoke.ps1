@@ -1,7 +1,7 @@
 # Single public index, no package download, no shared config write.
 if(!$VerifyUv -or !$SkipPublic -or !$fixture -or !$proc -or $uvFile -ne (Join-Path $fixture 'roaming/uv/uv.toml')){throw 'Use smoke.ps1 -SkipPublic -VerifyUv'}
 function PreviewUv {
- Click '切换 uv 默认索引';Click '预览变更'
+ Click '切换 uv 默认索引';Click '预览变更';Click '授权以上范围'
  $until=(Get-Date).AddSeconds(8)
  do {
   $button=AllElements|Where-Object {$_.Current.Name -eq '确认写入' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $_.Current.IsEnabled}

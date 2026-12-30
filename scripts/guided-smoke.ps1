@@ -39,7 +39,7 @@ if($GuidedCase -ne 'Standard'){
   'Offline guided cancel passed (clean exit, original bytes)'
   return
  }
- Click '应用并检查'; Expect '设置已保存'
+ Click '授权以上范围';Click '应用并检查'; Expect '设置已保存'
  $changed=(Get-FileHash -LiteralPath $file).Hash
  $saved=Get-Content -LiteralPath $file -Raw
  $expected=$before.Replace('http://127.0.0.1:40123','')
@@ -61,7 +61,7 @@ if($GuidedCase -ne 'Standard'){
 Expect '显式禁用代理'; Capture '01-home'
 Click '设置 GitHub 代理'; Click '使用本地代理'; Capture '02-guide';Click '预览修改';Capture '03-preview'; Click '返回调整'
 if((Get-FileHash -LiteralPath $file).Hash -ne $hash){throw 'Preview changed the file'}
-Click '预览修改'; Click '应用并检查'; Expect '设置已保存'
+Click '预览修改'; Click '授权以上范围';Click '应用并检查'; Expect '设置已保存'
 if((Get-Content -LiteralPath $file -Raw) -notmatch '127.0.0.1:7897' -or (Get-Content -LiteralPath $file -Raw) -notmatch 'gitlab\.com/"\]\s+proxy =\s*$'){throw 'Unexpected host change'}
 Click '复核 Git 设置'; Expect '隔离复核一致'; Expect '实际路径未确认'
 Capture '04-result'
@@ -73,11 +73,11 @@ if((Get-FileHash -LiteralPath $file).Hash -ne $hash){throw 'Undo mismatch'}
 Click '设置 GitHub 代理'; Click '使用本地代理'; Click '预览修改'
 '; external' | Add-Content -LiteralPath $file
 $changed=(Get-FileHash -LiteralPath $file).Hash
-Click '应用并检查'
+Click '授权以上范围';Click '应用并检查'
 if((Get-FileHash -LiteralPath $file).Hash -ne $changed){throw 'Overwrote external changes'}
 Expect '来源已变化，请重新扫描'
 Expect '设置已保存' 0
-Click '返回调整';Click '重新扫描';Click '禁用此站代理';Click '预览修改';Click '应用并检查';Expect '设置已保存'
+Click '返回调整';Click '重新扫描';Click '禁用此站代理';Click '预览修改';Click '授权以上范围';Click '应用并检查';Expect '设置已保存'
 '; changed before undo' | Add-Content -LiteralPath $file
 $changed=(Get-FileHash -LiteralPath $file).Hash
 Click '撤销本次修改';Click '确认撤销';Expect '配置已在外部变更，已阻止覆盖。请重新扫描。'

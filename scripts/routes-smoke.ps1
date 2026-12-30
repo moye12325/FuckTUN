@@ -31,7 +31,7 @@ PickFixture '导入 .txt' $inputFile
 Expect '保存直连清单';RoutesPrivate
 Click '保存直连清单';Expect '清单：0 → 2 项';RoutesPrivate
 if((Test-Path -LiteralPath $store) -or (Get-FileHash -LiteralPath $gitFile).Hash -ne $initial){throw 'Import or preview changed files'}
-Click '确认写入';Expect '清空本地清单';RoutesPrivate
+Click '授权以上范围';Click '确认写入';Expect '清空本地清单';RoutesPrivate
 if([IO.File]::ReadAllText($store) -cne "# FuckTUN direct v1`n$hosts" -or (Get-FileHash -LiteralPath $gitFile).Hash -ne $initial){throw 'Saving must only change the local list'}
 $saved=(Get-FileHash -LiteralPath $store).Hash
 SelectOption '清单行号' '#2'
@@ -39,10 +39,10 @@ SelectOption '选择写入目标' 'Git HTTPS'
 Click '预览直连规则';Expect 'Git HTTPS · #2 → 禁用 Git 代理（空值）';RoutesPrivate
 if((Get-FileHash -LiteralPath $gitFile).Hash -ne $initial){throw 'Git preview modified file'}
 Capture '04-direct'
-Click '确认写入';RoutesPrivate
+Click '授权以上范围';Click '确认写入';RoutesPrivate
 $edited=[IO.File]::ReadAllText($gitFile)
 if(!$edited.StartsWith($before) -or $edited -notmatch '\[http "https://two\.private-canary\.invalid/"\]\r?\n\s+proxy =\r?\n$' -or $edited.Contains('one.private-canary')){throw 'Unexpected Git rule'}
-Click '清空本地清单';Click '确认写入';RoutesPrivate
+Click '清空本地清单';Click '授权以上范围';Click '确认写入';RoutesPrivate
 if([IO.File]::ReadAllText($store) -cne "# FuckTUN direct v1`n" -or [IO.File]::ReadAllText($gitFile) -cne $edited){throw 'Clear must not remove Git rule'}
 Click '变更记录';UndoRoute
 if((Get-FileHash -LiteralPath $store).Hash -ne $saved){throw 'Clear undo'}

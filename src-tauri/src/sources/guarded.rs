@@ -89,6 +89,18 @@ pub(crate) fn read(path: &Path) -> Result<Option<String>, ()> {
     let Some(file) = open(path, false, LIMIT)? else {
         return Ok(None);
     };
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::{
+        Foundation::HANDLE,
+        Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION},
+    };
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: query the open file, not a second resolution of its path.
+    unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }
+        .map_err(|_| ())?;
+    if info.nNumberOfLinks != 1 {
+        return Err(());
+    }
     let mut text = String::new();
     file.take(LIMIT + 1)
         .read_to_string(&mut text)

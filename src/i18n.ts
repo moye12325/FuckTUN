@@ -1,4 +1,22 @@
 export const english = {
+  "用户级 .npmrc 跨项目共享。npm、pnpm、Bun、Yarn 等可能读取；安装脚本也可能看到配置。": "User .npmrc is shared across projects. npm, pnpm, Bun, Yarn and others may read it; install scripts may also see settings.",
+  "Git HTTPS 主机规则跨项目生效，包括 IDE 和 Agent 调用的 Git。不配置 SSH 或 gh。": "Git HTTPS host rule across projects, including Git invoked by IDEs and agents. Does not configure SSH or gh.",
+  "用户级 pip.ini 跨项目生效，包括 IDE 和脚本调用的 pip。": "User pip.ini affects pip across projects, including IDEs and scripts.",
+  "用户级 .condarc 可能由 Conda、Mamba 和 Micromamba 跨环境共享。": "Conda, Mamba and Micromamba may share user .condarc across environments.",
+  "用户级 uv 默认索引跨项目生效，不改 pip.ini。": "User uv default index across projects; does not change pip.ini.",
+  "用户级 Cargo 代理影响使用此配置的所有项目。": "User Cargo proxy affects all projects using this file.",
+  "用户级 Yarn 代理影响使用此配置的所有项目。": "User Yarn proxy affects all projects using this file.",
+  "移除会改变后续加载此文件的所有终端及子进程。撤销会恢复整窗设置。": "Removal affects all future shells loading this file and their descendants. Undo restores window-wide settings.",
+  "仅修改本机清单，不修改开发工具。": "Only update the local list. No tool changes.",
+  "代理不是单个源专用，其他下载和发布也可能受影响。": "This proxy is not registry-specific. Other downloads and publishing may be affected.",
+  "改变默认源，不改代理设置。": "Changes the default registry, not proxy settings.",
+  "排除域名可能覆盖子域，不限于这个源。": "Bypass can include subdomains, not just this registry.",
+  "项目、环境或命令参数可能覆盖用户配置。": "Projects, environment variables or command options may override user configuration.",
+  "PATH 中的候选读者：": "Possible readers on PATH: ",
+  "发现环境声明：": "Environment declarations: ",
+  "授权以上范围": "Allow this scope",
+  "已授权此范围": "Scope allowed",
+  "影响范围已变化或未授权，请重新预览。": "Scope changed or not approved. Preview again.",
   "切换 uv 默认索引": "Switch uv default index",
   "用户级 uv.toml · 项目配置与命令参数可能优先": "User uv.toml · Project configuration or arguments can override it",
   "只替换已有单一默认索引的 URL，不改 pip.ini 或代理。": "Only replace the URL of the existing single default index. Leave pip.ini and proxies untouched.",
@@ -666,6 +684,7 @@ export type Translate = ReturnType<typeof textFor>;
 // Only exact, fixed native errors may be shown. Never stringify exceptions.
 export function editorFailure(error: unknown, writing: boolean): Message {
   switch (error) {
+    case "影响范围已变化或未授权，请重新预览。":
     case "来源已变化，请重新扫描":
     case "配置已在外部变更，已阻止覆盖。请重新扫描。":
     case "规则已一致，无需写入":

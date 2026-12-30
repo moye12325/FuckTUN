@@ -9,7 +9,7 @@ function ApplyGitBash {
  Expect 'Git Bash · 代理环境'
  if((HashProfile) -ne $original){throw 'Preview modified profile'}
  if((AllElements).Current.Name -match 'private-canary|ft-smoke-'){throw 'Unexpected profile disclosure'}
- Click '应用并检查'
+ Click '授权以上范围';Click '应用并检查'
  Expect 'Git Bash · 移除托管' 0
  $text=[IO.File]::ReadAllText($profileFile)
  if($text -cne "# synthetic private-canary.invalid`n# keep without final newline"){throw 'Unexpected change outside legacy block'}

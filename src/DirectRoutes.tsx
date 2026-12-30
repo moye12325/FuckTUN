@@ -1,3 +1,4 @@
+import { ScopeReview } from "./ScopeReview";
 import { useState } from "react";
 import { api, type Preview, type Snapshot } from "./api";
 import { Dialog } from "./Dialog";
@@ -21,6 +22,7 @@ export function DirectRoutes({
   const [target, choose] = useState("");
   const [pending, setPending] = useState(false);
   const [error, fail] = useState<Message>();
+  const [approved, approve] = useState<number>();
   const [view, setView] = useState<{ key: string; diff: Preview }>();
   const locked = busy || pending;
   async function preview(key: string, id: string | null) {
@@ -36,10 +38,10 @@ export function DirectRoutes({
     }
   }
   async function write() {
-    if (!view || locked) return;
+    if (!view || locked || approved !== view.diff.token) return;
     setPending(true);
     try {
-      const matched = await api.apply(data.rev, view.diff.token);
+      const matched = await api.apply(data.rev, view.diff);
       done({
         matched,
         message: !matched
@@ -114,9 +116,7 @@ export function DirectRoutes({
           {book.count > 0 && (
             <>
               <p>
-                {t(
-                  "对照清单原始行号选择域名。仅添加 Git HTTPS 直连规则。",
-                )}
+                {t("对照清单原始行号选择域名。仅添加 Git HTTPS 直连规则。")}
               </p>
               <div className="direct-controls">
                 <select
@@ -185,15 +185,10 @@ export function DirectRoutes({
                 ? t(
                     "清空本机保存的域名，不移除已写入的规则。本次运行内可以撤销。",
                   )
-                : view.key === "git"
-                  ? t(
-                      "仅添加第 {line} 行的 Git HTTPS 空代理项。已有同域规则不会被覆盖。",
-                      { line },
-                    )
-                  : t(
-                      "仅向此终端追加第 {line} 行，保留端口及已有例外。部分工具也会绕过子域名。",
-                      { line },
-                    )}
+                : t(
+                    "仅添加第 {line} 行的 Git HTTPS 空代理项。已有同域规则不会被覆盖。",
+                    { line },
+                  )}
           </p>
           <pre className="diff">
             {storage
@@ -201,15 +196,18 @@ export function DirectRoutes({
                   from: view.diff.from!,
                   to: view.diff.to!,
                 })
-              : view.key === "git"
-                ? `Git HTTPS · #${line} → ${t("禁用 Git 代理（空值）")}`
-                : `${view.diff.from} → ${view.diff.to}`}
+              : `Git HTTPS · #${line} → ${t("禁用 Git 代理（空值）")}`}
           </pre>
+          <ScopeReview diff={view.diff} approved={approved} approve={approve} />
           <footer>
             <button disabled={pending} onClick={() => setView(undefined)}>
               {t("取消")}
             </button>
-            <button className="primary" disabled={locked} onClick={write}>
+            <button
+              className="primary"
+              disabled={locked || approved !== view.diff.token}
+              onClick={write}
+            >
               {t("确认写入")}
             </button>
           </footer>

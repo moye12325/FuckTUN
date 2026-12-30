@@ -114,7 +114,7 @@ try {if(![Shot]::PrintWindow($proc.MainWindowHandle,$dc,2)){throw 'Capture faile
 $img.Save((Join-Path $CaptureDir "$name.png"),[Drawing.Imaging.ImageFormat]::Png)
 $img.Dispose()
  }
- function Save {Click '预览变更'; Click '确认写入'}
+ function Save {Click '预览变更'; Click '授权以上范围';Click '确认写入'}
  do {
   Start-Sleep -Milliseconds 250
   $ready=AllElements|Where-Object {$_.Current.Name -eq 'http://127.0.0.1:40123'}
@@ -277,7 +277,7 @@ $img.Dispose()
  if(!(AllElements|Where-Object {$_.Current.Name -match 'pnpm、Bun 的换源影响待核对'})){throw 'Implicit source must not imply sharing'}
  $external=$original+"`n# changed outside of FuckTUN`n"
  Set-Content -LiteralPath "$fixture/.npmrc" -Value $external -NoNewline
- Click '确认写入'
+ Click '授权以上范围';Click '确认写入'
  if((Get-Content "$fixture/.npmrc" -Raw) -cne $external -or !(AllElements|Where-Object {$_.Current.Name -match '来源已变化'})){throw 'External changes must block npm source write'}
  Click '取消'
  Set-Content -LiteralPath "$fixture/.npmrc" -Value $original -NoNewline

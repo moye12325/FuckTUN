@@ -80,7 +80,13 @@ export type Snapshot = Record<Exclude<Tool, "shell">, Source> & {
   git_version: string;
   git_context: string;
 };
+export type WriteScope = {
+  kind: "git_https" | "npm_proxy" | "npm_bypass" | "npm_registry" | "pip" | "conda" | "uv" | "cargo" | "yarn" | "legacy_removal" | "local_list";
+  detected: string[];
+  overrides: string[];
+};
 export type Preview = {
+  scope: WriteScope;
   token: number;
   from: string | null;
   to: string | null;
@@ -111,8 +117,8 @@ export const api = {
       ? invoke<Preview>("preview", { request: { tool, key, value, rev } })
       : Promise.reject("原配置受保护或规则重叠"),
   verify: (rev: number) => invoke<string[]>("verify", { rev }),
-  apply: (rev: number, token: number) =>
-    invoke<boolean>("apply", { rev, token }),
+  apply: (rev: number, {token, scope}: Preview) =>
+    invoke<boolean>("apply", { rev, token, scope }),
   undo: (rev: number) => invoke<boolean>("undo", { rev }),
   cancel: () => invoke("cancel"),
   ticket: () => invoke<number>("lab_ticket"),

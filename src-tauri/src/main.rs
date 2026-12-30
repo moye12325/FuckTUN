@@ -6,7 +6,9 @@ mod doctor;
 mod probe;
 mod project;
 mod routes;
+mod scope;
 mod session;
+use scope::Scope;
 mod shell;
 mod sources;
 mod tools;
@@ -22,7 +24,7 @@ fn cmd(name: &str) -> Command {
 struct Manager {
     snapshot: Option<Scan>,
     draft: Option<Vec<String>>,
-    pending: Option<(Change, Request)>,
+    pending: Option<(Change, Request, Scope)>,
     undo: Vec<Change>,
     rev: u64,
     serial: u64,
@@ -52,6 +54,7 @@ fn scan() -> Result<serde_json::Value> {
 struct Confirmation {
     #[serde(flatten)]
     view: Preview,
+    scope: Scope,
     token: u64,
 }
 #[tauri::command]
@@ -65,14 +68,18 @@ fn preview(request: Request) -> Result<Confirmation> {
         .ok_or("请重新扫描")?
         .preview(request.clone())?;
     let token = m.stage(change, request)?;
-    Ok(Confirmation { view, token })
+    let scope = m.pending.as_ref().ok_or("请重新预览")?.2.clone();
+    Ok(Confirmation { view, token, scope })
 }
 #[tauri::command]
-fn apply(rev: u64, token: u64) -> Result<bool> {
+fn apply(rev: u64, token: u64, scope: Option<Scope>) -> Result<bool> {
     let mut m = STATE.lock().map_err(|_| "请重启")?;
-    let (c, t) = m.take_confirmed(rev, token)?;
+    let (c, t, authorized) = m.take_confirmed(rev, token)?;
+    if scope.as_ref() != Some(&authorized) || authorized != t.scope()? {
+        return Err("影响范围已变化或未授权，请重新预览。".into());
+    }
     let (fresh, _) = m.snapshot.as_ref().ok_or("请重新扫描")?.preview(t)?;
-    if c.after != fresh.after || c.file != fresh.file {
+    if c.before != fresh.before || c.after != fresh.after || c.file != fresh.file {
         return Err("预览已过期".into());
     }
     c.write(false)?;
@@ -119,10 +126,11 @@ impl Manager {
     fn stage(&mut self, c: Change, req: Request) -> Result<u64> {
         c.validate()?;
         self.serial += 1;
-        self.pending = Some((c, req));
+        let scope = req.scope()?;
+        self.pending = Some((c, req, scope));
         Ok(self.serial)
     }
-    fn take_confirmed(&mut self, rev: u64, token: u64) -> Result<(Change, Request)> {
+    fn take_confirmed(&mut self, rev: u64, token: u64) -> Result<(Change, Request, Scope)> {
         if self.rev != rev || self.serial != token {
             return Err("快照或预览已过期，请重新预览。".into());
         }
