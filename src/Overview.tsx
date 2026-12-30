@@ -4,17 +4,10 @@ import {
   ShieldCheck,
   Terminal as TerminalIcon,
 } from "lucide-react";
-import {
-  validPort,
-  type ProbeRow,
-  type ShellEntry,
-  type Snapshot,
-} from "./api";
+import { type ShellEntry, type Snapshot } from "./api";
 import { gitSetting } from "./guidance";
 import { useText } from "./Language";
 import type { Translate } from "./i18n";
-import { QuickProbe } from "./QuickProbe";
-import { npmMismatch } from "./terminalHub";
 
 const icons = {
   GitHub: new URL("./art/GitHub.svg", import.meta.url).href,
@@ -59,10 +52,6 @@ export function Overview({
   data,
   port,
   setPort,
-  probeRows,
-  probing,
-  probeError,
-  onProbe,
   onManageShell,
   nav,
   settings,
@@ -70,16 +59,11 @@ export function Overview({
   data: Snapshot;
   port: string;
   setPort: (value: string) => void;
-  probeRows: ProbeRow[];
-  probing: boolean;
-  probeError: string;
-  onProbe: () => void;
   onManageShell: (shell: ShellEntry, value: string | null) => void;
   nav: (page: "guide" | "sources" | "project" | "session" | "rules") => void;
   settings: (tool: "git" | "npm" | "pip" | "conda") => void;
 }) {
   const t = useText();
-  const portOk = validPort(port);
   const npm = data.evidence.length === 3 ? data.evidence[2] : undefined;
   const source =
     npm?.declared === "official"
@@ -87,12 +71,7 @@ export function Overview({
       : npm?.declared === "mirror"
         ? "npmmirror"
         : t("默认源待核对");
-  const npmState = npmMismatch(data);
   const packageSetting = (tool: "npm" | "pip" | "conda") => {
-    if (tool === "npm") {
-      if (npmState === "official_no_proxy") return t("官方源未走代理");
-      if (npmState === "mirror_via_proxy") return t("镜像可能绕代理");
-    }
     const { rows, error } = data[tool];
     if (error || rows.some((r) => !r.editable)) return t("需手动核对");
     return rows.some((r) => r.key !== "noproxy" && r.value)
@@ -119,9 +98,7 @@ export function Overview({
       source,
       packageSetting("npm"),
       () => nav("sources"),
-      npmState === "official_no_proxy" || npmState === "mirror_via_proxy"
-        ? "warn"
-        : "",
+      data.sources.some((s) => s.tool === "npm" && s.bypass) ? "warn" : "",
     ],
     ["pip", "Python", packageSetting("pip"), () => settings("pip"), ""],
     ["Conda", "", packageSetting("conda"), () => settings("conda"), ""],
@@ -131,10 +108,10 @@ export function Overview({
     <div className="ft-overview">
       <section className="band ft-hero">
         <div>
-          <h2>{t("浏览器归 Clash，开发终端归 FuckTUN")}</h2>
+          <h2>{t("按开发工具配置代理和软件源")}</h2>
           <p>
             {t(
-              "统一管理 cmd / PowerShell / pwsh / Git Bash 与开发工具的代理分流，不开 TUN，不影响浏览器。",
+              "为 GitHub 设置代理，让 GitLab 直连，或检查 npm 的源和代理。每次修改先预览。",
             )}
           </p>
           <div className="ft-hero-actions">
@@ -166,14 +143,6 @@ export function Overview({
           </div>
         </div>
       </section>
-
-      <QuickProbe
-        rows={probeRows}
-        probing={probing}
-        error={probeError}
-        hasPort={portOk}
-        onRun={onProbe}
-      />
 
       {data.shells.some((s) => s.status.managed || s.status.corrupted) && (
         <section className="ft-box ft-shells">
@@ -240,14 +209,12 @@ export function Overview({
         <div className="ft-grid">
           <span>{t("访问目标")}</span>
           <span>{t("用户配置")}</span>
-          <span>{t("连接测试")}</span>
           <span>{t("操作")}</span>
         </div>
         {entries.map(([name, detail, status, action, tone]) => (
           <div className="ft-grid" key={name}>
             <Target name={name} detail={detail} />
             <span className={tone}>{status}</span>
-            <small>{t("未在此页测试")}</small>
             <button onClick={action} aria-label={`${name} · ${t("查看设置")}`}>
               {t("查看设置")}
             </button>
@@ -258,7 +225,7 @@ export function Overview({
         <p>
           <ShieldCheck />
           {t(
-            "只管理开发终端与工具配置，不修改 Windows 系统代理，不影响浏览器。",
+            "这里显示用户配置，不代表实际出站路径。项目和环境变量可能覆盖设置。",
           )}
         </p>
         <button className="plain" onClick={() => nav("project")}>

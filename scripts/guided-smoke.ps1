@@ -58,6 +58,7 @@ if($GuidedCase -ne 'Standard'){
  return
 }
 
+Expect '按开发工具配置代理和软件源'; Expect '检查六个站点' 0
 Expect '显式禁用代理'; Capture '01-home'
 Click '设置 GitHub 代理'; Click '使用本地代理'; Capture '02-guide';Click '预览修改';Capture '03-preview'; Click '返回调整'
 if((Get-FileHash -LiteralPath $file).Hash -ne $hash){throw 'Preview changed the file'}

@@ -1,5 +1,6 @@
-import type { ProbeOutcome, ProbeRow, Snapshot } from "./api.ts";
+import type { ProbeOutcome } from "./api.ts";
 
+import type { Translate } from "./i18n.ts";
 import routes from "./publicRoutes.json" with { type: "json" };
 
 export const PUBLIC_ROUTES = routes;
@@ -54,57 +55,19 @@ export function shellPayload(port: string, ids: readonly string[]): string | nul
   return ids.length ? `${num}|${ids.join(",")}` : String(num);
 }
 
-export type ProbeVerdict =
-  | "proxy_only"
-  | "direct_only"
-  | "proxy_faster"
-  | "direct_faster"
-  | "similar"
-  | "direct_ok"
-  | "both_failed";
-
-export function probeVerdict(row: ProbeRow): ProbeVerdict {
-  const d = row.direct;
-  const p = row.proxy;
-  if (!p) return d.ok ? "direct_ok" : "both_failed";
-  if (!d.ok && p.ok) return "proxy_only";
-  if (d.ok && !p.ok) return "direct_only";
-  if (!d.ok && !p.ok) return "both_failed";
-  const dMs = d.ms ?? 0;
-  const pMs = p.ms ?? 0;
-  if (pMs > 0 && dMs > 0) {
-    if (pMs < dMs * 0.8) return "proxy_faster";
-    if (dMs < pMs * 0.8) return "direct_faster";
-  }
-  return "similar";
+// A changed React key drops both rendered rows and pending state updates.
+export function probeKey(revision: number, port: string) {
+  return `${revision}:${port}`;
 }
 
-export function formatOutcome(outcome: ProbeOutcome): string {
-  if (outcome.ok) {
-    return outcome.ms !== null ? `${outcome.ms} ms` : "OK";
-  }
+export function formatOutcome(outcome: ProbeOutcome, t: Translate): string {
   switch (outcome.reason) {
-    case "timeout":
-      return "超时";
+    case "ok":
+    case "redirect":
     case "http_error":
-      return `HTTP ${outcome.status}`;
-    case "unavailable":
-      return "不可用";
-    default:
-      return "连接失败";
+      return `HTTP ${outcome.status}` + (outcome.ms === null ? "" : ` · ${outcome.ms} ms`);
+    case "timeout": return t("超时");
+    case "unavailable": return t("不可用");
+    default: return t("连接失败");
   }
-}
-
-export type NpmMismatch = "official_no_proxy" | "mirror_via_proxy" | "review" | "ok";
-
-export function npmMismatch(data: Pick<Snapshot, "npm" | "sources" | "evidence">): NpmMismatch {
-  if (data.npm.error || data.npm.rows.some((r) => !r.editable)) return "review";
-  const npmSource = data.sources.find((s) => s.tool === "npm");
-  if (npmSource?.bypass) return "mirror_via_proxy";
-  const npmEvidence = data.evidence.length === 3 ? data.evidence[2] : undefined;
-  const hasProxy = data.npm.rows.some((r) => r.key !== "noproxy" && r.value);
-  if (npmEvidence?.declared === "official" && !hasProxy) {
-    return "official_no_proxy";
-  }
-  return "ok";
 }

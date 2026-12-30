@@ -38,13 +38,13 @@ import {
 import {
   api,
   validPort,
-  type ProbeRow,
   type Snapshot,
   type Tool,
   type Preview,
   type Row,
 } from "./api";
-import { PROBE_TARGETS, PUBLIC_ROUTES } from "./terminalHub";
+import { QuickProbe } from "./QuickProbe";
+import { probeKey, PUBLIC_ROUTES } from "./terminalHub";
 import { Terminal } from "./Terminal";
 import { Evidence } from "./Evidence.tsx";
 import { Activity, type LabMode } from "./lab";
@@ -478,22 +478,6 @@ function App() {
   const [activity] = useState(() => new Activity());
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState<{ rev: number; values: string[] }>();
-  const [probeRows, setProbeRows] = useState<ProbeRow[]>([]);
-  const [probing, setProbing] = useState(false);
-  const [probeError, setProbeError] = useState("");
-  async function runQuickProbe() {
-    if (probing) return;
-    setProbing(true);
-    setProbeError("");
-    try {
-      const p = validPort(port) ? Number(port) : null;
-      setProbeRows(await api.quickProbe([...PROBE_TARGETS], p));
-    } catch {
-      setProbeError(t("连通性检测失败，请稍后重试。"));
-    } finally {
-      setProbing(false);
-    }
-  }
   async function verify(rev: number) {
     if (!activity.begin("verify")) return;
     setCheck(undefined);
@@ -746,10 +730,6 @@ function App() {
                 data={data}
                 port={port}
                 setPort={changePort}
-                probeRows={probeRows}
-                probing={probing}
-                probeError={probeError}
-                onProbe={runQuickProbe}
                 onManageShell={(shell, value) =>
                   open({ tool: "shell", key: shell.id, guided: value ?? "" })
                 }
@@ -1052,6 +1032,20 @@ function App() {
                   verify={() => verify(data.rev)}
                   busy={checking}
                   disabled={loading || testing}
+                />
+                <QuickProbe
+                  key={probeKey(data.rev, port)}
+                  port={port}
+                  disabled={loading || testing || checking}
+                  begin={() => {
+                    if (!activity.begin("verify")) return false;
+                    setChecking(true);
+                    return true;
+                  }}
+                  end={() => {
+                    activity.end("verify");
+                    setChecking(false);
+                  }}
                 />
                 <h2>{t("配置来源")}</h2>
                 <p>

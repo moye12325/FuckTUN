@@ -14,7 +14,7 @@ function Get-DesktopCases {
   [pscustomobject]@{name='Tools';arguments=@('-SkipPublic','-VerifyTools');marker='Offline replay smoke passed'}
   [pscustomobject]@{name='History';arguments=@('-SkipPublic','-VerifyHistory');marker='Offline history opt-in smoke passed'}
   [pscustomobject]@{name='Base';arguments=@('-SkipPublic');marker='Windows smoke passed (public cancellation step skipped)'}
-  [pscustomobject]@{name='Shell';arguments=@('-SkipPublic','-VerifyShell');marker='Offline shell passed (Git Bash, preview, write, byte undo, external edit)'}
+  [pscustomobject]@{name='Shell';arguments=@('-SkipPublic','-VerifyShell');marker='Offline shell passed (Git Bash, preview, removal, byte undo, external edit)'}
  )
 }
 

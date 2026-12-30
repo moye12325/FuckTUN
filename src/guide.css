@@ -99,6 +99,7 @@ main:has(.ft-overview) {
   margin: 0 22px;
   overflow-wrap: anywhere;
 }
+.ft-grid { grid-template-columns: 1.2fr 1.22fr auto; }
 .ft-grid + .ft-grid,
 .ft-report > div + div {
   border-top: 1px solid var(--line);
@@ -312,7 +313,7 @@ button.ft-reminder {
 }
 .ft-probe-row {
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1.2fr 1.2fr;
   align-items: center;
   gap: 10px;
   padding: 6px 4px;
@@ -380,13 +381,10 @@ button.ft-reminder {
   font-size: 11px;
 }
 @media (max-width: 760px) {
-  .ft-probe-row,
   .ft-shell-row {
     grid-template-columns: 1fr auto;
   }
-  .ft-probe-head {
-    display: none;
-  }
+  .ft-probe-row { overflow-wrap: anywhere; }
 }
 
 .direct-routes {

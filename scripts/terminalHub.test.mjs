@@ -1,80 +1,60 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  formatOutcome,
-  npmMismatch,
-  probeVerdict,
-  shellPayload,
-} from "../src/terminalHub.ts";
+import { formatOutcome, probeKey, shellPayload } from "../src/terminalHub.ts";
 
 test("shellPayload only sends the port and explicit public preset IDs", () => {
   for (const port of ["0", "70000", "abc", "7897|gitlab"])
     assert.equal(shellPayload(port, []), null);
   assert.equal(shellPayload(" 7897 ", []), "7897");
-  assert.equal(shellPayload("7897", ["gitlab", "npmmirror"]), "7897|gitlab,npmmirror");
-  for (const id of ["private.invalid", "gitlab.com", "toString", "gitlab,gitee", "*"])
+  assert.equal(
+    shellPayload("7897", ["gitlab", "npmmirror"]),
+    "7897|gitlab,npmmirror",
+  );
+  for (const id of [
+    "private.invalid",
+    "gitlab.com",
+    "toString",
+    "gitlab,gitee",
+    "*",
+  ])
     assert.equal(shellPayload("7897", [id]), null);
 });
 
-test("probeVerdict distinguishes proxy-only, direct-only, faster, and failure", () => {
-  const ok = (ms) => ({ ok: true, status: 200, ms, reason: "ok" });
-  const fail = (reason = "timeout") => ({
-    ok: false,
-    status: 0,
-    ms: null,
-    reason,
-  });
-
+test("single HEAD reports observations including non-2xx, not speed verdicts", async () => {
+  const hub = await import("../src/terminalHub.ts");
+  assert.equal(hub.probeVerdict, undefined);
+  for (const status of [200, 301, 405, 503]) {
+    const reason =
+      status === 200 ? "ok" : status === 301 ? "redirect" : "http_error";
+    assert.equal(
+      formatOutcome({ status, ms: 351, reason }, (s) => s),
+      `HTTP ${status} · 351 ms`,
+    );
+  }
   assert.equal(
-    probeVerdict({ id: "github", label: "GitHub", direct: fail(), proxy: ok(280) }),
-    "proxy_only",
+    formatOutcome({ status: 0, ms: 6000, reason: "timeout" }, (s) => `t:${s}`),
+    "t:超时",
   );
-  assert.equal(
-    probeVerdict({ id: "gitlab", label: "GitLab", direct: ok(120), proxy: fail() }),
-    "direct_only",
-  );
-  assert.equal(
-    probeVerdict({ id: "npmjs", label: "npm", direct: ok(1200), proxy: ok(250) }),
-    "proxy_faster",
-  );
-  assert.equal(
-    probeVerdict({
-      id: "npmmirror",
-      label: "npmmirror",
-      direct: ok(90),
-      proxy: ok(420),
-    }),
-    "direct_faster",
-  );
-  assert.equal(
-    probeVerdict({ id: "pypi", label: "PyPI", direct: fail(), proxy: fail() }),
-    "both_failed",
-  );
-  assert.equal(formatOutcome(ok(245)), "245 ms");
-  assert.equal(formatOutcome(fail("timeout")), "超时");
 });
 
-test("npmMismatch flags official registry without proxy and mirror detour", () => {
-  const base = {
-    npm: { rows: [], error: "" },
-    sources: [{ tool: "npm", bypass: false }],
-    evidence: [{}, {}, { declared: "official" }],
-  };
-  assert.equal(npmMismatch(base), "official_no_proxy");
-  assert.equal(
-    npmMismatch({
-      ...base,
-      npm: { rows: [{ key: "https-proxy", value: "http://127.0.0.1:7897", editable: true }], error: "" },
-    }),
-    "ok",
+test("probe state is scoped to scan and port, off home and only run by click", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (name) =>
+    readFileSync(new URL(`../src/${name}.tsx`, import.meta.url), "utf8");
+  assert.notEqual(probeKey(1, "7897"), probeKey(1, "7898"));
+  assert.notEqual(probeKey(1, "7897"), probeKey(2, "7897"));
+  assert.doesNotMatch(
+    read("Overview"),
+    /QuickProbe|未走代理|镜像可能绕代理|未在此页测试|开发终端归/,
   );
-  assert.equal(
-    npmMismatch({
-      ...base,
-      sources: [{ tool: "npm", bypass: true }],
-    }),
-    "mirror_via_proxy",
+  assert.match(
+    read("main"),
+    /page === "audit"[\s\S]*<QuickProbe\s+key=\{probeKey\(data.rev, port\)\}/,
   );
+  const panel = read("QuickProbe");
+  assert.doesNotMatch(panel, /建议直连|更快|3 秒|useEffect|setInterval/);
+  assert.match(panel, /onClick=\{run\}/);
+  assert.match(panel, /api.quickProbe\(\[...PROBE_TARGETS\]/);
 });
 
 test("advanced route requests never forward private keys, groups or exclusions", async () => {

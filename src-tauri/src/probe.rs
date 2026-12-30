@@ -72,7 +72,7 @@ fn parse_metrics(stdout: &str, exit_code: Option<i32>) -> ProbeOutcome {
             reason: "timeout",
         };
     }
-    if exit_code == Some(0) && (100..500).contains(&status) {
+    if exit_code == Some(0) && (200..300).contains(&status) {
         return ProbeOutcome {
             ok: true,
             status,
@@ -80,12 +80,16 @@ fn parse_metrics(stdout: &str, exit_code: Option<i32>) -> ProbeOutcome {
             reason: "ok",
         };
     }
-    if exit_code == Some(0) && status >= 500 {
+    if exit_code == Some(0) && (300..600).contains(&status) {
         return ProbeOutcome {
             ok: false,
             status,
             ms,
-            reason: "http_error",
+            reason: if status < 400 {
+                "redirect"
+            } else {
+                "http_error"
+            },
         };
     }
     ProbeOutcome {
@@ -116,6 +120,7 @@ fn run_head(url: &str, proxy_port: Option<u16>) -> ProbeOutcome {
         .stderr(Stdio::null())
         .stdout(Stdio::piped())
         .args([
+            "-q", // First argument: never load user curl config, URLs or redirects.
             "-I",
             "-s",
             "-o",
@@ -222,13 +227,37 @@ mod tests {
             }
         );
         let head_405 = parse_metrics("405 0.1200", Some(0));
-        assert!(head_405.ok && head_405.status == 405);
+        assert!(!head_405.ok && head_405.status == 405);
+        for status in [100, 301, 307, 401, 403, 404, 429, 500] {
+            let outcome = parse_metrics(&format!("{status} 0.005"), Some(0));
+            assert!(!outcome.ok);
+            if (300..400).contains(&status) {
+                assert_eq!(outcome.reason, "redirect");
+            }
+        }
+        assert!(!parse_metrics("200 0.012", Some(7)).ok);
 
         let timeout = parse_metrics("000 6.001", Some(28));
         assert!(!timeout.ok && timeout.reason == "timeout");
 
         let server_err = parse_metrics("502 0.300", Some(0));
         assert!(!server_err.ok && server_err.reason == "http_error");
+    }
+
+    #[test]
+    fn proxy_receives_head_and_redirect_is_not_followed() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 512];
+            let n = stream.read(&mut buf).unwrap();
+            assert!(buf[..n].starts_with(b"HEAD http://127.0.0.1:1/ "));
+            stream.write_all(b"HTTP/1.1 302 Found\r\nLocation: /other\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+        });
+        let outcome = run_head("http://127.0.0.1:1/", Some(port));
+        server.join().unwrap();
+        assert!(!outcome.ok && outcome.status == 302 && outcome.reason == "redirect");
     }
 
     #[test]

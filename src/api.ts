@@ -31,7 +31,7 @@ export type ProbeOutcome = {
   ok: boolean;
   status: number;
   ms: number | null;
-  reason: "ok" | "timeout" | "connect_error" | "http_error" | "unavailable";
+  reason: "ok" | "redirect" | "timeout" | "connect_error" | "http_error" | "unavailable";
 };
 export type ProbeRow = {
   id: string;

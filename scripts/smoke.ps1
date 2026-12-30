@@ -200,6 +200,7 @@ $img.Dispose()
  Click '开发工具';Click '代理规则';Click '编辑'; Save
  if((Get-Content "$fixture/.gitconfig" -Raw) -notmatch '127.0.0.1:7897'){throw 'Git write'}
  Click '高级工具'; Expect 'Clash 联动' 0
+ Click '配置检查';Expect '检查六个站点';Expect '直连更快' 0;Expect '代理更快' 0
  Click '变更记录';Click '撤销';Click '确认撤销'
  if((Get-Content "$fixture/.gitconfig" -Raw) -ne $before){throw 'Git undo'}
  if((Get-Content "$dir/profiles/X.yaml" -Raw) -cne $beforeClash){throw 'Unexpected Clash change'}

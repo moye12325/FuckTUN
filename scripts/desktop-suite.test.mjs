@@ -45,6 +45,7 @@ test(
     );
     assert.equal(new Set(cases.map((c) => c.marker)).size, 9);
     assert.deepEqual(cases.at(-1).arguments, ["-SkipPublic", "-VerifyShell"]);
+    assert.ok(readFileSync(join(root, "scripts/shell-smoke.ps1"), "utf8").includes(cases.at(-1).marker));
     for (const entry of cases)
       assert.ok(entry.arguments.includes("-SkipPublic"));
     assert.ok(
