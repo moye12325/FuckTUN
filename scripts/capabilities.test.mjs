@@ -14,7 +14,7 @@ const evidence = {
   ],
   git: { error: "" },
 };
-test("catalog separates six writers and four lab targets from shared readers", () => {
+test("catalog separates seven writers and four lab targets from shared readers", () => {
   assert.equal(toolIds.length, 18);
   assert.deepEqual(toolIds.filter((id) => capabilities[id].edit).sort(), [
     "cargo",
@@ -22,6 +22,7 @@ test("catalog separates six writers and four lab targets from shared readers", (
     "git",
     "npm",
     "pip",
+    "uv",
     "yarn",
   ]);
   assert.deepEqual(toolIds.filter((id) => capabilities[id].lab).sort(), [
@@ -106,4 +107,16 @@ test("individual discovery and the proof column retain version boundaries", () =
 test("npm capability discloses both experiments and verified runtime", () => {
   assert.match(capabilities.npm.lab, /冷安装.*升级/);
   assert.match(capabilities.npm.proof, /22\.22\.3.*10\.9\.8/);
+});
+
+import { publicRouteRequest } from "../src/terminalHub.ts";
+test("uv uses only the fixed index toggle and pnpm stays read-only", () => {
+  assert.equal(publicRouteRequest("uv", "public-source", null), true);
+  assert.equal(publicRouteRequest("uv", "registry", null), false);
+  assert.equal(
+    publicRouteRequest("uv", "public-source", "http://127.0.0.1:7897"),
+    false,
+  );
+  assert.equal(publicRouteRequest("pnpm", "public-source", null), false);
+  assert.equal(capabilities.pnpm.edit, null);
 });

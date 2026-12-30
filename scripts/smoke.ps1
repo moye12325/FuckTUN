@@ -235,8 +235,9 @@ $img.Dispose()
  Click '开发工具';Click '软件源中心'; Click '重新扫描'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  foreach($label in @('config.yaml','.bunfig.toml','pnpm 10 · 源候选','pnpm 11 / 12 · 源候选','Bun 1.5 · 源候选','与 npm 默认源不同。')){if($labels -notcontains $label){throw "Missing JS source: $label"}}
- if(!($labels -match '用户级单一默认索引.*只读候选')){throw 'Missing uv single default candidate'}
- foreach($label in @('用户 uv.toml','PDM 用户 config.toml','仅检测到发布配置','Poetry 项目安装源')){if($labels -notcontains $label){throw "Missing Python source: $label"}}
+ # The Base fixture deliberately sets XDG_CONFIG_HOME. Do not present uv as writable.
+ if($labels -contains '切换 uv 默认索引' -or $labels -contains '用户 uv.toml' -or !($labels -match '检测到工具环境变量，未跟随自定义配置路径')){throw 'uv override must protect the user config'}
+ foreach($label in @('PDM 用户 config.toml','仅检测到发布配置','Poetry 项目安装源')){if($labels -notcontains $label){throw "Missing Python source: $label"}}
  foreach($label in @('用户 go/env','用户 settings.xml','用户 gradle.properties','https://goproxy.cn/','https://maven.aliyun.com/repository/public/','HTTPS 声明了本机代理及排除列表。')){if($labels -notcontains $label){throw "Missing E3 evidence: $label"}}
  if($labels -match 'ftprivate'){throw 'Private repository or exclusion exposed'}
  if(@($labels|Where-Object {$_ -eq '切换默认源'}).Count -ne 1){throw 'Duplicate registry writer'}
@@ -246,7 +247,7 @@ $img.Dispose()
  Click '工具能力'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  foreach($label in @('18 个工具','NuGet','.NET CLI','Mamba','Micromamba','浅克隆','冷安装 / 模拟升级','索引下载')){if($labels -notcontains $label){throw "Missing capability: $label"}}
- if(@($labels|Where-Object {$_ -eq '只读'}).Count -ne 12){throw 'Capability matrix does not match supported writers'}
+ if(@($labels|Where-Object {$_ -eq '只读'}).Count -ne 11){throw 'Capability matrix does not match supported writers'}
  Click '.NET'
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  if($labels -notcontains '2 个工具' -or $labels -contains 'Mamba'){throw 'Capability group filter'}

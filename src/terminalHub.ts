@@ -10,6 +10,8 @@ export function publicRouteRequest(
   key: string,
   value: string | null,
 ): boolean {
+  if (tool === "uv") return key === "public-source" && value === null;
+  if (tool === "pnpm") return false;
   if (tool === "git" && !routes.git.includes(key)) return false;
   if (tool === "shell") {
     if (value === null) return true;

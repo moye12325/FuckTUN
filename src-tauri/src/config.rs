@@ -56,7 +56,6 @@ mod tests {
             "USERPROFILE",
             "APPDATA",
             "LOCALAPPDATA",
-            "PROGRAMDATA",
             "TMP",
             "TEMP",
         ];
@@ -85,6 +84,44 @@ mod tests {
                 rev: 0,
             };
             assert!(scan.preview(request("npm", "noproxy", None)).is_err());
+            assert!(scan
+                .preview(request("pnpm", "public-source", None))
+                .is_err());
+            assert!(scan.preview(request("uv", "registry", None)).is_err());
+            assert!(scan
+                .preview(request("uv", "public-source", Some("x")))
+                .is_err());
+            let toggle = || scan.preview(request("uv", "public-source", None));
+            if pip {
+                assert!(toggle().is_err());
+            } else {
+                let file = Path::new(&root).join("uv/uv.toml");
+                let original = fs::read(&file).unwrap();
+                let (c, view) = toggle().unwrap();
+                assert!(c.needs_guard());
+                assert_eq!(view.file, "uv.toml");
+                assert_eq!(view.to.as_deref(), Some(crate::sources::TUNA));
+                assert!(!serde_json::to_string(&view)
+                    .unwrap()
+                    .contains("private.example.invalid"));
+                let modified = [original.clone(), b" # external".to_vec()].concat();
+                fs::write(&file, &modified).unwrap();
+                assert!(toggle().is_err() && c.write(false).is_err());
+                assert!(fs::read(&file).unwrap() == modified);
+                fs::write(&file, &original).unwrap();
+                c.write(false).unwrap();
+                assert!(c.matches(false) && toggle().is_err());
+                let written = fs::read(&file).unwrap();
+                fs::write(&file, &modified).unwrap();
+                assert!(c.write(true).is_err() && fs::read(&file).unwrap() == modified);
+                fs::write(&file, &written).unwrap();
+                let alias = Path::new(&root).join("same-content");
+                fs::hard_link(&file, &alias).unwrap();
+                assert!(c.write(true).is_err());
+                fs::remove_file(alias).unwrap();
+                c.write(true).unwrap();
+                assert!(c.matches(true) && fs::read(&file).unwrap() == original);
+            }
             if !pip {
                 let mut isolated = Scan::get(0, vec![]);
                 isolated.direct = crate::routes::Book::read(
@@ -189,6 +226,9 @@ mod tests {
             return;
         }
         let tmp = tempfile::tempdir().unwrap();
+        fs::create_dir(tmp.path().join("system")).unwrap();
+        fs::create_dir(tmp.path().join("uv")).unwrap();
+        fs::write(tmp.path().join("uv/uv.toml"), "# private.example.invalid\r\n[[index]]\r\nurl=\"https://pypi.org/simple/\"\r\ndefault=true").unwrap();
         fs::write(
             tmp.path().join(".condarc"),
             "proxy_servers:\n  https: http://proxy.internal:8080\n",
@@ -225,7 +265,7 @@ mod tests {
             .find(|path| path.join("git.exe").is_file())
             .unwrap();
         for key in [None, Some("CONDA_PREFIX"), Some("VIRTUAL_ENV")] {
-            let mut child = Command::new(&exe);
+            let mut child = crate::cmd(exe.to_str().unwrap());
             child
                 .args(["--exact", std::thread::current().name().unwrap()])
                 .current_dir(tmp.path())
@@ -236,6 +276,7 @@ mod tests {
                 ) // WebView2Loader.dll
                 .env("SystemRoot", env::var_os("SystemRoot").unwrap())
                 .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("PROGRAMDATA", tmp.path().join("system"))
                 .env("FT_TEST_HOME", tmp.path())
                 .envs(dirs.map(|name| (name, tmp.path())));
             if let Some(key) = key {
@@ -592,7 +633,8 @@ impl Change {
         matches!(
             self.file.file_name().and_then(|n| n.to_str()),
             Some(
-                ".bashrc"
+                "uv.toml"
+                    | ".bashrc"
                     | "Microsoft.PowerShell_profile.ps1"
                     | ".gitconfig"
                     | crate::routes::STORE
@@ -600,7 +642,14 @@ impl Change {
         )
     }
     fn read_current(&self) -> Result<Option<String>> {
-        if self.needs_guard() {
+        if self.file.ends_with("uv.toml") {
+            // Re-check single-link status, directory and overrides even for undo.
+            let (file, text, _) = crate::sources::preview_uv()?;
+            if file != self.file {
+                return Err("来源已变化，请重新扫描。".into());
+            }
+            Ok(Some(text))
+        } else if self.needs_guard() {
             crate::sources::guarded::read(&self.file).map_err(|_| "原配置受保护或规则重叠".into())
         } else {
             read(&self.file)
@@ -831,6 +880,8 @@ fn public_git<S: serde::Serializer>(
 }
 #[derive(Serialize)]
 pub struct Scan {
+    #[serde(skip)]
+    uv: Option<(PathBuf, String)>,
     direct: crate::routes::Book,
     evidence: evidence::Plan,
     sources: Vec<crate::sources::Entry>,
@@ -893,8 +944,10 @@ impl Scan {
         let conda = load("conda");
         let cargo = load("cargo");
         let yarn = load("yarn");
+        let mut sources = crate::sources::scan(&npm, &pip, &conda, &cargo, &yarn);
         Self {
-            sources: crate::sources::scan(&npm, &pip, &conda, &cargo, &yarn),
+            uv: crate::sources::uv_snapshot(&mut sources),
+            sources,
             shells: crate::shell::scan(),
             direct: crate::routes::Book::read(crate::shell::home().ok().as_deref(), draft),
             installed: crate::session::installed(),
@@ -944,6 +997,34 @@ impl Scan {
     pub fn preview(&self, r: Request) -> Result<(Change, Preview)> {
         if r.rev != self.rev {
             return Err("视图已过期".into());
+        }
+        if r.tool == "uv" {
+            if r.key != "public-source" || r.value.is_some() {
+                return Err("不接受自定义源地址".into());
+            }
+            let (file, before, plan) = crate::sources::preview_uv()?;
+            if !self
+                .uv
+                .as_ref()
+                .is_some_and(|(path, text)| path == &file && text == &before)
+            {
+                return Err("来源已变化，请重新扫描。".into());
+            }
+            let label = "uv · index.url".to_string();
+            return Ok((
+                Change {
+                    file,
+                    before: Some(before),
+                    after: plan.after,
+                    label: label.clone(),
+                },
+                Preview {
+                    label,
+                    from: plan.from,
+                    to: Some(plan.to),
+                    file: "uv.toml".into(),
+                },
+            ));
         }
         if r.tool == "routes" {
             if r.value.is_none() {

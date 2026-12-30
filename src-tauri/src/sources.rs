@@ -4,9 +4,23 @@ pub(crate) mod guarded;
 mod js;
 mod mamba;
 mod python;
+pub(crate) use python::preview_uv;
+
+pub(crate) fn uv_snapshot(rows: &mut [Entry]) -> Option<(std::path::PathBuf, String)> {
+    let row = rows.iter_mut().find(|e| e.tool == "uv" && e.switchable)?;
+    if let Ok((file, before, plan)) = preview_uv() {
+        if !row.review && row.endpoint == plan.from.as_deref() {
+            return Some((file, before));
+        }
+    }
+    row.switchable = false;
+    row.review = true;
+    row.note = "来源已变化，请重新扫描。";
+    None
+}
 #[cfg(test)]
 fn junction(link: &Path, target: &Path) {
-    let status=std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", "New-Item -ItemType Junction -Path $env:LINK -Target $env:TARGET -ErrorAction Stop | Out-Null"])
+    let status=crate::cmd("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", "New-Item -ItemType Junction -Path $env:LINK -Target $env:TARGET -ErrorAction Stop | Out-Null"])
         .env("LINK", link).env("TARGET", target).status().unwrap();
     assert!(status.success());
 }

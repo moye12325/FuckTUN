@@ -1,3 +1,5 @@
+#[path = "uv_edit.rs"]
+mod uv_edit;
 use super::guarded::read;
 use super::{entry, local_dir, public, Entry, Vars, MIRRORS, PYPI, TUNA};
 use std::path::{Path, PathBuf};
@@ -135,8 +137,26 @@ fn inspect(
         poetry_layer.unwrap_or("待核对"),
         "发布仓库不是安装源。请查看项目 pyproject.toml 的 tool.poetry.source。",
     );
+    let mut user = candidate(
+        "uv",
+        roaming,
+        UV,
+        redirected("UV_")
+            || redirected("XDG_")
+            || env.contains_key("WIN_PD_OVERRIDE_APPDATA")
+            || env.contains_key("WIN_PD_OVERRIDE_COMMON_APPDATA"),
+        "用户 uv.toml",
+        uv,
+    );
+    if user.endpoint.is_some()
+        && uv_edit::preview(roaming, system, env)
+            .is_some_and(|(_, _, plan)| plan.from.as_deref() == user.endpoint)
+    {
+        user.switchable = true;
+        user.note = "仅切换用户级单一默认索引。项目配置或命令参数可能覆盖，未验证实际生效。";
+    }
     [
-        candidate("uv", roaming, UV, redirected("UV_"), "用户 uv.toml", uv),
+        user,
         candidate(
             "pdm",
             local,
@@ -152,13 +172,26 @@ fn inspect(
         },
     ]
 }
+fn dir(key: &str) -> Option<PathBuf> {
+    std::env::var_os(key).map(PathBuf::from)
+}
+
+/// Native only. Re-run and compare the path and original bytes before confirmation.
+pub(crate) fn preview_uv() -> crate::Result<(PathBuf, String, super::Plan)> {
+    uv_edit::preview(
+        dir("APPDATA").as_deref(),
+        dir("PROGRAMDATA").as_deref(),
+        &uv_edit::environment(Vars::new()),
+    )
+    .ok_or_else(|| "仅支持无覆盖、可安全读取的单一 uv 公共默认索引。".into())
+}
+
 pub(super) fn scan(env: &Vars) -> [Entry; 3] {
-    let dir = |key| std::env::var_os(key).map(PathBuf::from);
     inspect(
         dir("APPDATA").as_deref(),
         dir("LOCALAPPDATA").as_deref(),
         dir("PROGRAMDATA").as_deref(),
-        env,
+        &uv_edit::environment(env.clone()),
     )
 }
 #[cfg(test)]
@@ -182,7 +215,15 @@ mod tests {
         let target = root.path().join("other");
         write(&target, UV, SINGLE);
         let link = root.path().join("roaming");
-        super::super::junction(&link, &target);
+        use std::os::windows::process::CommandExt;
+        let output = std::process::Command::new("cmd.exe")
+            .creation_flags(0x08000000) // CREATE_NO_WINDOW
+            .current_dir(root.path())
+            .args(["/d", "/c", "mklink", "/J", "roaming", "other"])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert!(uv_edit::preview(Some(&link), Some(root.path()), &Vars::new()).is_none());
         let row = &fixture(&link, &Vars::new())[0];
         assert!(row.review && row.endpoint.is_none());
     }
@@ -223,7 +264,8 @@ mod tests {
             let uv = &rows[0];
             assert_eq!(uv.endpoint, Some(url));
             assert_eq!(uv.layer, "用户 uv.toml");
-            assert_eq!(uv.note, fixture(h, &Vars::new())[0].note);
+            let ready = &fixture(h, &Vars::new())[0];
+            assert!(ready.switchable && !ready.bypass && ready.note.contains("未验证实际生效"));
             assert!(uv.note.contains("用户级单一默认索引"));
             assert!(uv.note.contains("只读候选") && uv.note.contains("未验证实际生效"));
             assert!(!uv.switchable && !uv.bypass && !uv.review);

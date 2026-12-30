@@ -112,7 +112,7 @@ export const api = {
   scan: () => invoke<Snapshot>("scan"),
   hit: (host: string) =>
     ROUTE_HOSTS.includes(host) ? invoke<string | null>("hit", { host }) : Promise.resolve(null),
-  preview: (tool: Tool, key: string, value: string | null, rev: number) =>
+  preview: (tool: Tool | "uv", key: string, value: string | null, rev: number) =>
     publicRouteRequest(tool, key, value)
       ? invoke<Preview>("preview", { request: { tool, key, value, rev } })
       : Promise.reject("原配置受保护或规则重叠"),

@@ -1,4 +1,7 @@
 export const english = {
+  "切换 uv 默认索引": "Switch uv default index",
+  "用户级 uv.toml · 项目配置与命令参数可能优先": "User uv.toml · Project configuration or arguments can override it",
+  "只替换已有单一默认索引的 URL，不改 pip.ini 或代理。": "Only replace the URL of the existing single default index. Leave pip.ini and proxies untouched.",
   "启动开发环境": "Start a development session",
   "启动目标": "Launch target",
   "选择可用终端": "Select an available terminal",

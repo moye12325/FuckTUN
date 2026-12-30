@@ -60,6 +60,7 @@ import { receiptFor, type Receipt } from "./guidance";
 import "./style.css";
 import "./guide.css";
 const names = {
+  uv: "uv",
   git: "Git HTTPS",
   npm: "npm",
   pip: "pip",
@@ -70,6 +71,7 @@ const names = {
   shell: "终端环境",
 };
 const modes = {
+  uv: "用户级 uv.toml · 项目配置与命令参数可能优先",
   git: "用户级 .gitconfig · 仅修改 HTTPS 精确域名，不影响 SSH",
   npm: "用户级 .npmrc · 也可能影响 pnpm，项目配置可能覆盖这里的设置",
   pip: "%APPDATA%\\pip\\pip.ini · install / download 专项优先于 global，虚拟环境可能覆盖用户设置",
@@ -131,8 +133,8 @@ const sections = [
   typeof House,
   readonly Page[],
 ])[];
-type Edit = { guided?: string; tool: Tool; key: string; value?: string };
-function text(t: Translate, v: string | null, tool: Tool) {
+type Edit = { guided?: string; tool: Tool | "uv"; key: string; value?: string };
+function text(t: Translate, v: string | null, tool: Tool | "uv") {
   return v === null
     ? t("未设置 · 继承")
     : v === ""
@@ -210,7 +212,8 @@ function Editor({
   }, [key, clash]);
   const sourceAction =
     (tool === "npm" && (key === "registry" || key === "mirror-bypass")) ||
-    ((tool === "pip" || tool === "conda") && key === "public-source");
+    ((tool === "pip" || tool === "conda" || tool === "uv") &&
+      key === "public-source");
   const value = guided
     ? tool === "shell" && edit.guided === ""
       ? null
@@ -285,21 +288,23 @@ function Editor({
       </p>
       {sourceAction && (
         <div className="callout">
-          {tool === "pip"
-            ? t(
-                "只改用户 pip.ini 的 global.index-url，可能影响 install、download 等命令。不会更改证书或代理。",
-              )
-            : tool === "conda"
+          {tool === "uv"
+            ? t("只替换已有单一默认索引的 URL，不改 pip.ini 或代理。")
+            : tool === "pip"
               ? t(
-                  "只替换 .condarc 中唯一的 main 地址，不展开 defaults，不改代理或排序。请确认镜像可信度和同步状态。",
+                  "只改用户 pip.ini 的 global.index-url，可能影响 install、download 等命令。不会更改证书或代理。",
                 )
-              : key === "registry"
+              : tool === "conda"
                 ? t(
-                    "只改用户 .npmrc 默认 registry。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。",
+                    "只替换 .condarc 中唯一的 main 地址，不展开 defaults，不改代理或排序。请确认镜像可信度和同步状态。",
                   )
-                : t(
-                    "只追加 noproxy，镜像域名及其子域可绕过本地代理，不改变 registry。",
-                  )}
+                : key === "registry"
+                  ? t(
+                      "只改用户 .npmrc 默认 registry。此变更影响安装、更新及可能的发布目标。不会同步代理或凭证，请先核对镜像可信度、同步情况与团队发布流程。",
+                    )
+                  : t(
+                      "只追加 noproxy，镜像域名及其子域可绕过本地代理，不改变 registry。",
+                    )}
         </div>
       )}
       {diff ? (
@@ -369,13 +374,15 @@ function Editor({
                   readOnly
                   value={
                     sourceAction
-                      ? tool === "pip"
-                        ? "global.index-url"
-                        : tool === "conda"
-                          ? "channels[0]"
-                          : key === "mirror-bypass"
-                            ? "noproxy"
-                            : "registry"
+                      ? tool === "uv"
+                        ? "index.url"
+                        : tool === "pip"
+                          ? "global.index-url"
+                          : tool === "conda"
+                            ? "channels[0]"
+                            : key === "mirror-bypass"
+                              ? "noproxy"
+                              : "registry"
                       : host
                   }
                 />
@@ -383,7 +390,7 @@ function Editor({
             </label>
             {sourceAction ? (
               <p>
-                {tool === "pip"
+                {tool === "pip" || tool === "uv"
                   ? t(
                       "在 PyPI 与清华镜像之间切换。请先确认团队允许使用该索引。",
                     )
@@ -623,7 +630,11 @@ function App() {
         await api.discardDirect(data.rev);
       }
     } catch (e) {
-      notice(e === "来源已变化，请重新扫描" ? e : "未能读取清单，请检查本地 .txt 文件及域名格式。");
+      notice(
+        e === "来源已变化，请重新扫描"
+          ? e
+          : "未能读取清单，请检查本地 .txt 文件及域名格式。",
+      );
       return;
     } finally {
       load(false);

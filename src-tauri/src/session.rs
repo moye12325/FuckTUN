@@ -65,6 +65,8 @@ use crate::sources::guarded;
 use std::{ffi::OsString, fs::File};
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod user_env_model;
 
 // Do not modify std::env. Validation finishes before setting any child overrides.
 fn configure(

@@ -84,7 +84,7 @@ export const capabilities: Record<Id, Capability> = {
     "10.30.3 / 11.29.1 / 12.31.0",
   ),
   bun: reader("Bun", "JavaScript", "默认源候选", "1.5.0 · 回环"),
-  uv: reader("uv", "Python / Conda", "单一默认索引", "0.12.8 · 配置"),
+  uv: { ...reader("uv", "Python / Conda", "单一默认索引", "0.12.8 · 显式配置"), edit: "受限默认索引" },
   pdm: reader("PDM", "Python / Conda", "单一公共索引", "2.30.0 · 配置"),
   poetry: reader("Poetry", "Python / Conda", "发布配置提示", "2.5.3 · 配置"),
   go: reader("Go", "Go / JVM", "模块源与回退", "1.27.5 · 配置"),
@@ -97,7 +97,7 @@ export const capabilities: Record<Id, Capability> = {
 };
 export const toolIds = Object.keys(capabilities) as Id[];
 export function isNative(id: SourceTool): id is Exclude<Tool, "git" | "clash" | "shell"> {
-  return capabilities[id].edit !== null;
+  return id !== "uv" && capabilities[id].edit !== null;
 }
 export function selectTools(
   data: Snapshot,

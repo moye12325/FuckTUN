@@ -39,6 +39,13 @@ impl Evidence {
             _ => other,
         }
     }
+    // Static pnpm candidates cannot resolve contradictory declarations by file order.
+    fn reconcile(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Public(a, _), Self::Public(b, _)) if a != b => Self::Protected,
+            _ => self.overlay(other),
+        }
+    }
     fn row(self, tool: &'static str, purpose: &'static str) -> Entry {
         let (url, layer, note) = match self {
             Self::Protected => (
@@ -55,6 +62,9 @@ impl Evidence {
                 Some(url),
                 layer,
                 match layer {
+                    "共享 .npmrc" if tool == "pnpm" => {
+                        "修改 npm 用户源可能同时影响 pnpm。项目或环境设置可能覆盖它。"
+                    }
                     "共享 .npmrc" => "与 npm 共用用户文件，修改 npm 默认源可能同时影响本工具。",
                     "XDG .npmrc" => "XDG 路径有源声明，无法确认与 npm 用户文件是否相同。",
                     _ => "工具有独立的源配置。修改 npm 的默认源不一定会同步生效。",
@@ -145,8 +155,8 @@ fn inspect(n: &Source, env: &Vars, local: Option<&Path>, xdg: Option<&Path>) -> 
                 _ => Protected,
             };
             let modern = shared
-                .overlay(file(dir.join("auth.ini"), |s| Evidence::ini(s, "auth.ini")))
-                .overlay(file(dir.join("config.yaml"), yaml));
+                .reconcile(file(dir.join("auth.ini"), |s| Evidence::ini(s, "auth.ini")))
+                .reconcile(file(dir.join("config.yaml"), yaml));
             (old, modern)
         } else {
             (Protected, Protected)
@@ -236,6 +246,29 @@ mod tests {
             .all(|e| e.endpoint.is_none()));
     }
     #[test]
+    fn pnpm_conflicting_declarations_are_not_independent_proof() {
+        let h = tempfile::tempdir().unwrap();
+        let path = h.path();
+        let pn = path.join("pnpm/config");
+        fs::create_dir_all(&pn).unwrap();
+        let shared = source(path, &format!("registry={NPM}"));
+        let absent = source(path, "");
+        let check = |n, expected| {
+            let [old, modern, _] = inspect(n, &Vars::new(), Some(path), None);
+            assert_eq!(old.endpoint, expected);
+            assert!(modern.review && modern.endpoint.is_none());
+            assert!(!modern.switchable && !modern.bypass && modern.lab_registry.is_none());
+        };
+        fs::write(pn.join("auth.ini"), format!("registry={MIRROR}")).unwrap();
+        check(&shared, Some(NPM));
+        fs::write(pn.join("config.yaml"), format!("registry: {NPM}")).unwrap();
+        check(&absent, None);
+        check(&shared, Some(NPM)); // A later match must not clear an earlier conflict.
+        fs::write(pn.join("auth.ini"), "").unwrap();
+        fs::write(pn.join("config.yaml"), format!("registry: {MIRROR}")).unwrap();
+        check(&shared, Some(NPM));
+    }
+    #[test]
     fn version_and_xdg_are_distinct_evidence() {
         let h = tempfile::tempdir().unwrap();
         let path = h.path();
@@ -244,12 +277,13 @@ mod tests {
         fs::create_dir_all(&pn).unwrap();
         let n = source(path, &format!("registry={NPM}"));
         let scan = || inspect(&n, &Vars::new(), Some(path), Some(&xdg));
-        fs::write(pn.join("auth.ini"), format!("registry={MIRROR}")).unwrap();
+        fs::write(pn.join("auth.ini"), format!("registry={NPM}")).unwrap();
         fs::write(xdg.join(".npmrc"), format!("registry={MIRROR}")).unwrap();
         assert_eq!(
             scan().map(|e| e.endpoint),
-            [Some(NPM), Some(MIRROR), Some(MIRROR)]
+            [Some(NPM), Some(NPM), Some(MIRROR)]
         );
+        assert_eq!(scan()[1].layer, "auth.ini");
         fs::write(pn.join("config.yaml"), format!("registry: {NPM}")).unwrap();
         fs::write(
             xdg.join(".bunfig.toml"),

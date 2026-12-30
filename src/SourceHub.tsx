@@ -84,7 +84,7 @@ export function SourceHub({
   clash: (host: string) => void;
   testing: boolean;
   edit: (
-    tool: Native,
+    tool: Native | "uv",
     key: "registry" | "mirror-bypass" | "public-source",
   ) => void;
 }) {
@@ -231,12 +231,22 @@ export function SourceHub({
                     </div>
                   )}
                   <small>
-                    {t("只读 ·")}{" "}
+                    {!(tool === "uv" && row.switchable) && t("只读 ·")}{" "}
                     {data.installed.includes(tool)
                       ? t("PATH 中已发现")
                       : t("PATH 中未发现")}{" "}
                     {t("· 未核实本机版本和实际路径")}
                   </small>
+                  {tool === "uv" && row.switchable && (
+                    <div className="controls">
+                      <button
+                        disabled={testing}
+                        onClick={() => edit("uv", "public-source")}
+                      >
+                        {t("切换 uv 默认索引")}
+                      </button>
+                    </div>
+                  )}
                 </section>
               );
             }
