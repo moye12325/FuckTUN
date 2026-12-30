@@ -73,7 +73,7 @@ function HashFixture {
  (Get-FileHash -LiteralPath "$fixture/.npmrc","$a/.npmrc","$a/package.json","$b/package.json","$g/.git/config","$h/.git/config","$g/.git/HEAD","$h/.git/HEAD","$fixture/.gitconfig").Hash -join ':'
 }
 $original=HashFixture
-Click '网络诊断';Click '项目诊断'
+Click '高级工具';Click '项目诊断'
 Expect '待读取' 2
 PickFixture '选择项目' $a
 Expect '项目换了源，但仍继承用户层的代理设置。镜像不等于直连。'
@@ -128,7 +128,7 @@ if($expand.Current.ExpandCollapseState -eq 'Expanded'){$expand.Collapse()}
 PickFixture 'Choose project' $b
 Expect 'Official npm registry' 3
 CheckPrivate
-Click 'Developer tools'; Click 'Proxy rules'; Click 'Diagnostics'; Click 'Project diagnostics'
+Click 'Developer tools'; Click 'Proxy rules'; Click 'Advanced'; Click 'Project diagnostics'
 Expect 'Awaiting selection' 2
 if($original -ne (HashFixture) -or (Test-Path -LiteralPath "$b/.npmrc")){throw 'Fixture changed'}
 'Offline project diagnostics passed (A/B, Git-only, protected origin, cancel, clear, protected, invalid, English, hashes)'

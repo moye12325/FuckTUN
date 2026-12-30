@@ -6,6 +6,7 @@
 
 - **工作树与隔离约束**：本分支位于独立 worktree `C:\Users\Kane\.worktrees\FuckTUN-terminal-hub`（基于 `main` @ `6a1ae4a`），**不合并到主工作区 `main`**。
 - **新产品定位已固化**：[TERMINAL-HUB.md](TERMINAL-HUB.md) · [重构计划](superpowers/plans/2026-12-30-terminal-hub-refactor.md)。核心方向为“浏览器归 Clash，开发终端归 FuckTUN”——不开 TUN、不改系统代理、默认不改 Clash 规则，统一管理各类 Shell（`cmd` / `PowerShell` / `pwsh` / `Git Bash` / Agent 子终端）与命令行工具的代理分流、镜像源及配置文件。
+- **M4-A1 · 仅后台验证**：用户明确要求不弹窗，不启动应用、桌面套件、选择器或截图，待允许后再做 A2。限制提出前，旧包 `scripts/smoke.ps1 -SkipPublic -VerifyProject` 已重现旧导航按钮找不到。现修复中英文导航，增加 Shell 场景和可访问名称、去掉异常时 UI 内容转储。`node --experimental-strip-types --test scripts/desktop-suite.test.mjs` 先红后绿 4/4，PowerShell Parser 检查 `scripts/*smoke*.ps1`、`npm.cmd run build` 通过。9 组为脚本目录，不是通过数；旧包不含新按钮名称，不能代替新构建。下一步先 B。
 - **M4 已获确认**：从 `9202434` 按重构计划 A–H 分批推进。先恢复桌面验收，再收紧 Shell 隐私与旧规则保护。用户级环境变量只允许模拟，真实配置与公网均不参与验收。
 - **已完成交付（M1 + M2 + M3 可运行成品已打包）**：
   - **可运行便携成品**：`C:\Users\Kane\.worktrees\FuckTUN-terminal-hub\portable\FuckTUN-terminal-hub-preview\FuckTUN.exe`（EXE SHA-256 `04c691f86c1dfb464e8a04fcca9ee62a67fc2a69c435edc0e5d165b846ea1c82`，同目录含 `WebView2Loader.dll` 与 `LICENSE`）。
@@ -20,7 +21,7 @@
     - `cargo build --locked --offline --release --manifest-path src-tauri/Cargo.toml`：**通过**
     - 隔离桌面实机验收（全新临时 HOME/APPDATA/WebView2）：`scripts/smoke.ps1 -SkipPublic -VerifyGuided`（Standard / Cancel / Confirm 3/3 通过）+ 新首页 UI 与 Git Bash `.bashrc` 预览/写入/无损撤销全通过。
   - **未测项**：尚未对真实用户 Profile 执行写入、未执行公网真实 `3 秒测通断` 联网样本、旧版 `scripts/smoke.ps1` 的 `Project` / `History` / `Base` 子场景尚需按精简后的 4 分区侧栏（「高级工具」）同步导航路径；`uv` / `pnpm` 原生写入与用户级环境变量选项留待 M4。
-  - **下一步**：等用户试用预览成品并确认开放问题（用户级环境变量 vs 纯 Shell Profile、`NO_PROXY` 持久化位置、旧版高级页面的去留与 M4 优先级）后继续迭代。
+  - **原 M3 待确认项（以下已由 M4 计划取代）**：（用户级环境变量 vs 纯 Shell Profile、`NO_PROXY` 持久化位置、旧版高级页面的去留与 M4 优先级）后继续迭代。
 
 ### 主线 `v0.5.0` 归档基线（2026-12-29）
 

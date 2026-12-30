@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, existsSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,9 +40,11 @@ test(
         "Tools",
         "History",
         "Base",
+        "Shell",
       ],
     );
-    assert.equal(new Set(cases.map((c) => c.marker)).size, 8);
+    assert.equal(new Set(cases.map((c) => c.marker)).size, 9);
+    assert.deepEqual(cases.at(-1).arguments, ["-SkipPublic", "-VerifyShell"]);
     for (const entry of cases)
       assert.ok(entry.arguments.includes("-SkipPublic"));
     assert.ok(
@@ -108,3 +110,15 @@ test(
     );
   },
 );
+
+test("offline workers use the four-section navigation and scope shell actions by name", () => {
+  const read = (file) => readFileSync(join(root, file), "utf8");
+  const smoke = read("scripts/smoke.ps1");
+  const project = read("scripts/project-smoke.ps1");
+  assert.ok(!/Click '(网络诊断|设置|网络测速|Diagnostics)'/.test(smoke + project));
+  assert.ok(project.includes("Click 'Advanced'; Click 'Project diagnostics'"));
+  assert.ok(smoke.includes("Click '高级工具';Click '网络实验室'"));
+  assert.ok(smoke.includes("Click '高级工具';Click '配置检查'"));
+  assert.ok(read("scripts/shell-smoke.ps1").includes("Click 'Git Bash · 托管代理'"));
+  assert.ok(read("src/Overview.tsx").includes('aria-label={`${shell.name} ·'));
+});

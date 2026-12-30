@@ -18,11 +18,11 @@ foreach($scenario in 'success','marker','exit','exception'){
  try {Invoke-DesktopCases -OutputDir $dir -ApplicationSha256 ('a'*64) -InvokeCase $worker|Out-Null}catch{$failed=$true}
  $summary=Get-Content -LiteralPath (Join-Path $dir 'summary.json') -Raw|ConvertFrom-Json
  if($summary.applicationSha256 -cne ('a'*64)){throw 'Missing application identity'}
- if($summary.cases.Count -ne 8){throw 'Incomplete result manifest'}
+ if($summary.cases.Count -ne 9){throw 'Incomplete result manifest'}
  if($scenario -eq 'success'){
-  if($failed -or $script:calls -ne 8 -or $summary.status -ne 'passed' -or @($summary.cases|Where-Object status -ne 'passed').Count){throw 'Success not recorded'}
+  if($failed -or $script:calls -ne 9 -or $summary.status -ne 'passed' -or @($summary.cases|Where-Object status -ne 'passed').Count){throw 'Success not recorded'}
  }else{
-  if(!$failed -or $script:calls -ne 1 -or $summary.status -ne 'failed' -or $summary.cases[0].status -ne 'failed' -or @($summary.cases|Where-Object status -eq 'not-run').Count -ne 7){throw "Failure incorrectly handled: $scenario"}
+  if(!$failed -or $script:calls -ne 1 -or $summary.status -ne 'failed' -or $summary.cases[0].status -ne 'failed' -or @($summary.cases|Where-Object status -eq 'not-run').Count -ne 8){throw "Failure incorrectly handled: $scenario"}
  }
 }
 $existing=Join-Path $Fixture 'success'

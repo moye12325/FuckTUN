@@ -231,6 +231,7 @@ export function Overview({
                 ) : (
                   <>
                     <button
+                      aria-label={`${shell.name} · ${shell.status.managed ? t("更新托管") : t("托管代理")}`}
                       disabled={!shell.editable || !payload}
                       onClick={() => onManageShell(shell, payload)}
                     >
@@ -239,6 +240,7 @@ export function Overview({
                     {shell.status.managed && (
                       <button
                         className="plain"
+                        aria-label={`${shell.name} · ${t("移除托管")}`}
                         disabled={!shell.editable}
                         onClick={() => onManageShell(shell, null)}
                       >

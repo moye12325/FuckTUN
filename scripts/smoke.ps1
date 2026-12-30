@@ -3,16 +3,16 @@
 param(
  [string]$Executable='src-tauri/target/release/fucktun.exe',
  [switch]$SkipPublic, [switch]$VerifyTools, [switch]$VerifyGit, [switch]$VerifyHistory,
- [switch]$VerifyProject, [switch]$VerifyGuided, [string]$CaptureDir,
+ [switch]$VerifyShell, [switch]$VerifyProject, [switch]$VerifyGuided, [string]$CaptureDir,
  [ValidateSet('Standard','Cancel','Confirm')][string]$GuidedCase='Standard'
 )
 $ErrorActionPreference='Stop'
 if($PSBoundParameters.ContainsKey('GuidedCase') -and !$VerifyGuided){throw 'GuidedCase requires -VerifyGuided'}
 if($GuidedCase -ne 'Standard' -and $CaptureDir){throw 'Only the standard guided flow supports captures'}
-if(@($VerifyGuided,$VerifyProject,$VerifyHistory,$VerifyTools,$VerifyGit | Where-Object {$_}).Count -gt 1){
+if(@($VerifyShell,$VerifyGuided,$VerifyProject,$VerifyHistory,$VerifyTools,$VerifyGit | Where-Object {$_}).Count -gt 1){
  throw 'Select one verification mode per run'
 }
-if(($VerifyGuided -or $VerifyHistory -or $VerifyProject) -and !$SkipPublic){throw 'Guided, history and project verification require -SkipPublic'}
+if(($VerifyShell -or $VerifyGuided -or $VerifyHistory -or $VerifyProject) -and !$SkipPublic){throw 'Shell, guided, history and project verification require -SkipPublic'}
 $version=(Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw|ConvertFrom-Json).version
 $fixture=Join-Path $env:TEMP ('ft-smoke-'+[guid]::NewGuid())
 $env:XDG_CONFIG_HOME=Join-Path $fixture '.config'
@@ -48,6 +48,10 @@ if($VerifyHistory){
 }
 if($VerifyGuided){"[http `"https://gitlab.com/`"]`n proxy =" | Add-Content "$fixture/.gitconfig"}
 if($VerifyProject){New-Item -ItemType Directory -Path "$fixture/Desktop","$fixture/Documents"|Out-Null}
+if($VerifyShell){
+ $profileFile=Join-Path $fixture '.bashrc'
+ [IO.File]::WriteAllText($profileFile,"# synthetic private-canary.invalid`n# keep without final newline")
+}
 $proc=Start-Process -FilePath (Resolve-Path -LiteralPath $Executable) -WindowStyle Hidden -PassThru
 $env:PATH=$originalPath
 try {
@@ -111,7 +115,7 @@ $img.Dispose()
  Start-Sleep -Milliseconds 800
  $beforeClash=Get-Content "$dir/profiles/X.yaml" -Raw
  $before=Get-Content "$fixture/.gitconfig" -Raw
- if($VerifyTools -or $VerifyGit -or $VerifyHistory -or $VerifyProject -or $VerifyGuided){
+ if($VerifyShell -or $VerifyTools -or $VerifyGit -or $VerifyHistory -or $VerifyProject -or $VerifyGuided){
   function Expect([string]$name,[int]$count=1){
    $until=(Get-Date).AddSeconds(12)
    do {
@@ -121,6 +125,7 @@ $img.Dispose()
    } while((Get-Date) -lt $until)
    throw "Evidence expected $name $count found $found"
   }
+  if($VerifyShell){. (Join-Path $PSScriptRoot 'shell-smoke.ps1');return}
   if($VerifyGuided){. (Join-Path $PSScriptRoot 'guided-smoke.ps1');return}
   if($VerifyProject){
    . (Join-Path $PSScriptRoot 'project-smoke.ps1')
@@ -132,9 +137,9 @@ $img.Dispose()
     if(!$box){throw 'Missing history opt-in'}
     $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
    }
-   Click '网络测速';Expect '本地测速历史' 2;Expect '已关闭 · 0 条'
+   Click '高级工具';Click '网络实验室';Expect '本地测速历史' 2;Expect '已关闭 · 0 条'
    ToggleHistory;Expect '已开启 · 0 条';Expect '清空全部历史'
-   Click '开发工具';Click '代理规则';Click '网络测速';Expect '已开启 · 0 条'
+   Click '开发工具';Click '代理规则';Click '高级工具';Click '网络实验室';Expect '已开启 · 0 条'
    Click 'Claude Code';Click '官方基准';Expect '模拟升级'
    $rounds=AllElements|Where-Object {$_.Current.Name -eq '轮数' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox}|Select-Object -First 1
    $expand=$rounds.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
@@ -159,19 +164,19 @@ $img.Dispose()
   }
   if($VerifyGit){
    Expect '未设置 · 继承'
-   Click '网络诊断';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
+   Click '高级工具';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
    Click '开发工具';Click '代理规则';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
-   Click '网络诊断';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
+   Click '高级工具';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
    Click '变更记录';Click '撤销';Click '确认撤销';Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
-   Click '网络诊断';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
+   Click '高级工具';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
    'Offline Git replay smoke passed';return
   }
   # The normal fixture sets XDG_CONFIG_HOME: Git stays blocked, npm can replay.
-  Click '网络诊断';Click '配置检查';Expect '未复核';Expect '已阻止' 2;Click '工具复核';Expect '读回一致'
+  Click '高级工具';Click '配置检查';Expect '未复核';Expect '已阻止' 2;Click '工具复核';Expect '读回一致'
   Click '开发工具';Click '代理规则';Click 'npm';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
-  Click '网络诊断';Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
+  Click '高级工具';Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
   Click '变更记录';Click '撤销';Click '确认撤销';Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
-  Click '网络诊断';Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
+  Click '高级工具';Click '配置检查';Expect '未复核';Click '工具复核';Expect '读回一致'
   Click '重新扫描';Expect '已阻止' 2;Expect '未复核'
   Add-Content -LiteralPath "$fixture/.npmrc" -Value '; external'
   Click '工具复核';Expect '配置已变化，复核结果失效，请重新扫描。';Expect '未复核' 0
@@ -180,7 +185,7 @@ $img.Dispose()
  }
  Click '开发工具';Click '代理规则';Click '编辑'; Save
  if((Get-Content "$fixture/.gitconfig" -Raw) -notmatch '127.0.0.1:7897'){throw 'Git write'}
- Click '设置';Click 'Clash 联动';Click 'github.com'
+ Click '高级工具';Click 'Clash 联动';Click 'github.com'
  Click 'Development'
  Save
  if((Get-Content "$dir/profiles/X.yaml" -Raw) -notmatch 'DOMAIN,github.com,Development'){throw 'Clash extension write'}
@@ -328,11 +333,11 @@ $img.Dispose()
  if($labels -notcontains '2 个工具' -or $labels -match 'ftprivate'){throw 'Private .NET review or redaction'}
  Click '变更记录';Click '撤销';Click '确认撤销'
  if(Test-Path "$fixture/.npmrc"){throw 'npm proxy undo'}
- Click '设置';Click '临时终端'
+ Click '高级工具';Click '临时终端'
  if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  foreach($label in @('pdm','mamba','micromamba','mvn','gradle')){if($labels -cnotcontains $label){throw "Missing terminal tool: $label"}}
- Click '网络测速'; Click 'Claude Code'
+ Click '网络实验室'; Click 'Claude Code'
  if(!(AllElements|Where-Object {$_.Current.Name -eq '开始对照测速' -and !$_.Current.IsEnabled})){throw 'No silent fallback from current registry'}
  Click '隔离冷安装'; Click '双源对照'
  if(!(AllElements|Where-Object {$_.Current.Name -match 'npmmirror 镜像'})){throw 'Missing npm mirror comparison'}
@@ -342,5 +347,5 @@ $img.Dispose()
  Start-Sleep 1
  if(!(AllElements |Where-Object {$_.Current.Name -eq '已取消'})){throw 'Cancel'}
  'Windows smoke passed'
-} catch {if($VerifyProject -or $proc.HasExited){throw};AllElements|ForEach-Object {$_.Current.Name}|Where-Object {$_}|Select-Object -Last 20; throw}
+}
 finally {if(!$proc.HasExited){Stop-Process -Id $proc.Id}}
