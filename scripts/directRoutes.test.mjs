@@ -5,7 +5,7 @@ import { english, textFor } from "../src/i18n.ts";
 
 const book = { count: 2, saved: 1, imported: true, blocked: false };
 test("anonymous direct requests are bound to one snapshot and one destination", () => {
-  for (const key of ["git", "gitbash", "pwsh", "powershell"]) {
+  for (const key of ["git"]) {
     assert.deepEqual(directRequest(book, 42, key, "2"), {
       tool: "routes",
       rev: 42,
@@ -26,7 +26,7 @@ test("anonymous direct requests are bound to one snapshot and one destination", 
     }
   }
   for (const key of [
-    "clash",
+    "clash", "gitbash", "pwsh", "powershell",
     "cmd",
     "npm",
     "custom.invalid",

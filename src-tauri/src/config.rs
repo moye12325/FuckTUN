@@ -132,7 +132,24 @@ mod tests {
                         "private.example.invalid".into(),
                     ]),
                 );
-                for target in ["git", "gitbash", "powershell", "pwsh"] {
+                for target in ["gitbash", "powershell", "pwsh"] {
+                    assert!(isolated
+                        .preview(request("routes", target, Some("1")))
+                        .is_err());
+                    assert!(isolated
+                        .preview(request("shell", target, Some("1234")))
+                        .is_err());
+                    let (change, view) = isolated.preview(request("shell", target, None)).unwrap();
+                    assert!(view.to.is_none());
+                    let original = fs::read(&change.file).unwrap();
+                    change.write(false).unwrap();
+                    assert!(change.matches(false));
+                    assert!(!fs::read_to_string(&change.file).unwrap().contains("PROXY"));
+                    change.write(true).unwrap();
+                    assert_eq!(original, fs::read(&change.file).unwrap());
+                }
+                {
+                    let target = "git";
                     let r = request("routes", target, Some("1"));
                     let (change, view) = isolated.preview(r).unwrap();
                     assert!(!serde_json::to_string(&view)
@@ -140,19 +157,14 @@ mod tests {
                         .contains("example.invalid"));
                     assert!(!change.label.contains("example.invalid"));
                     assert!(change.after.contains("one.example.invalid"));
-                    if target == "git" {
-                        assert!(change.after.contains("private.example.invalid"));
-                    } else {
-                        assert!(change.after.contains("127.0.0.1:7897"));
-                        assert!(change.after.contains("gitlab.com"));
-                    }
+                    assert!(change.after.contains("private.example.invalid"));
                     let before = fs::read(&change.file).unwrap();
                     change.write(false).unwrap();
                     assert!(change.matches(false));
                     assert!(isolated
                         .preview(request("routes", target, Some("1")))
                         .is_err());
-                    if target == "git" {
+                    {
                         let entries = git_list(&change.file).unwrap();
                         assert!(entries
                             .iter()
@@ -1043,7 +1055,7 @@ impl Scan {
                     rev: r.rev,
                 })?
             } else {
-                crate::shell::append_direct(&crate::shell::home()?, &self.shells, &r.key, host)?
+                return Err("仅支持 Git HTTPS 直连规则".into());
             };
             change.label = format!("{} · #{}", change.label, id);
             view.label = change.label.clone();
@@ -1182,6 +1194,7 @@ impl Request {
     pub fn check_public_target(&self) -> Result<()> {
         match self.tool.as_str() {
             "git" if !preset_domain(&self.key) => Err("域名格式无效".into()),
+            "shell" if self.value.is_some() => Err("仅支持移除已有托管区块".into()),
             "clash" => Err("不支持修改公共规则".into()),
             "npm"
                 if self.key == "noproxy"

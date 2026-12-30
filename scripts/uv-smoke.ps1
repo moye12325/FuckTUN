@@ -26,7 +26,7 @@ Click '取消';Click '重新扫描';PreviewUv;Click '确认写入'
 $expected=$uvOriginal.Replace('https://pypi.org/simple/','https://pypi.tuna.tsinghua.edu.cn/simple/')+"`r`n# external"
 if([Convert]::ToBase64String([IO.File]::ReadAllBytes($uvFile)) -cne [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($expected))){throw 'Unexpected uv edit'}
 Click '变更记录';Click '撤销';Click '确认撤销'
-Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
+Expect '已撤销，文件回读一致。'
 if((HashUv) -ne $external){throw 'uv original bytes not restored'}
 Click '开发工具';Click '软件源中心';PreviewUv;Click '确认写入'
 if((HashUv) -eq $external){throw 'Second switch not applied'}

@@ -13,11 +13,7 @@ export function publicRouteRequest(
   if (tool === "uv") return key === "public-source" && value === null;
   if (tool === "pnpm") return false;
   if (tool === "git" && !routes.git.includes(key)) return false;
-  if (tool === "shell") {
-    if (value === null) return true;
-    const [port, ids] = value.split("|");
-    return shellPayload(port, ids ? ids.split(",") : []) === value;
-  }
+  if (tool === "shell") return value === null && ["pwsh", "powershell", "gitbash"].includes(key);
   if (tool === "clash") return false;
   if (tool === "npm" && key === "noproxy" && value !== null) {
     return value.split(",").every((item) => routes.npm.includes(item.trim()));

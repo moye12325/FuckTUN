@@ -1,13 +1,10 @@
 import { shellPayload } from "./terminalHub.ts";
 
 export const launchTargets = {
-  powershell: { name: "Windows PowerShell", agent: false },
-  pwsh: { name: "PowerShell 7", agent: false },
-  cmd: { name: "CMD", agent: false },
-  gitbash: { name: "Git Bash", agent: false },
-  codex: { name: "Codex", agent: true },
-  claude: { name: "Claude Code", agent: true },
-  gemini: { name: "Gemini CLI", agent: true },
+  powershell: { name: "Windows PowerShell" },
+  pwsh: { name: "PowerShell 7" },
+  cmd: { name: "CMD" },
+  gitbash: { name: "Git Bash" },
 } as const;
 export type Target = keyof typeof launchTargets;
 export type SessionRequest = {

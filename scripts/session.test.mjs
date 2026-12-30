@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sessionRequest, launchTargets } from "../src/sessionLaunch.ts";
+import { sessionRequest } from "../src/sessionLaunch.ts";
 
 test("only discovered fixed launch targets can be requested, with no extra args", () => {
   for (const id of [
@@ -8,25 +8,18 @@ test("only discovered fixed launch targets can be requested, with no extra args"
     "pwsh",
     "powershell",
     "gitbash",
-    "codex",
-    "gemini",
-    "claude",
   ]) {
     assert.deepEqual(sessionRequest(id, [id], "7897", ["gitlab"]), {
       target: id,
       request: "7897|gitlab",
       replace: false,
     });
-    assert.equal(
-      launchTargets[id].agent,
-      ["codex", "gemini", "claude"].includes(id),
-    );
     assert.equal(sessionRequest(id, [], "7897", []), null);
   }
   for (const bad of [
     "__proto__",
     "constructor",
-    "cmd.exe",
+    "cmd.exe", "codex", "claude", "gemini",
     "codex --help",
     "..\\pwsh",
   ]) {

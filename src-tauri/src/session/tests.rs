@@ -12,11 +12,11 @@ fn conflict_requires_consent_and_merge_is_idempotent() {
     };
     let mut cmd = Command::new("unused");
     assert_eq!(
-        configure(&mut cmd, "7897|gitlab", false, prior),
+        configure(&mut cmd, true, "7897|gitlab", false, prior),
         Err("conflict".into())
     );
     assert_eq!(cmd.get_envs().count(), 0);
-    configure(&mut cmd, "7897|gitlab", true, prior).unwrap();
+    configure(&mut cmd, true, "7897|gitlab", true, prior).unwrap();
     let get = |k: &str| {
         cmd.get_envs()
             .find(|(name, _)| *name == k)
@@ -27,18 +27,20 @@ fn conflict_requires_consent_and_merge_is_idempotent() {
             == ".private.invalid, GITLAB.com,10.0.0.0/8,<local>,localhost,127.0.0.1,::1"
     );
     let mut again = Command::new("unused");
-    configure(&mut again, "7897|gitlab", false, get).unwrap();
+    configure(&mut again, true, "7897|gitlab", false, get).unwrap();
     assert!(again.get_envs().eq(cmd.get_envs()));
-    assert!(configure(&mut again, "7897", false, |k| (k == "NO_PROXY")
-        .then(|| "*".into()))
-    .is_err());
+    assert!(
+        configure(&mut again, true, "7897", false, |k| (k == "NO_PROXY")
+            .then(|| "*".into()))
+        .is_err()
+    );
     for bad in [
         "0",
         "7897|private.invalid",
         "7897|gitlab,gitlab",
         "7897|abc;bad",
     ] {
-        assert!(configure(&mut again, bad, true, |_| None).is_err());
+        assert!(configure(&mut again, true, bad, true, |_| None).is_err());
     }
 }
 
@@ -47,6 +49,9 @@ fn fixed_targets_only() {
     for bad in [
         "powershell -File",
         "cmd.exe",
+        "codex",
+        "gemini",
+        "claude",
         "../codex",
         "codex --help",
         "bash",
@@ -54,17 +59,8 @@ fn fixed_targets_only() {
     ] {
         assert!(serde_json::from_value::<Target>(serde_json::json!(bad)).is_err());
     }
-    for id in [
-        "powershell",
-        "pwsh",
-        "cmd",
-        "gitbash",
-        "claude",
-        "gemini",
-        "codex",
-    ] {
-        let t: Target = serde_json::from_value(serde_json::json!(id)).unwrap();
-        assert_eq!(t.agent(), matches!(id, "codex" | "claude" | "gemini"));
+    for id in ["powershell", "pwsh", "cmd", "gitbash"] {
+        assert!(serde_json::from_value::<Target>(serde_json::json!(id)).is_ok());
     }
 }
 
@@ -153,7 +149,7 @@ fn hidden_shell_to_fake_agent_to_doctor() {
         ] {
             cmd.env(key, dir.path());
         }
-        configure(&mut cmd, "7897|gitlab", false, |k| {
+        configure(&mut cmd, true, "7897|gitlab", false, |k| {
             (k == "NO_PROXY").then(|| "fixture.invalid".into())
         })
         .unwrap();
@@ -181,4 +177,13 @@ fn hidden_shell_to_fake_agent_to_doctor() {
         eprintln!("ok {target:?}");
     }
     assert!(before == ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"].map(env::var_os));
+}
+
+#[test]
+fn no_window_scope_no_overrides_even_without_conflicts() {
+    for replace in [true, false] {
+        let mut cmd = Command::new("unused");
+        assert!(configure(&mut cmd, false, "7897", replace, |_| None).is_err());
+        assert_eq!(cmd.get_envs().count(), 0);
+    }
 }

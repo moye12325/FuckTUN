@@ -124,7 +124,7 @@ test("offline workers use the four-section navigation and scope shell actions by
   for (const file of ["src/main.tsx", "src/SourceHub.tsx"]) {
     assert.doesNotMatch(read(file), /tool: "clash"|Clash 联动|添加到 Clash/);
   }
-  assert.ok(read("scripts/shell-smoke.ps1").includes("Click 'Git Bash · 托管代理'"));
+  assert.ok(read("scripts/shell-smoke.ps1").includes("Click 'Git Bash · 移除托管'"));
   assert.ok(read("src/Overview.tsx").includes('aria-label={`${shell.name} ·'));
 });
 

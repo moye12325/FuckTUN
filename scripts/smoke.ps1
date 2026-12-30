@@ -57,13 +57,10 @@ if($VerifyUv){
 if($VerifySession){
  $env:HTTPS_PROXY='http://127.0.0.1:40123'
  $env:NODE_OPTIONS=$env:NODE_PATH=$null
- $stub=Join-Path $env:APPDATA 'npm/node_modules/@google/gemini-cli/dist'
- New-Item -ItemType Directory -Path $stub | Out-Null
- [IO.File]::WriteAllText("$stub/index.js",'// inert synthetic picker target')
 }
 if($VerifyShell){
  $profileFile=Join-Path $fixture '.bashrc'
- [IO.File]::WriteAllText($profileFile,"# synthetic private-canary.invalid`n# keep without final newline")
+ [IO.File]::WriteAllText($profileFile,"# synthetic private-canary.invalid`n# >>> FuckTUN managed proxy >>>`nexport HTTP_PROXY='http://127.0.0.1:7897'`nexport HTTPS_PROXY='http://127.0.0.1:7897'`nexport ALL_PROXY='http://127.0.0.1:7897'`nexport NO_PROXY='localhost,127.0.0.1,::1'`n# <<< FuckTUN managed proxy <<<`n# keep without final newline")
 }
 $proc=Start-Process -FilePath (Resolve-Path -LiteralPath $Executable) -WindowStyle Hidden -PassThru
 $env:PATH=$originalPath
@@ -129,7 +126,6 @@ $img.Dispose()
  Start-Sleep -Milliseconds 800
  $beforeClash=Get-Content "$dir/profiles/X.yaml" -Raw
  $before=Get-Content "$fixture/.gitconfig" -Raw
- if($VerifyRoutes -or $VerifyUv -or $VerifySession -or $VerifyShell -or $VerifyTools -or $VerifyGit -or $VerifyHistory -or $VerifyProject -or $VerifyGuided){
   function Expect([string]$name,[int]$count=1){
    $until=(Get-Date).AddSeconds(12)
    do {
@@ -139,6 +135,7 @@ $img.Dispose()
    } while((Get-Date) -lt $until)
    throw "Evidence expected $name $count found $found"
   }
+ if($VerifyRoutes -or $VerifyUv -or $VerifySession -or $VerifyShell -or $VerifyTools -or $VerifyGit -or $VerifyHistory -or $VerifyProject -or $VerifyGuided){
   if($VerifyRoutes){. (Join-Path $PSScriptRoot 'routes-smoke.ps1');return}
   if($VerifySession){. (Join-Path $PSScriptRoot 'session-smoke.ps1');return}
   if($VerifyUv){. (Join-Path $PSScriptRoot 'uv-smoke.ps1');return}

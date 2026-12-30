@@ -22,9 +22,6 @@ export function DirectRoutes({
   const [pending, setPending] = useState(false);
   const [error, fail] = useState<Message>();
   const [view, setView] = useState<{ key: string; diff: Preview }>();
-  const managed = data.shells.filter(
-    (s) => s.editable && s.status.managed && s.id !== "cmd",
-  );
   const locked = busy || pending;
   async function preview(key: string, id: string | null) {
     if (locked) return;
@@ -118,7 +115,7 @@ export function DirectRoutes({
             <>
               <p>
                 {t(
-                  "对照清单原始行号选择域名。每次只改一个目标；Shell 需要先在首页托管。",
+                  "对照清单原始行号选择域名。仅添加 Git HTTPS 直连规则。",
                 )}
               </p>
               <div className="direct-controls">
@@ -155,11 +152,6 @@ export function DirectRoutes({
                   <option value="git" disabled={!!data.git.error}>
                     Git HTTPS
                   </option>
-                  {managed.map((s) => (
-                    <option value={s.id} key={s.id}>
-                      {s.name} · NO_PROXY
-                    </option>
-                  ))}
                 </select>
                 <button
                   className="primary"

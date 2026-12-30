@@ -98,7 +98,7 @@ test("advanced route requests never forward private keys, groups or exclusions",
   );
   assert.equal(
     publicRouteRequest("shell", "gitbash", "7897|gitlab,gitee"),
-    true,
+    false,
   );
   assert.equal(publicRouteRequest("shell", "powershell", null), true);
   assert.equal(

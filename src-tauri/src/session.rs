@@ -71,10 +71,14 @@ mod user_env_model;
 // Do not modify std::env. Validation finishes before setting any child overrides.
 fn configure(
     c: &mut Command,
+    whole_window: bool,
     request: &str,
     replace: bool,
     inherited: impl Fn(&str) -> Option<OsString>,
 ) -> Result<()> {
+    if !whole_window {
+        return Err("scope".into());
+    }
     const KEYS: [&str; 3] = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"];
     let cfg = crate::shell::parse_shell_value(request)?;
     let proxy = OsString::from(format!("http://127.0.0.1:{}", cfg.port));
@@ -120,21 +124,17 @@ pub enum Target {
     Pwsh,
     Cmd,
     Gitbash,
-    Codex,
-    Claude,
-    Gemini,
 }
 
 struct Launch {
     exe: PathBuf,
     args: &'static [&'static str],
-    script: Option<PathBuf>,
     _locks: Vec<File>,
 }
 impl Launch {
     fn command(&self) -> Command {
         let mut c = Command::new(&self.exe);
-        c.args(self.args).args(&self.script);
+        c.args(self.args);
         c
     }
 }
@@ -155,15 +155,11 @@ fn pin_file(path: &std::path::Path, locks: &mut Vec<File>) -> Option<()> {
     Some(())
 }
 impl Target {
-    fn agent(self) -> bool {
-        matches!(self, Self::Codex | Self::Claude | Self::Gemini)
-    }
     // Never resolve an arbitrary PATH entry, wrapper or shell command supplied by the UI.
     fn resolve(self) -> Option<Launch> {
         let base = |key: &str| env::var_os(key).map(PathBuf::from);
         let pf = || base("ProgramFiles");
         let win = || base("SystemRoot");
-        let mut script = None;
         let (exe, args): (PathBuf, &'static [&'static str]) = match self {
             Self::Powershell => (
                 win()?.join(r"System32\WindowsPowerShell\v1.0\powershell.exe"),
@@ -175,33 +171,19 @@ impl Target {
             ),
             Self::Cmd => (win()?.join(r"System32\cmd.exe"), &["/d"]),
             Self::Gitbash => (pf()?.join("Git/bin/bash.exe"), &["--noprofile", "--norc"]),
-            agent => {
-                let entry = match agent {
-                    Self::Codex => "@openai/codex/bin/codex.js",
-                    Self::Claude => "@anthropic-ai/claude-code/cli.js",
-                    Self::Gemini => "@google/gemini-cli/dist/index.js",
-                    _ => return None,
-                };
-                script = Some(base("APPDATA")?.join("npm/node_modules").join(entry));
-                (pf()?.join("nodejs/node.exe"), &[])
-            }
         };
         let mut locks = Vec::new();
         pin_file(&exe, &mut locks)?;
-        if let Some(path) = &script {
-            pin_file(path, &mut locks)?;
-        }
         Some(Launch {
             exe,
             args,
-            script,
             _locks: locks,
         })
     }
 }
 pub fn available() -> Vec<Target> {
     use Target::*;
-    [Powershell, Pwsh, Cmd, Gitbash, Codex, Claude, Gemini]
+    [Powershell, Pwsh, Cmd, Gitbash]
         .into_iter()
         .filter(|t| t.resolve().is_some())
         .collect()
@@ -209,26 +191,18 @@ pub fn available() -> Vec<Target> {
 #[cfg(not(test))]
 #[tauri::command]
 pub async fn terminal(
-    window: tauri::WebviewWindow,
+    whole_window: bool,
     target: Target,
     request: String,
     replace: bool,
 ) -> Result<bool> {
-    let owner = window.hwnd().map_err(|_| "unavailable")?.0 as usize;
     tauri::async_runtime::spawn_blocking(move || {
         let spec = target.resolve().ok_or("unavailable")?;
         let mut c = spec.command();
-        configure(&mut c, &request, replace, |key| env::var_os(key))?;
-        let root = if target.agent() {
-            let Some(path) =
-                crate::project::picker::select(owner, true).map_err(|_| "unavailable")?
-            else {
-                return Ok(false);
-            };
-            path
-        } else {
-            crate::shell::home()?
-        };
+        configure(&mut c, whole_window, &request, replace, |key| {
+            env::var_os(key)
+        })?;
+        let root = crate::shell::home()?;
         let _cwd = guarded::pin(&root).ok().flatten().ok_or("unavailable")?;
         c.current_dir(root)
             .creation_flags(0x00000010)

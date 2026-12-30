@@ -27,17 +27,19 @@ export function SessionLauncher({
     launchers.includes(id),
   );
   const [target, setTarget] = useState<string>(options[0] ?? "");
+  const [scope, review] = useState<SessionRequest>();
   const [pending, setPending] = useState(false);
   const [conflict, confirm] = useState<SessionRequest>();
   const [message, notify] = useState<Message>();
   const next = sessionRequest(target, options, port, presets, conflict);
   async function start(intent: SessionRequest) {
     if (pending || busy) return;
+    review(undefined);
     setPending(true);
     notify(undefined);
     confirm(undefined);
     try {
-      const opened = await api.terminal(intent);
+      const opened = await api.terminal({ ...intent, wholeWindow: true });
       if (opened) notify("已发出启动请求。可用 fucktun.exe doctor 核对环境。");
     } catch (error) {
       if (error === "conflict" && !intent.replace) confirm(intent);
@@ -70,18 +72,40 @@ export function SessionLauncher({
         <button
           className="primary"
           disabled={busy || pending || !next}
-          onClick={() => next && start(next)}
+          onClick={() => next && review(next)}
         >
-          {t(
-            next && launchTargets[next.target].agent
-              ? "选择项目并启动"
-              : "打开代理终端",
-          )}
+          {t("打开代理终端")}
           <ArrowUpRight />
         </button>
       </div>
       <small>{t("仅本次窗口和子进程生效，不写配置。")}</small>
       {message && <p role="status">{t(message)}</p>}
+      {scope &&
+        next &&
+        scope.target === next.target &&
+        scope.request === next.request && (
+          <Dialog close={() => review(undefined)}>
+            <h2>{t("授权整个临时窗口")}</h2>
+            <p>
+              {launchTargets[scope.target].name} · 127.0.0.1:{port}
+            </p>
+            <p>
+              {t(
+                "所有子进程都可能继承代理，包括浏览器、项目脚本和 Agent 的模型请求。仅在此窗口运行目标命令。",
+              )}
+            </p>
+            <div className="controls">
+              <button onClick={() => review(undefined)}>{t("取消")}</button>
+              <button
+                className="primary"
+                disabled={busy || pending}
+                onClick={() => start(scope)}
+              >
+                {t("同意整窗范围并继续")}
+              </button>
+            </div>
+          </Dialog>
+        )}
       {next?.replace && (
         <Dialog close={() => confirm(undefined)}>
           <h2>{t("已有代理或全局直连例外")}</h2>

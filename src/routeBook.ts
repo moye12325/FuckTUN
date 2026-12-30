@@ -17,7 +17,7 @@ export function directRequest(
     const clear = key === "clear" && !book.imported && book.saved > 0;
     if (!save && !clear) return null;
   } else {
-    if (!["git", "pwsh", "powershell", "gitbash"].includes(key)) return null;
+    if (key !== "git") return null;
     const line = Number(value);
     if (
       !Number.isInteger(line) ||

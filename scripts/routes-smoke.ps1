@@ -12,7 +12,7 @@ function RoutesPrivate {
 }
 function UndoRoute {
  Click '撤销';Click '确认撤销'
- Expect '已撤销，文件回读一致。如涉及 Clash 请重载。'
+ Expect '已撤销，文件回读一致。'
  RoutesPrivate
 }
 Click '开发工具';Click '代理规则'
