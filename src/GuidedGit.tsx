@@ -13,6 +13,7 @@ import { describe, Target } from "./Overview";
 import { useText } from "./Language";
 
 type Props = {
+  initialPort: string;
   data: Snapshot;
   busy: boolean;
   checking: boolean;
@@ -24,6 +25,7 @@ type Props = {
   nav: (page: "home" | "project" | "audit" | "bench" | "rules") => void;
 };
 export function GuidedGit({
+  initialPort,
   data,
   busy,
   checking,
@@ -36,7 +38,7 @@ export function GuidedGit({
 }: Props) {
   const t = useText();
   const [choice, select] = useState<"proxy" | "direct">();
-  const [port, change] = useState(String(data.info.port || ""));
+  const [port, change] = useState(initialPort);
   const current = gitSetting(data, "github.com");
   const lab = gitSetting(data, "gitlab.com");
   const git = evidencePanel({

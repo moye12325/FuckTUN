@@ -1,3 +1,4 @@
+import { verifiedEntry } from './guidance';
 import { ScopeReview } from "./ScopeReview";
 import { editorFailure, type Message, type Translate } from "./i18n";
 import { LanguagePicker, LanguageProvider, useText } from "./Language";
@@ -299,6 +300,7 @@ function Editor({
             <br />
             <strong>+ {text(t, diff.to, tool)}</strong>
           </pre>
+          {value?.startsWith("http://127.0.0.1:") && !verifiedEntry(value.slice(value.lastIndexOf(":")+1),data.info) && <p className="warn">{t('请核对这个端口。上次扫描没有确认它能连接，保存后下载可能失败。')}</p>}
           <ScopeReview diff={diff} approved={approved} approve={approve} />
           <p>
             {t(
@@ -727,6 +729,7 @@ function App() {
           <>
             {page === "home" && (
               <Overview
+                key={data.rev}
                 data={data}
                 port={port}
                 setPort={changePort}
@@ -742,6 +745,7 @@ function App() {
             )}
             {page === "guide" && (
               <GuidedGit
+                initialPort={port}
                 key={data.rev}
                 data={data}
                 check={check}

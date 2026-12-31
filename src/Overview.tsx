@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { npmSummary } from "./npmPreview";
 import {
   ArrowRight,
   ChevronRight,
@@ -5,7 +7,7 @@ import {
   Terminal as TerminalIcon,
 } from "lucide-react";
 import { type ShellEntry, type Snapshot } from "./api";
-import { gitSetting } from "./guidance";
+import { gitSetting, portFinding, verifiedEntry } from "./guidance";
 import { useText } from "./Language";
 import type { Translate } from "./i18n";
 
@@ -36,9 +38,9 @@ export function Target({
 export function describe(t: Translate, setting: ReturnType<typeof gitSetting>) {
   switch (setting.kind) {
     case "direct":
-      return t("显式禁用代理");
+      return t("不使用代理");
     case "unset":
-      return t("未设置 · 继承");
+      return t("未单独设置");
     case "inherited":
       return t("继承通用规则");
     case "loopback":
@@ -64,6 +66,18 @@ export function Overview({
   settings: (tool: "git" | "npm" | "pip" | "conda") => void;
 }) {
   const t = useText();
+  const [hidden, hide] = useState<string[]>([]);
+  const finding = portFinding(gitSetting(data, "github.com"), data.info);
+  const showGit = finding && !hidden.includes("git");
+  const showNpm =
+    !hidden.includes("npm") &&
+    npmSummary(data.sources, data.npm) === "mirrorProxy";
+  const count = Number(!!showGit) + Number(showNpm);
+  const dismiss = (id: string) => (
+    <button className="plain" onClick={() => hide((items) => [...items, id])}>
+      {t("本次忽略")}
+    </button>
+  );
   const npm = data.evidence.length === 3 ? data.evidence[2] : undefined;
   const source =
     npm?.declared === "official"
@@ -75,8 +89,8 @@ export function Overview({
     const { rows, error } = data[tool];
     if (error || rows.some((r) => !r.editable)) return t("需手动核对");
     return rows.some((r) => r.key !== "noproxy" && r.value)
-      ? t("有代理声明")
-      : t("未见代理声明");
+      ? t("设置了代理")
+      : t("未设置代理");
   };
   const entries = [
     [
@@ -108,12 +122,8 @@ export function Overview({
     <div className="ft-overview">
       <section className="band ft-hero">
         <div>
-          <h2>{t("按开发工具配置代理和软件源")}</h2>
-          <p>
-            {t(
-              "为 GitHub 设置代理，让 GitLab 直连，或检查 npm 的源和代理。每次修改先预览。",
-            )}
-          </p>
+          <h2>{t("下载慢？先看看工具怎么连接")}</h2>
+          <p>{t("只检查本机设置，尚未联网测速。修改前会让你确认。")}</p>
           <div className="ft-hero-actions">
             <button className="primary" onClick={() => nav("guide")}>
               {t("设置 GitHub 代理")}
@@ -129,21 +139,64 @@ export function Overview({
                 onChange={(e) => setPort(e.target.value)}
               />
               <span
-                className={
-                  data.info.online && port === String(data.info.port)
-                    ? "green"
-                    : "muted"
-                }
+                className={verifiedEntry(port, data.info) ? "green" : "muted"}
               >
-                {data.info.online && port === String(data.info.port)
-                  ? t("已监听")
-                  : t("未验证")}
+                {verifiedEntry(port, data.info) ? t("已监听") : t("未验证")}
               </span>
             </div>
           </div>
         </div>
       </section>
 
+      {count > 0 && (
+        <section className="ft-findings ft-box">
+          <h2>{t("有 {count} 处值得核对", { count })}</h2>
+          {showGit && (
+            <div className="ft-line">
+              <div>
+                <b>
+                  {finding.kind === "different"
+                    ? t("GitHub 用的是 {port}，Clash 设置的是 {entry}。", {
+                        port: finding.port,
+                        entry: data.info.port!,
+                      })
+                    : t(
+                        finding.kind === "offline"
+                          ? "GitHub 使用的 {port} 端口暂时连不上。"
+                          : "GitHub 使用 {port}，未找到 Clash 端口。",
+                        { port: finding.port },
+                      )}
+                </b>
+                <p>
+                  {t(
+                    finding.kind === "offline"
+                      ? "先打开代理软件，再点「重新扫描」。"
+                      : "如果你用了另一个代理，可以保持不变。",
+                  )}
+                </p>
+              </div>
+              <div>
+                <button onClick={() => nav("guide")}>
+                  {t("核对 GitHub 设置")}
+                </button>
+                {dismiss("git")}
+              </div>
+            </div>
+          )}
+          {showNpm && (
+            <div className="ft-line">
+              <div>
+                <b>{t("npm 镜像和代理同时开启")}</b>
+                <p>{t("下载可能绕路。先比较同一个源，不急着换源。")}</p>
+              </div>
+              <div>
+                <button onClick={() => nav("sources")}>{t("检查 npm")}</button>
+                {dismiss("npm")}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
       <div className="ft-line ft-heading">
         <h2>{t("常用工具配置")}</h2>
         <button className="plain" onClick={() => nav("sources")}>

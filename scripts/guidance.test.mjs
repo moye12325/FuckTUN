@@ -57,3 +57,27 @@ test("an unsupported scope or ambiguous global rule cannot be described as ordin
   ])
     assert.equal(gitSetting(scan(...rows), "gitlab.com").kind, "unknown");
 });
+import { portFinding, verifiedEntry } from "../src/guidance.ts";
+test("a mismatch is not an outage and only the scanned endpoint has listener evidence", () => {
+  const entry = { port: 7897, online: true };
+  const active = gitSetting(scan(hub(url)), "github.com");
+  assert.equal(portFinding(active, entry), null);
+  assert.deepEqual(portFinding(active, { port: 3128, online: false }), {
+    kind: "different",
+    port: 7897,
+  });
+  assert.deepEqual(portFinding(active, { ...entry, online: false }), {
+    kind: "offline",
+    port: 7897,
+  });
+  assert.deepEqual(portFinding(active, { port: null, online: false }), {
+    kind: "unknown",
+    port: 7897,
+  });
+  for (const kind of ["unknown", "inherited", "direct", "unset"])
+    assert.equal(portFinding({ kind }, entry), null);
+  assert.equal(verifiedEntry("7897", entry), true);
+  for (const v of ["7898", "7897x", "", "-5"])
+    assert.equal(verifiedEntry(v, entry), false);
+  assert.equal(verifiedEntry("7897", { ...entry, online: false }), false);
+});

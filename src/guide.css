@@ -399,7 +399,8 @@ button.ft-reminder {
 .direct-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .direct-controls select { width: auto; max-width: 100%; }
 
-.ft-launch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 12px; }
-.ft-launch .controls { margin: 0; flex-wrap: wrap; }
-.ft-launch select { max-width: 100%; }
-.ft-launch p[role="status"] { flex-basis: 100%; margin: 0; }
+.ft-findings { padding: 16px 22px; margin-top: 16px; }
+.ft-findings h2 { font-size: 15px; color: #efca82; margin: 0 0 10px; }
+.ft-findings .ft-line + .ft-line { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.ft-findings p { margin: 4px 0 0; }
+.ft-findings .ft-line > div:last-child { display: flex; flex-wrap: wrap; gap: 8px; }

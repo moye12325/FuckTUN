@@ -77,3 +77,16 @@ export function receiptStatus(
     ? result
     : "unknown";
 }
+
+type Entry = Snapshot["info"];
+export function verifiedEntry(port: string, entry: Entry) {
+  return entry.online && entry.port !== null && port === String(entry.port);
+}
+// Compare declarations only. Never probe an arbitrary port from a config file.
+export function portFinding(setting: GitSetting, entry: Entry) {
+  if (setting.kind !== "loopback") return null;
+  const port = Number(setting.value.split(":").pop());
+  if (!entry.port) return { kind: "unknown", port } as const;
+  if (entry.port !== port) return { kind: "different", port } as const;
+  return entry.online ? null : ({ kind: "offline", port } as const);
+}

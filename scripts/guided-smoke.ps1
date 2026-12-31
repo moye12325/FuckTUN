@@ -46,11 +46,11 @@ if($GuidedCase -ne 'Standard'){
  if($hash -eq $changed -or ($saved -replace '\s+', ' ').Trim() -cne ($expected -replace '\s+', ' ').Trim()){
   throw 'Expected only the GitHub proxy to be cleared'
  }
- Click '返回首页'; Expect '显式禁用代理' 2
+ Click '返回首页'; Expect '不使用代理' 2
  Click '设置 GitHub 代理'; Click '禁用此站代理'; Expect '与当前规则相同，无需写入。'
  $buttons=@(AllElements|Where-Object {$_.Current.Name -eq '预览修改' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button})
  if($buttons.Count -ne 1 -or $buttons[0].Current.IsEnabled){throw 'Duplicate write not blocked'}
- Click '取消'; Click '重新扫描'; Expect '显式禁用代理' 2
+ Click '取消'; Click '重新扫描'; Expect '不使用代理' 2
  $null=Answer-ExitPrompt 6 # IDYES
  if(!$proc.WaitForExit(6000)){throw 'Confirmation did not exit'}
  if((Get-FileHash -LiteralPath $file).Hash -ne $changed){throw 'Saved bytes changed after rescan or exit'}
@@ -58,8 +58,9 @@ if($GuidedCase -ne 'Standard'){
  return
 }
 
-Expect '按开发工具配置代理和软件源'; Expect '检查六个站点' 0
-Expect '显式禁用代理'; Capture '01-home'
+Expect '下载慢？先看看工具怎么连接'; Expect '检查六个站点' 0
+Expect '不使用代理'; Expect 'GitHub 用的是 40123，Clash 设置的是 7897。'; Capture '01-home'
+Click '本次忽略'; Expect '核对 GitHub 设置' 0
 Click '设置 GitHub 代理'; Click '使用本地代理'; Capture '02-guide';Click '预览修改';Capture '03-preview'; Click '返回调整'
 if((Get-FileHash -LiteralPath $file).Hash -ne $hash){throw 'Preview changed the file'}
 Click '预览修改'; Click '授权以上范围';Click '应用并检查'; Expect '设置已保存'
