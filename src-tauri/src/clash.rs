@@ -14,7 +14,7 @@ struct Runtime {
 }
 #[derive(Serialize, Default)]
 pub struct Info {
-    port: Option<u16>,
+    pub(crate) port: Option<u16>,
     online: bool,
 }
 fn mixed_port(text: &str) -> Option<u16> {

@@ -1006,6 +1006,7 @@ function App() {
             )}
             <div hidden={page !== "bench"}>
               <Bench
+                scan={{ rev: data.rev, port: data.info.port, routes: data.lab_routes }}
                 labMode={labMode}
                 setLabMode={setLabMode}
                 npmSource={

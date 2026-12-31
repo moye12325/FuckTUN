@@ -1073,6 +1073,7 @@ pub struct Scan {
     #[serde(skip)]
     uv: Option<(PathBuf, String)>,
     direct: crate::routes::Book,
+    lab_routes: [&'static str; 3],
     evidence: evidence::Plan,
     sources: Vec<crate::sources::Entry>,
     shells: Vec<crate::shell::ShellEntry>,
@@ -1134,21 +1135,24 @@ impl Scan {
         let cargo = load("cargo");
         let yarn = load("yarn");
         let mut sources = crate::sources::scan(&npm, &pip, &conda, &cargo, &yarn);
+        let info = clash::info();
+        let evidence = evidence::Plan::new(&git, &npm, evidence::layers());
         Self {
+            lab_routes: evidence.lab_routes(info.port),
             uv: crate::sources::uv_snapshot(&mut sources),
             sources,
             shells: crate::shell::scan(),
             direct: crate::routes::Book::read(crate::shell::home().ok().as_deref(), draft),
             installed: crate::session::installed(),
             launchers: crate::session::available(),
-            evidence: evidence::Plan::new(&git, &npm, evidence::layers()),
+            evidence,
             git,
             npm,
             pip,
             conda,
             cargo,
             yarn,
-            info: clash::info(),
+            info,
             env: [
                 "HTTP_PROXY",
                 "HTTPS_PROXY",

@@ -194,6 +194,29 @@ impl Plan {
             npm: npm.ok(),
         }
     }
+    pub(super) fn lab_routes(&self, port: Option<u16>) -> [&'static str; 3] {
+        let entry = port.map(|p| format!("http://127.0.0.1:{p}"));
+        let route = |value: Option<&str>| match value {
+            Some("") => "direct",
+            Some(v) if Some(v) == entry.as_deref() => "proxy",
+            _ => "unknown",
+        };
+        let git = |i: usize| {
+            self.git
+                .as_ref()
+                .map_or("unknown", |v| route(v[i].as_deref().or(v[0].as_deref())))
+        };
+        let npm = self.npm.as_ref().map_or("unknown", |v| {
+            if v[0].is_none() {
+                "unknown"
+            } else if self.rows[2].reason == "excluded" {
+                "direct"
+            } else {
+                route(v[2].as_deref().or(v[1].as_deref()))
+            }
+        });
+        [git(1), git(2), npm]
+    }
     pub fn check(&self) -> [&'static str; 3] {
         let [hub, lab] = self.git.as_ref().map_or(["blocked"; 2], |v| {
             let [a, b, c] = v.each_ref().map(Option::as_deref);

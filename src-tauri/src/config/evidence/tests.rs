@@ -118,3 +118,36 @@ fn one_failed_query_cannot_erase_another_result() {
     assert_eq!(git_outcomes(Ok([None, Some(true)])), ["unknown", "match"]);
     assert_eq!(git_outcomes(Err(())), ["unknown"; 2]);
 }
+#[test]
+fn lab_requires_explicit_routes_matching_the_scanned_entry() {
+    let mut g = src("");
+    g.rows = vec![row("*", A, false), row("gitlab.com", "", true)];
+    let n = src(&format!("registry={MIRROR}\nhttps-proxy={A}"));
+    let p = Plan::new(&g, &n, [false; 2]);
+    assert_eq!(p.lab_routes(Some(7897)), ["proxy", "direct", "proxy"]);
+    for port in [None, Some(7898)] {
+        assert_eq!(p.lab_routes(port), ["unknown", "direct", "unknown"]);
+    }
+    let excluded = src(&format!(
+        "registry={NPM}\nproxy={A}\nnoproxy=registry.npmjs.org"
+    ));
+    assert_eq!(
+        Plan::new(&src(""), &excluded, [false; 2]).lab_routes(None),
+        ["unknown", "unknown", "direct"]
+    );
+    assert_eq!(
+        Plan::new(&g, &n, [true; 2]).lab_routes(Some(7897)),
+        ["unknown"; 3]
+    );
+    g.rows.push(row("other", A, true));
+    for text in [
+        format!("proxy={A}"),
+        format!("registry={NPM}"),
+        format!("registry={NPM}\nproxy={A}\nhttps-proxy={B}"),
+    ] {
+        assert_eq!(
+            Plan::new(&g, &src(&text), [false; 2]).lab_routes(Some(7897)),
+            ["unknown"; 3]
+        );
+    }
+}

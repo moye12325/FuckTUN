@@ -25,6 +25,7 @@ import {
   type Pair,
   type Step,
 } from "./labRun";
+import { baseline, batchKey, type LabScan } from "./labBaseline";
 import "./lab.css";
 
 export type Native = Exclude<Tool, "shell">;
@@ -61,6 +62,7 @@ export function Bench({
   target,
   labMode,
   setLabMode,
+  scan,
   npmSource,
   choose,
   settings,
@@ -73,6 +75,7 @@ export function Bench({
   target: string;
   labMode: LabMode;
   setLabMode: (mode: LabMode) => void;
+  scan: LabScan;
   npmSource?: string | null;
   choose: (s: string) => void;
   settings: (tool: Native) => void;
@@ -105,7 +108,7 @@ export function Bench({
     })),
   );
   const plan = labPlan(cases, rounds);
-  const key = cases.map((c) => c.key).join("|");
+  const key = batchKey(scan.rev, cases);
   // One last batch per task combination, never join old and new repositories.
   const slot = cases.map((c) => c.id).join("|") + (npm ? labMode : "");
   const batch = runs[slot]?.key === key ? runs[slot] : undefined;
@@ -411,6 +414,7 @@ export function Bench({
         </section>
       )}
       {cases.map(({ id, tool, name, detail, key, registry }, index) => {
+        const base = baseline({ id, registry }, scan, port, npmSource);
         const pair = results[key];
         const a = series[index * 2],
           b = series[index * 2 + 1];
@@ -435,6 +439,14 @@ export function Bench({
                 <b className="labVerdict">{active ? t("测试中") : verdict}</b>
               )}
             </h2>
+            {(tool === "git" || tool === "npm") && (
+              <small className="labBaseline">
+                {base === "proxy" ? t("用户配置：代理 · 候选：直连")
+                  : base === "direct" ? t("用户配置：直连 · 候选：代理")
+                  : t("无法匹配用户配置，仅对照参数。")}
+                {base && t(" 依据上次扫描，不含项目或命令行覆盖。")}
+              </small>
+            )}
             {!pair && (
               <div className="labPaths">
                 <span>{t("直连参数")}</span>

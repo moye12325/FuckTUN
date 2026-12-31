@@ -167,6 +167,10 @@ export const english = {
   "仅展示扫描结果，不代表实际网络路径。":
     "Scanned settings only, not the actual route.",
   检查项目覆盖: "Check project overrides",
+  "用户配置：代理 · 候选：直连": "User file: proxy · Alternative: direct",
+  "用户配置：直连 · 候选：代理": "User file: direct · Alternative: proxy",
+  "无法匹配用户配置，仅对照参数。": "No matching user configuration. Comparing parameters only.",
+  " 依据上次扫描，不含项目或命令行覆盖。": " Last scan only; excludes project and CLI overrides.",
   隔离复核一致: "Isolated check matched",
   等待手动复核: "Awaiting manual check",
   复核受阻: "Check blocked",

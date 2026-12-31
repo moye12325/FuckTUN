@@ -40,6 +40,7 @@ export type ProbeRow = {
   proxy: ProbeOutcome | null;
 };
 export type Snapshot = Record<Exclude<Tool, "shell">, Source> & {
+  lab_routes: import("./labBaseline").LabScan["routes"];
   evidence: EvidenceRow[];
   shells: ShellEntry[];
   launchers: string[];
