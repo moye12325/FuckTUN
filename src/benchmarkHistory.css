@@ -88,3 +88,24 @@
     margin-inline-start: 0;
   }
 }
+.benchHistory .bhTrend {
+  display: flex;
+  height: 44px;
+  align-items: flex-end;
+  gap: 2px;
+  margin-top: 8px;
+  background: #121716;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+.bhTrend > span {
+  background: var(--lime);
+  flex: 1;
+  max-width: 26px;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+}
+.bhTrend > span[data-gap="true"] {
+  background: var(--muted);
+  align-self: center;
+}

@@ -100,7 +100,8 @@ export function projectBatch(
     )
       return null;
     const { success, ms } = stats;
-    if ((code >= 20 && code < 28 && success !== 0) || !integer(success, 0, 3)) return null;
+    if ((code >= 20 && code < 28 && success !== 0) || !integer(success, 0, 3))
+      return null;
     if (success === 3) {
       if (!integer(ms, 1, 120_000)) return null;
       batch.push([code, mode, success, Math.ceil(ms / 1000)]);
@@ -153,19 +154,58 @@ export function decode(raw: string): StoredHistory | null {
   }
 }
 
-export function groupHistory(records: readonly HistoryRow[]) {
+function historyLabel(
+  env: number,
+  preset: number,
+  path: number,
+  english: boolean,
+) {
+  const runner =
+    preset >= 4 && preset <= 11
+      ? "10.9.8"
+      : preset >= 12 && preset <= 19
+        ? "10.9.9"
+        : null;
+  const name = PRESETS[preset][1];
+  if (english) {
+    const task = name
+      .replace("冷安装", "Cold install")
+      .replace("模拟升级", "Upgrade simulation")
+      .replace("官方源", "Official")
+      .replace("镜像", "Mirror")
+      .replace("索引", "Index");
+    return [
+      ["Unlabeled", "Home", "Work", "Mobile"][env],
+      task,
+      runner ? `npm ${runner}` : "Version unknown",
+      path ? "Proxy" : "Direct",
+    ].join(" · ");
+  }
+  return [
+    ENVIRONMENTS[env],
+    name,
+    runner ? `限 npm ${runner}` : "工具版本未知",
+    PATHS[path],
+  ].join(" · ");
+}
+
+export function groupHistory(
+  records: readonly HistoryRow[],
+  filter: number | null = null,
+  english = false,
+) {
   const groups = new Map<
     string,
     { label: string; records: HistoryRow[]; scale: number }
   >();
   for (const row of records) {
     const [, env, preset, path, , seconds] = row;
+    if (filter !== null && filter !== env) continue;
     const key = `${env}:${preset}:${path}`;
     let group = groups.get(key);
     if (!group) {
-      const version = preset >= 4 && preset <= 11 ? "限 npm 10.9.8" : preset >= 12 && preset <= 19 ? "限 npm 10.9.9" : "工具版本未知";
       group = {
-        label: `${ENVIRONMENTS[env]} · ${PRESETS[preset][1]} · ${version} · ${PATHS[path]}`,
+        label: historyLabel(env, preset, path, english),
         records: [],
         scale: 1,
       };
@@ -174,15 +214,19 @@ export function groupHistory(records: readonly HistoryRow[]) {
     group.records.push(row);
     group.scale = Math.max(group.scale, seconds ?? 0);
   }
-  // Preserve insertion order, not performance order. Null has no bar, not a zero-length bar.
-  return Array.from(groups.values(), ({ label, records, scale }) => ({
-    label,
-    scale,
-    points: records.map(([hour, , , , success, seconds]) => ({
+  // Ledger is newest first; plot in chronological order with gaps for failures.
+  return Array.from(groups.values(), ({ label, records, scale }) => {
+    const points = records.map(([hour, , , , success, seconds]) => ({
       iso: new Date(hour * HOUR).toISOString(),
-      count: `${success}/3 成功`,
-      duration: seconds === null ? "不计时" : `≤ ${seconds} 秒`,
+      count: `${success}/3 ${english ? "OK" : "成功"}`,
+      duration:
+        seconds === null
+          ? english
+            ? "Not timed"
+            : "不计时"
+          : `≤ ${seconds} ${english ? "s" : "秒"}`,
       percent: seconds === null ? null : (seconds / scale) * 100,
-    })),
-  }));
+    }));
+    return { label, scale, points, trend: [...points].reverse() };
+  });
 }

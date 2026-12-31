@@ -1,4 +1,4 @@
-import { useText } from "./Language";
+import { useLanguage, useText } from "./Language";
 import { useId, useState, useSyncExternalStore } from "react";
 import { ENVIRONMENTS, groupHistory } from "./history.ts";
 import type { HistoryStore } from "./historyStore.ts";
@@ -18,7 +18,8 @@ export function BenchmarkHistory({ store }: { store: HistoryStore }) {
   const ready = status === "ready";
   const clock = status === "clock";
   const corrupt = status === "corrupt";
-  const groups = groupHistory(records);
+  const [filter, setFilter] = useState<number | null>(null);
+  const groups = groupHistory(records, filter, useLanguage() === "en");
 
   async function change(action: Promise<boolean>) {
     setPending(true);
@@ -110,12 +111,38 @@ export function BenchmarkHistory({ store }: { store: HistoryStore }) {
             !(ready || clock || corrupt) ||
             (!corrupt && !enabled && !records.length && !environment)
           }
-          onClick={() => void change(store.clear())}
+          onClick={() => {
+            setFilter(null);
+            void change(store.clear());
+          }}
         >
           {t("清空全部历史")}
         </button>
       </div>
-      {ready && !groups.length && enabled && (
+      {records.length > 0 && (
+        <div className="bhControls">
+          <label>
+            {t("查看环境趋势")}
+            <select
+              value={filter ?? "all"}
+              onChange={(e) =>
+                setFilter(
+                  e.target.value === "all" ? null : Number(e.target.value),
+                )
+              }
+            >
+              <option value="all">{t("所有环境")}</option>
+              {ENVIRONMENTS.map((name, i) => (
+                <option key={i} value={i}>
+                  {t(name)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!groups.length && <small>{t("这个环境暂无记录。")}</small>}
+        </div>
+      )}
+      {ready && !records.length && enabled && (
         <p>
           {t(
             "暂无记录。请完成三轮测速；单轮、取消或产物证据不一致的批次不保存。",
@@ -129,13 +156,30 @@ export function BenchmarkHistory({ store }: { store: HistoryStore }) {
               "最新在前，时间按 UTC 小时显示。三轮全成功才显示中位耗时，向上取整到秒。条形仅在组内按比例绘制，不跨组排名。同组不同批次的产物、版本或大小也可能不同，耗时差异不代表网络变化。路径仅指测速参数，不证明实际首跳或 Clash 出站。",
             )}
           </p>
-          {groups.map(({ label, points }, index) => (
+          <p>
+            {t(
+              "趋势从左到右按记录顺序排列，越高越慢，短横线表示未计时。筛选不改变新记录的环境。",
+            )}
+          </p>
+          {groups.map(({ label, points, trend }, index) => (
             <details key={label} open={index === 0}>
               <summary>
                 {label}{" "}
                 <small>
                   · {points.length} {t("条")}
                 </small>
+                <span className="bhTrend" aria-hidden="true">
+                  {trend.map(({ percent, iso, count, duration }, i) => (
+                    <span
+                      key={i}
+                      title={`${iso.slice(0, 13)} UTC · ${count} · ${duration}`}
+                      data-gap={percent === null}
+                      style={
+                        percent === null ? undefined : { height: `${percent}%` }
+                      }
+                    />
+                  ))}
+                </span>
               </summary>
               <ol>
                 {points.map(({ iso, count, duration, percent }, i) => (
