@@ -30,13 +30,6 @@ export function publicRouteRequest(
   );
 }
 
-export const DIRECT_PRESETS = {
-  gitlab: "gitlab.com",
-  gitee: "gitee.com",
-  npmmirror: "registry.npmmirror.com",
-  tuna: "mirrors.tuna.tsinghua.edu.cn",
-} as const;
-
 export const PROBE_TARGETS = [
   "github",
   "gitlab",
@@ -45,15 +38,6 @@ export const PROBE_TARGETS = [
   "pypi",
   "tuna",
 ] as const;
-
-export function shellPayload(port: string, ids: readonly string[]): string | null {
-  const trimmed = port.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const num = Number(trimmed);
-  if (num < 1 || num > 65535) return null;
-  if (new Set(ids).size !== ids.length || ids.some((id) => !Object.hasOwn(DIRECT_PRESETS, id))) return null;
-  return ids.length ? `${num}|${ids.join(",")}` : String(num);
-}
 
 // A changed React key drops both rendered rows and pending state updates.
 export function probeKey(revision: number, port: string) {

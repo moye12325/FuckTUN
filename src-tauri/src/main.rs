@@ -266,8 +266,7 @@ fn main() {
             lab_ticket,
             benchmark,
             quick_probe,
-            cancel,
-            session::terminal
+            cancel
         ])
         .run(tauri::generate_context!())
         .expect("FuckTUN startup");

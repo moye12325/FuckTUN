@@ -299,7 +299,8 @@ export const english = {
   代理规则: "Proxy rules",
   软件源中心: "Source hub",
   网络实验室: "Network lab",
-  临时终端: "Temp terminal",
+  工具清单: "Tool inventory",
+  "只检查是否能找到命令，不启动程序，也不改变终端的代理。": "Checks for commands without running them or changing terminal proxies.",
   配置检查: "Config checks",
   变更记录: "Change history",
   "未设置 · 继承": "Not set · Inherit",
@@ -378,8 +379,8 @@ export const english = {
   "当前订阅 · 前置规则": "Active profile · Prepended rules",
   本地代理入口: "Local proxy",
   未知: "Unknown",
-  "用于新规则、临时终端和测速，不修改 Windows 系统代理。":
-    "Used for new rules, terminal sessions and benchmarks. Does not change the Windows system proxy.",
+  "用于新规则和测速，不修改 Windows 系统代理。":
+    "Used for new rules and benchmarks. Does not change the Windows system proxy.",
   本地代理端口: "Local proxy port",
   端口: "Port",
   已监听: "Listening",
@@ -407,7 +408,6 @@ export const english = {
     "Reload and verify in the client after saving. Saving does not prove a match.",
   "已配置 pip 子命令代理。修改 global.proxy 不会替换 install 或 download 的专项设置。":
     "pip has command-specific proxies. Changing global.proxy will not replace install or download settings.",
-  "只给这次构建使用代理？": "Use a proxy just for this build?",
   "直连和代理，哪条更快？": "Which is faster: direct or proxy?",
   "GitHub / GitLab 浅克隆对照": "Compare shallow clones from GitHub and GitLab",
   "隔离安装 Claude Code、Codex 或 Gemini CLI":
@@ -415,10 +415,6 @@ export const english = {
   "对比 NumPy wheel 下载耗时": "Compare NumPy wheel download times",
   "对比官方 win-64 索引下载耗时":
     "Compare official win-64 index download times",
-  "打开临时终端，不改 Cargo 配置":
-    "Open a temporary terminal without changing Cargo settings",
-  "打开临时终端，不改 Yarn 配置":
-    "Open a temporary terminal without changing Yarn settings",
   配置来源: "Configuration sources",
   "只读检查当前进程与用户级文件。未扫描项目、系统级 Git、命令行参数或 SSH。":
     "Read-only check of this process and user files. Projects, system Git settings, command-line arguments and SSH are not scanned.",

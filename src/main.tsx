@@ -104,7 +104,7 @@ const pages = [
   ["sources", "软件源中心", Database],
   ["project", "项目诊断", FolderSearch],
   ["bench", "网络实验室", Gauge],
-  ["session", "临时终端", SquareTerminal],
+  ["inventory", "工具清单", SquareTerminal],
   ["audit", "配置检查", ShieldCheck],
   ["history", "变更记录", History],
 ] as const;
@@ -114,7 +114,7 @@ const sections = [
   ["首页", House, ["home", "guide"]],
   ["开发工具", Blocks, ["rules", "sources"]],
   ["变更记录", History, ["history"]],
-  ["高级工具", Settings, ["project", "audit", "bench", "session"]],
+  ["高级工具", Settings, ["project", "audit", "bench", "inventory"]],
 ] as const satisfies readonly (readonly [
   Message,
   typeof House,
@@ -781,7 +781,7 @@ function App() {
                     </h2>
                     <p>
                       {t(
-                        "用于新规则、临时终端和测速，不修改 Windows 系统代理。",
+                        "用于新规则和测速，不修改 Windows 系统代理。",
                       )}
                     </p>
                   </div>
@@ -932,7 +932,7 @@ function App() {
                       )}
                     </div>
                   )}
-                {page === "rules" && (
+                {page === "rules" && tool !== "cargo" && tool !== "yarn" && (
                   <button
                     className="next"
                     onClick={() => {
@@ -943,23 +943,15 @@ function App() {
                             npm: "claude",
                             pip: "pip",
                             conda: "conda",
-                            cargo: "all",
-                            yarn: "all",
                           }[tool],
                         );
-                      nav(
-                        tool === "cargo" || tool === "yarn"
-                          ? "session"
-                          : "bench",
-                      );
+                      nav("bench");
                     }}
                   >
                     <Gauge />
                     <div>
                       <b>
-                        {tool === "cargo" || tool === "yarn"
-                          ? t("只给这次构建使用代理？")
-                          : t("对比同一任务的耗时与成功次数")}
+                        {t("对比同一任务的耗时与成功次数")}
                       </b>
                       <p>
                         {
@@ -968,8 +960,6 @@ function App() {
                             npm: t("隔离安装 Claude Code、Codex 或 Gemini CLI"),
                             pip: t("对比 NumPy wheel 下载耗时"),
                             conda: t("对比官方 win-64 索引下载耗时"),
-                            cargo: t("打开临时终端，不改 Cargo 配置"),
-                            yarn: t("打开临时终端，不改 Yarn 配置"),
                           }[tool]
                         }
                       </p>
@@ -995,14 +985,8 @@ function App() {
                 }}
               />
             )}
-            {page === "session" && (
-              <Terminal
-                testing={testing}
-                launchers={data.launchers}
-                installed={data.installed}
-                port={port}
-                setPort={changePort}
-              />
+            {page === "inventory" && (
+              <Terminal installed={data.installed} />
             )}
             <div hidden={page !== "bench"}>
               <Bench

@@ -1,4 +1,120 @@
-use super::*;
+// Test-only model: exercise the inherited environment seen by doctor.
+use crate::{sources::guarded, Result};
+use std::{env, fs::File, path::PathBuf, process::Command};
+// Do not modify std::env. Validation finishes before setting any child overrides.
+fn configure(
+    c: &mut Command,
+    whole_window: bool,
+    request: &str,
+    replace: bool,
+    inherited: impl Fn(&str) -> Option<OsString>,
+) -> Result<()> {
+    if !whole_window {
+        return Err("scope".into());
+    }
+    const KEYS: [&str; 3] = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"];
+    let cfg = crate::shell::parse_shell_value(request)?;
+    let proxy = OsString::from(format!("http://127.0.0.1:{}", cfg.port));
+    let hosts: Vec<_> = cfg.no_proxy.iter().map(String::as_str).collect();
+    let additions = crate::shell::normalize_no_proxy(&hosts)?;
+    let mut list = inherited("NO_PROXY")
+        .unwrap_or_default()
+        .into_string()
+        .map_err(|_| "protected")?;
+    if !replace
+        && (KEYS
+            .iter()
+            .any(|key| inherited(key).is_some_and(|old| old != proxy))
+            || list.split(',').any(|v| v.trim() == "*"))
+    {
+        return Err("conflict".into());
+    }
+    for host in additions.split(',') {
+        if !list
+            .split(',')
+            .any(|entry| entry.trim().eq_ignore_ascii_case(host))
+        {
+            if !list.is_empty() && !list.ends_with(',') {
+                list.push(',');
+            }
+            list.push_str(host);
+        }
+    }
+    if list.encode_utf16().count() > 32757 {
+        return Err("protected".into());
+    }
+    for k in KEYS {
+        c.env(k, &proxy);
+    }
+    c.env("NO_PROXY", list);
+    Ok(())
+}
+
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Target {
+    Powershell,
+    Pwsh,
+    Cmd,
+    Gitbash,
+}
+
+struct Launch {
+    exe: PathBuf,
+    args: &'static [&'static str],
+    _locks: Vec<File>,
+}
+impl Launch {
+    fn command(&self) -> Command {
+        let mut c = Command::new(&self.exe);
+        c.args(self.args);
+        c
+    }
+}
+fn pin_file(path: &std::path::Path, locks: &mut Vec<File>) -> Option<()> {
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    locks.extend(guarded::pin(path.parent()?).ok()??);
+    let file = File::options()
+        .read(true)
+        .share_mode(1)
+        .custom_flags(0x0020_0000)
+        .open(path)
+        .ok()?;
+    let meta = file.metadata().ok()?;
+    if !meta.is_file() || meta.file_attributes() & 0x400 != 0 {
+        return None;
+    }
+    locks.push(file);
+    Some(())
+}
+impl Target {
+    // Never resolve an arbitrary PATH entry, wrapper or shell command supplied by the UI.
+    fn resolve(self) -> Option<Launch> {
+        let base = |key: &str| env::var_os(key).map(PathBuf::from);
+        let pf = || base("ProgramFiles");
+        let win = || base("SystemRoot");
+        let (exe, args): (PathBuf, &'static [&'static str]) = match self {
+            Self::Powershell => (
+                win()?.join(r"System32\WindowsPowerShell\v1.0\powershell.exe"),
+                &["-NoLogo", "-NoProfile"],
+            ),
+            Self::Pwsh => (
+                pf()?.join("PowerShell/7/pwsh.exe"),
+                &["-NoLogo", "-NoProfile"],
+            ),
+            Self::Cmd => (win()?.join(r"System32\cmd.exe"), &["/d"]),
+            Self::Gitbash => (pf()?.join("Git/bin/bash.exe"), &["--noprofile", "--norc"]),
+        };
+        let mut locks = Vec::new();
+        pin_file(&exe, &mut locks)?;
+        Some(Launch {
+            exe,
+            args,
+            _locks: locks,
+        })
+    }
+}
+
 use std::{ffi::OsString, os::windows::process::CommandExt};
 
 #[test]

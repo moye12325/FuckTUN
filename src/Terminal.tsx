@@ -1,8 +1,4 @@
-import { SessionLauncher } from "./SessionLauncher";
 import { useText } from "./Language";
-import { useState } from "react";
-import { DirectPresets } from "./DirectPresets";
-import { SquareTerminal } from "lucide-react";
 const groups = [
   [
     "Python",
@@ -34,92 +30,39 @@ const groups = [
   ],
   ["命令行与 AI", "git", "gh", "curl", "wget", "claude", "codex", "gemini"],
 ] as const;
-export function Terminal({
-  testing,
-  installed,
-  launchers,
-  port,
-  setPort,
-}: {
-  testing: boolean;
-  installed: string[];
-  launchers: string[];
-  port: string;
-  setPort: (value: string) => void;
-}) {
+export function Terminal({ installed }: { installed: string[] }) {
   const t = useText();
-  const [presets, select] = useState<string[]>([]);
   return (
-    <>
-      <div className="band">
-        <div>
-          <h2>
-            <SquareTerminal />
-            {t("启动开发环境")}
-          </h2>
-          <p>{t("只影响新窗口及其子进程，不写 Windows 环境变量。")}</p>
-        </div>
-        <div className="address">
-          <span>127.0.0.1 :</span>
-          <input
-            aria-label={t("临时代理端口")}
-            disabled={testing}
-            maxLength={5}
-            value={port}
-            onChange={(e) => setPort(e.target.value)}
-          />
-        </div>
-      </div>
-      <section>
-        <h2>{t("本次会话")}</h2>
-        <p>
-          {t(
-            "设置 HTTP_PROXY、HTTPS_PROXY、ALL_PROXY。所选例外仅追加到新窗口的 NO_PROXY。",
-          )}
-        </p>
-        <DirectPresets selected={presets} onChange={select} />
-        <SessionLauncher port={port} presets={presets} launchers={launchers} busy={testing} />
+    <section className="inventory">
+      <h2>
+        {t("开发工具")}{" "}
         <small>
-          {t(
-            "例如 uv sync、go mod download。原生配置可能优先；已运行的 IDE、容器、后台服务不受影响。关闭窗口前请结束子进程。",
-          )}
+          {t("PATH 中发现 {count} 个", { count: installed.length })}
         </small>
-      </section>
-      <section className="inventory">
-        <h2>
-          {t("开发工具")}{" "}
-          <small>
-            {t("PATH 中发现 {count} 个", { count: installed.length })}
-          </small>
-        </h2>
-        <p>
-          {t(
-            "亮色仅表示找到了命令，不代表工具支持代理变量或已通过测速。其他读取环境变量的命令也可以在新窗口中使用。",
-          )}
-        </p>
-        {groups.map(([label, ...items]) => (
-          <article key={label}>
-            <b>
-              {label === "Python" || label === "JavaScript" ? label : t(label)}
-            </b>
-            <div>
-              {items.map((command) => (
-                <span
-                  title={
-                    installed.includes(command)
-                      ? t("在 PATH 中")
-                      : t("未在 PATH 中找到")
-                  }
-                  className={installed.includes(command) ? "found" : ""}
-                  key={command}
-                >
-                  {command}
-                </span>
-              ))}
-            </div>
-          </article>
-        ))}
-      </section>
-    </>
+      </h2>
+      <p>{t("只检查是否能找到命令，不启动程序，也不改变终端的代理。")}</p>
+      {groups.map(([label, ...items]) => (
+        <article key={label}>
+          <b>
+            {label === "Python" || label === "JavaScript" ? label : t(label)}
+          </b>
+          <div>
+            {items.map((command) => (
+              <span
+                title={
+                  installed.includes(command)
+                    ? t("在 PATH 中")
+                    : t("未在 PATH 中找到")
+                }
+                className={installed.includes(command) ? "found" : ""}
+                key={command}
+              >
+                {command}
+              </span>
+            ))}
+          </div>
+        </article>
+      ))}
+    </section>
   );
 }

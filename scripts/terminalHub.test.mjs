@@ -1,24 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatOutcome, probeKey, shellPayload } from "../src/terminalHub.ts";
-
-test("shellPayload only sends the port and explicit public preset IDs", () => {
-  for (const port of ["0", "70000", "abc", "7897|gitlab"])
-    assert.equal(shellPayload(port, []), null);
-  assert.equal(shellPayload(" 7897 ", []), "7897");
-  assert.equal(
-    shellPayload("7897", ["gitlab", "npmmirror"]),
-    "7897|gitlab,npmmirror",
-  );
-  for (const id of [
-    "private.invalid",
-    "gitlab.com",
-    "toString",
-    "gitlab,gitee",
-    "*",
-  ])
-    assert.equal(shellPayload("7897", [id]), null);
-});
+import { formatOutcome, probeKey } from "../src/terminalHub.ts";
 
 test("single HEAD reports observations including non-2xx, not speed verdicts", async () => {
   const hub = await import("../src/terminalHub.ts");

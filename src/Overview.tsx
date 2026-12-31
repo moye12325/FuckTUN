@@ -60,7 +60,7 @@ export function Overview({
   port: string;
   setPort: (value: string) => void;
   onManageShell: (shell: ShellEntry, value: string | null) => void;
-  nav: (page: "guide" | "sources" | "project" | "session" | "rules") => void;
+  nav: (page: "guide" | "sources" | "project" | "rules") => void;
   settings: (tool: "git" | "npm" | "pip" | "conda") => void;
 }) {
   const t = useText();

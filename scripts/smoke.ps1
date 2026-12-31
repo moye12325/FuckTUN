@@ -376,8 +376,8 @@ $img.Dispose()
  if($labels -notcontains '2 个工具' -or $labels -match 'ftprivate'){throw 'Private .NET review or redaction'}
  Click '变更记录';Click '撤销';Click '确认撤销'
  if(Test-Path "$fixture/.npmrc"){throw 'npm proxy undo'}
- Click '高级工具';Click '临时终端'
- if(!(AllElements|Where-Object {$_.Current.Name -eq '打开代理终端'})){throw 'Terminal'}
+ Click '高级工具';Click '工具清单'
+ Expect '打开代理终端' 0
  $labels=AllElements | ForEach-Object {$_.Current.Name}
  foreach($label in @('pdm','mamba','micromamba','mvn','gradle')){if($labels -cnotcontains $label){throw "Missing terminal tool: $label"}}
  Click '网络实验室'; Click 'Claude Code'

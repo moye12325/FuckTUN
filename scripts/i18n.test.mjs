@@ -37,7 +37,7 @@ test("both languages cover navigation, Git preview, approval and undo distinctly
     "代理规则",
     "软件源中心",
     "网络实验室",
-    "临时终端",
+    "工具清单",
     "本地代理入口",
     "配置检查",
     "变更记录",

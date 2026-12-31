@@ -43,7 +43,6 @@ export type Snapshot = Record<Exclude<Tool, "shell">, Source> & {
   lab_routes: import("./labBaseline").LabScan["routes"];
   evidence: EvidenceRow[];
   shells: ShellEntry[];
-  launchers: string[];
   direct: DirectBook;
   sources: {
     tool:
@@ -112,7 +111,6 @@ export const api = {
     return request ? invoke<Preview>("preview", { request }) : Promise.reject("原配置受保护或规则重叠");
   },
   chooseProject: () => invoke<ProjectReport | null>("choose_project"),
-  terminal: (params: import("./sessionLaunch").SessionRequest & { wholeWindow: true }) => invoke<boolean>("terminal", { ...params }),
   scan: () => invoke<Snapshot>("scan"),
   preview: (tool: Tool | "uv", key: string, value: string | null, rev: number) =>
     publicRouteRequest(tool, key, value)
