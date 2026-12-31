@@ -7,7 +7,12 @@ import {
   Undo2,
 } from "lucide-react";
 import { validPort, type Snapshot } from "./api";
-import { gitSetting, receiptStatus, type Receipt } from "./guidance";
+import {
+  gitSetting,
+  receiptNext,
+  receiptStatus,
+  type Receipt,
+} from "./guidance";
 import { evidencePanel } from "./evidence";
 import { describe, Target } from "./Overview";
 import { useText } from "./Language";
@@ -58,6 +63,7 @@ export function GuidedGit({
   const blocked = current.kind === "unknown" || !git.replay;
   if (receipt) {
     const status = receiptStatus(receipt, check, data.rev);
+    const next = receiptNext(receipt, status, data.info);
     const labels = {
       match: "隔离复核一致",
       idle: "等待手动复核",
@@ -71,7 +77,7 @@ export function GuidedGit({
         <div className="band">
           <div>
             <h2>
-              {receipt.saved ? (
+              {receipt.saved && status !== "stale" ? (
                 <>
                   <CircleCheck />
                   {t("设置已保存")}
@@ -91,12 +97,20 @@ export function GuidedGit({
         </div>
         <section className="ft-list ft-report" aria-live="polite">
           <div>
-            <b>{t("用户文件")}</b>
-            <span>
-              {receipt.saved
-                ? t("写入与重新扫描一致")
-                : t("请检查外部修改，勿重复写入。")}
-            </span>
+            <b>{t("下一步")}</b>
+            <div>
+              <strong className={next === "retry" ? "" : "warn"}>
+                {next === "retry"
+                  ? t("回到原来的终端或 Agent，重试刚才的 Git 命令。")
+                  : next === "port"
+                    ? t("先核对 Clash 的端口，并确认代理已启动。")
+                    : t("先检查设置是否被覆盖，不要重复写入。")}
+              </strong>
+              <p>{t("这里只检查设置，未测试连接或下载速度。")}</p>
+            </div>
+            {next !== "retry" && git.replay && receipt.saved && (
+              <button onClick={() => nav("audit")}>{t("配置检查")}</button>
+            )}
           </div>
           <div>
             <b>Git HTTPS</b>
@@ -143,23 +157,13 @@ export function GuidedGit({
             )}
           </div>
           <div>
-            <b>{t("项目覆盖")}</b>
-            <span>{t("未选择项目，无法判断")}</span>
+            <b>{t("实际路径未确认")}</b>
+            <span>
+              {t(
+                "项目设置可能不同。要确认是否使用代理，请查看 Clash 连接记录。",
+              )}
+            </span>
             <button onClick={() => nav("project")}>{t("检查项目覆盖")}</button>
-          </div>
-          <div>
-            <b>{t("连接测试")}</b>
-            <span>{t("此处未联网，需手动测速")}</span>
-            <button disabled={busy} onClick={() => nav("bench")}>
-              {t("前往 GitHub 测速")}
-            </button>
-          </div>
-          <div>
-            <b>{t("实际路径")}</b>
-            <div>
-              <span>{t("实际路径未确认")}</span>
-              <p>{t("测速成功也不能证明出站路径。请核对 Clash 连接记录。")}</p>
-            </div>
           </div>
         </section>
         <div className="ft-line ft-foot">

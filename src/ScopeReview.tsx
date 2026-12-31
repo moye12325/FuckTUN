@@ -50,10 +50,13 @@ export function ScopeReview({
         <p>{t("项目、环境或命令参数可能覆盖用户配置。")}</p>
       )}
       {!!detected.length && (
-        <p>
-          {t("PATH 中的候选读者：")}
-          {detected.join(", ")}
-        </p>
+        <details>
+          <summary>{t("查看可能读取设置的工具")}</summary>
+          <p>
+            {t("PATH 中的候选读者：")}
+            {detected.join(", ")}
+          </p>
+        </details>
       )}
       {!!overrides.length && (
         <p className="warn">

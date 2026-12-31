@@ -81,3 +81,27 @@ test("a mismatch is not an outage and only the scanned endpoint has listener evi
     assert.equal(verifiedEntry(v, entry), false);
   assert.equal(verifiedEntry("7897", { ...entry, online: false }), false);
 });
+import { receiptNext } from "../src/guidance.ts";
+test("retry only on saved, current settings and a matching listener or explicit bypass", () => {
+  const info = { online: true, port: 7897 };
+  const receipt = receiptFor(scan(hub(url)), true, url);
+  for (const s of ["unknown", "blocked", "mismatch", "stale"])
+    assert.equal(receiptNext(receipt, s, info), "review");
+  assert.equal(
+    receiptNext({ ...receipt, saved: false }, "idle", info),
+    "review",
+  );
+  assert.equal(receiptNext(receipt, "idle", info), "retry");
+  assert.equal(
+    receiptNext(receipt, "match", { ...info, online: false }),
+    "port",
+  );
+  assert.equal(receiptNext(receipt, "match", { ...info, port: 7898 }), "port");
+  assert.equal(
+    receiptNext({ ...receipt, expected: "" }, "idle", {
+      online: false,
+      port: null,
+    }),
+    "retry",
+  );
+});

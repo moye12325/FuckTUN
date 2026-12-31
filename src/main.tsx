@@ -298,9 +298,13 @@ function Editor({
           )}
           <code>{diff.file}</code>
           <pre className="diff">
-            − {text(t, diff.from, tool)}
+            {t("修改前：")}
+            {text(t, diff.from, tool)}
             <br />
-            <strong>+ {text(t, diff.to, tool)}</strong>
+            <strong>
+              {t("修改后：")}
+              {text(t, diff.to, tool)}
+            </strong>
           </pre>
           {value?.startsWith("http://127.0.0.1:") &&
             !verifiedEntry(

@@ -90,3 +90,17 @@ export function portFinding(setting: GitSetting, entry: Entry) {
   if (entry.port !== port) return { kind: "different", port } as const;
   return entry.online ? null : ({ kind: "offline", port } as const);
 }
+export function receiptNext(
+  receipt: Receipt,
+  status: ReturnType<typeof receiptStatus>,
+  entry: Entry,
+) {
+  if (!receipt.saved || (status !== "idle" && status !== "match"))
+    return "review";
+  if (
+    receipt.expected &&
+    !verifiedEntry(receipt.expected.split(":").pop() ?? "", entry)
+  )
+    return "port";
+  return "retry";
+}

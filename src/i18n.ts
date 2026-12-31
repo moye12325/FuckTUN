@@ -1,4 +1,12 @@
 export const english = {
+  "修改前：": "Before: ",
+  "修改后：": "After: ",
+  "回到原来的终端或 Agent，重试刚才的 Git 命令。": "Retry the Git command in the original terminal or agent.",
+  "先核对 Clash 的端口，并确认代理已启动。": "Check the Clash port and make sure the proxy is running first.",
+  "先检查设置是否被覆盖，不要重复写入。": "Check for overrides first. Do not write again.",
+  "这里只检查设置，未测试连接或下载速度。": "Settings only. Connectivity and download speed have not been tested.",
+  "项目设置可能不同。要确认是否使用代理，请查看 Clash 连接记录。": "Projects may override these settings. Check Clash connections to verify proxy use.",
+  "查看可能读取设置的工具": "Show tools that may read these settings",
   "查看撤销与恢复": "Undo and recovery",
   "退出前可撤销。可在「变更记录」查看恢复选项。": "Undo before exit. See Change history for recovery options.",
   "将修改原文件。退出前可撤销，不自动保存恢复点。": "This changes the file. Undo before exit. No automatic recovery points.",
