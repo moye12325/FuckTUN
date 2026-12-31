@@ -60,7 +60,7 @@ pub(super) fn run(
     if !cfg!(all(windows, target_arch = "x86_64")) {
         return Err("准备阶段：仅支持 Windows x64 升级实验".into());
     }
-    let mut stage = |version: &str| -> Result<(u64, String)> {
+    let mut stage = |version: &str| -> Result<(u64, String, bool)> {
         check_cancel()?;
         if version == OLD {
             npm.init()?;
@@ -77,16 +77,16 @@ pub(super) fn run(
         }
         let identity = check_tree(&npm.path, version)?;
         check_cancel()?;
-        Ok((ms, identity))
+        Ok((ms, identity, npm.peer(&cache, port)))
     };
-    let (setup_ms, start) = stage(OLD).map_err(|e| format!("准备阶段：{e}"))?;
-    let (ms, commit) = stage(NEW).map_err(|e| format!("升级阶段：{e}"))?;
+    let (setup_ms, start, setup_peer) = stage(OLD).map_err(|e| format!("准备阶段：{e}"))?;
+    let (ms, commit, upgrade_peer) = stage(NEW).map_err(|e| format!("升级阶段：{e}"))?;
     Ok(Sample {
         npm: Some(npm.version),
         ms,
         bytes: 0,
         port,
-        verified: false,
+        verified: setup_peer && upgrade_peer,
         commit,
         start: Some(start),
         setup_ms: Some(setup_ms),

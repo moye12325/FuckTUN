@@ -187,3 +187,11 @@ test("only approved npm runners, never compare across versions", () => {
   assert.match(compare(a,b,3),/版本/);
   assert.match(matrix([a,a,b,b],3),/版本/);
 });
+
+test("npm peer evidence requires a matching proxy group and complete series", () => {
+  const s = { ...ok(10, "1.0.0 · " + "a".repeat(64)), npm: "10.9.9", bytes: 0, port: 7897 };
+  assert.equal(checkedSample("codex", 7897, s), s);
+  assert.equal(typeof checkedSample("codex", null, {...s, port: null}), "string");
+  assert.equal(typeof checkedSample("codex", 8888, s), "string");
+  assert.equal(stats([s,{...s,verified:false}]).verified,false);
+});

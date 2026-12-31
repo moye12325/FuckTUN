@@ -129,6 +129,7 @@ async function install(t, { registry = official, via = '', dist, redirect, metad
     }
   })
   server.on('connect', (req, socket) => {
+    assert.deepEqual(Object.keys(req.headers).sort(), ['host', 'proxy-connection'])
     tunnels.push(req.url)
     socket.write('HTTP/1.1 200 OK\r\n\r\n')
     server.emit('connection', socket)
@@ -136,6 +137,8 @@ async function install(t, { registry = official, via = '', dist, redirect, metad
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
+  if (via === 'fixture') via = `http://127.0.0.1:${server.address().port}`
+  if (via === 'mismatch') via = `http://127.0.0.1:${server.address().port === 7890 ? 7891 : 7890}`
   Object.assign(opts.env, {
     FT_TEST_PORT: server.address().port, FT_TEST_TLS: tlsProbe, FT_REGISTRY: registry, FT_PROXY: via,
     ...(via ? { HTTP_PROXY: via, HTTPS_PROXY: via, npm_config_proxy: via, npm_config_https_proxy: via } : { NO_PROXY: '*' }),
@@ -229,6 +232,15 @@ if (process.execArgv.includes(import.meta.filename)) {
     const { status, root } = await install(t, { parentCwd: true })
     assert.equal(status, 0)
     assert(fs.existsSync(join(root, 'node_modules/ft-main/package.json')))
+  })
+  test('only a matching observed loopback connection gets the per-cache peer marker', async t => {
+    for (const via of ['', 'mismatch', 'fixture']) {
+      const { root, status } = await install(t, { via })
+      assert.equal(status, 0)
+      const marker = join(root, 'cache', 'ft-peer')
+      if (via === 'fixture') assert.equal(fs.readFileSync(marker, 'utf8'), '1')
+      else assert.equal(fs.existsSync(marker), false)
+    }
   })
   test('real direct npm TLS parameters reach the offline TCP boundary', async t => {
     const { status, paths } = await install(t, { tlsProbe: true })

@@ -105,6 +105,7 @@ export function checkedSample(
   port: number | null,
   sample: Sample,
 ): Attempt {
+  const usesNpm = /^(?:claude(?:-upgrade)?|codex|gemini)(?:-mirror)?$/.test(id);
   const invalid = "样本与预设或参数组不一致";
   if (
     !sample ||
@@ -115,12 +116,11 @@ export function checkedSample(
     !Number.isSafeInteger(sample.bytes) ||
     sample.bytes < 0 ||
     typeof sample.verified !== "boolean" ||
-    (sample.verified && (id !== "conda" || port === null)) ||
+    (sample.verified && ((!usesNpm && id !== "conda") || port === null)) ||
     typeof sample.commit !== "string"
   )
     return invalid;
   const { commit, start, setup_ms } = sample;
-  const usesNpm = /^(?:claude(?:-upgrade)?|codex|gemini)(?:-mirror)?$/.test(id);
   if (usesNpm ? sample.npm !== "10.9.8" && sample.npm !== "10.9.9" : sample.npm !== undefined)
     return invalid;
   if (id === "claude-upgrade" || id === "claude-upgrade-mirror") {

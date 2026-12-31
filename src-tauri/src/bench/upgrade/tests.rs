@@ -342,3 +342,28 @@ fn cold_claude_requires_actual_platform_payload_and_lock_entry() {
         assert!(result.is_err(), "{missing}");
     }
 }
+
+#[test]
+fn npm_requires_evidence_from_both_stages() {
+    for (old, new, expected) in [
+        ("1", "1", true),
+        ("1", "", false),
+        ("", "1", false),
+        ("1", "11", false),
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let npm = fixture(temp.path(), NPM, "http://127.0.0.1:7897");
+        let mut prep = true;
+        let sample = run(&npm, Some(7897), LIMIT, |_, _, _, _| {
+            let (version, marker) = if prep { (BEFORE, old) } else { (AFTER, new) };
+            prep = false;
+            install(&npm.path, version);
+            if !marker.is_empty() {
+                fs::write(npm.path.join(format!("cache-{version}/ft-peer")), marker).unwrap();
+            }
+            Ok(10)
+        })
+        .unwrap();
+        assert_eq!(sample.verified, expected);
+    }
+}

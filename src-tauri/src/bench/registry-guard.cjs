@@ -5,7 +5,7 @@ const https = require('node:https')
 const net = require('node:net')
 const cp = require('node:child_process')
 const { dirname, join } = require('node:path')
-const { readFileSync } = require('node:fs')
+const { readFileSync, writeFileSync } = require('node:fs')
 const { urlToHttpOptions } = require('node:url')
 
 const expected = new Map([['22.22.3', '10.9.8'], ['22.23.5', '10.9.9']]).get(process.versions.node)
@@ -68,6 +68,23 @@ for (const method of ['request', 'get']) {
 // Check the actual TCP endpoint before DNS. https-proxy-agent writes its
 // CONNECT directly to the loopback socket, not through http.request.
 const tunnel = `CONNECT ${host}:443 HTTP/1.1\r\nHost: ${host}:443\r\nProxy-Connection: Keep-Alive\r\n\r\n`
+// npm's agent can copy package request headers into the CONNECT envelope.
+// Validate the authority, allow only known metadata and send none of it onward.
+function validTunnel(chunk) {
+  if (typeof chunk !== 'string' || chunk.length > 16384) return false
+  const lines = chunk.split('\r\n')
+  if (lines.shift() !== `CONNECT ${host}:443 HTTP/1.1` ||
+      lines.splice(-4).join('\r\n') !== `Host: ${host}:443\r\nProxy-Connection: Keep-Alive\r\n\r\n`) return false
+  return lines.every(line => /^(?:user-agent|pacote-version|pacote-req-type|pacote-pkg-id|accept|npm-auth-type|npm-command): [^\r\n\0]*$/.test(line))
+}
+// Evidence is scoped to one fresh stage cache. Neither an attempted dial nor
+// CONNECT text alone is an observation of the actual TCP peer.
+const cache = process.env.npm_config_cache
+let attempts = 0, matched = 0, tunnels = 0
+if (proxy && cache) process.once('exit', code => {
+  if (code !== 0 || !attempts || attempts !== matched || attempts !== tunnels) return
+  try { writeFileSync(join(cache, 'ft-peer'), '1', { flag: 'wx' }) } catch { /* unknown */ }
+})
 const connect = net.Socket.prototype.connect
 net.Socket.prototype.connect = function (...args) {
   const opts = Array.isArray(args[0]) ? args[0][0] : args[0]
@@ -75,14 +92,24 @@ net.Socket.prototype.connect = function (...args) {
       opts.host !== (proxy ? '127.0.0.1' : host) ||
       String(opts.port) !== (port || '443')) deny()
   if (proxy) {
+    attempts++
+    this.prependOnceListener('connect', () => {
+      if (this.remoteAddress === '127.0.0.1' && String(this.remotePort) === port) matched++
+    })
+  }
+  // Socket.connect normalizes the instance's write method synchronously.
+  // Wrap it afterwards, before the agent receives the socket.
+  const socket = connect.apply(this, args)
+  if (proxy) {
     const write = this.write
     this.write = function (chunk, ...rest) {
-      if (chunk !== tunnel) deny()
+      if (!validTunnel(chunk)) deny()
+      tunnels++
       this.write = write
-      return write.call(this, chunk, ...rest)
+      return write.call(this, tunnel, ...rest)
     }
   }
-  return connect.apply(this, args)
+  return socket
 }
 
 cp.ChildProcess.prototype.spawn = deny

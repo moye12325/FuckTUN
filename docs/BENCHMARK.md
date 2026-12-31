@@ -12,7 +12,7 @@
 - **npm**：需要 PATH 中的 Node 及其随附 npm。新建空项目，向选定的内置公共 registry 请求 Claude Code、Codex 或 Gemini CLI，执行 `npm install`，禁用脚本、bin 链接、审计和重试；版本及实际安装清单摘要参与对照，并检查已声明的对应 Windows 平台包。耗时包含解包，不是升级现有 CLI、不执行 CLI，也不是测速每秒字节数。
 - **pip**：需要 PATH 中的 python.exe 和对应 pip。`python -I -m pip download` 指定 PyPI，禁用配置、缓存及依赖，仅下载 NumPy wheel，不执行源码构建。无兼容 wheel 会报错。
 - **Conda**：用 curl.exe 下载 repo.anaconda.com 的 `pkgs/main/win-64/current_repodata.json.bz2`，不依赖 Conda，也不测渠道求解和安装。对下载文件做格式及指纹比对。
-- **路由解释**：v0.4.1 及之前 Git 的 trace 首次尝试不能证明首跳，请勿据此分流。[开发版](LAB-PATHS.md)移除了该判断，仅在索引下载中核对 curl 报告的回环代理对端。Git、npm、pip 和直连组仅按参数分组；均不验证 Clash 出站。标识供对比，非安全校验。
+- **路由解释**：v0.4.1 及之前 Git 的 trace 首次尝试不能证明首跳，请勿据此分流。[开发版](LAB-PATHS.md)移除了该判断，对索引下载核对 curl 报告的回环代理对端，对 npm 核对本次进程的连接及 CONNECT 证据。Git、pip 和直连组仅按参数分组；均不验证 Clash 出站。标识供对比，非安全校验。
 
 ## npm 双源对照
 

@@ -491,6 +491,10 @@ impl<'a> Npm<'a> {
         }
         Ok(c)
     }
+    fn peer(&self, cache: &Path, port: Option<u16>) -> bool {
+        port.is_some_and(|p| p != 0 && self.proxy == format!("http://127.0.0.1:{p}"))
+            && fs::read(cache.join("ft-peer")).is_ok_and(|v| v == b"1")
+    }
     fn cold(
         &self,
         package: &str,
@@ -544,7 +548,7 @@ impl<'a> Npm<'a> {
             ms,
             port,
             bytes: 0,
-            verified: false,
+            verified: self.peer(&path.join("cache"), port),
             commit: format!("{version} · {digest}"),
             start: None,
             setup_ms: None,

@@ -499,7 +499,7 @@ export function Bench({
             {pair && batch && (
               <div className="record">
                 127.0.0.1:{port} ·{" "}
-                {tool === "conda" && b.verified && b.success === rounds
+                {complete && b.verified && b.success === rounds
                   ? t("代理组对端与指定端口一致，直连组首跳未知")
                   : t("按参数分组，首跳未知")}
                 {t(" · Clash 出站未知")}
