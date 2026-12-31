@@ -36,9 +36,13 @@ const targets = [
   ["codex", "npm", "Codex", "@openai/codex"],
   ["gemini", "npm", "Gemini CLI", "@google/gemini-cli"],
   ["pip", "pip", "pip", "NumPy · PyPI"],
+  ["pnpm-meta", "resource", "pnpm", "curl · npm / pnpm"],
+  ["uv-meta", "resource", "uv", "curl · PyPI / idna"],
+  ["cargo-index", "resource", "Cargo", "curl · crates.io / serde"],
   ["conda", "conda", "Conda", "pkgs/main · win-64"],
 ] as const;
 const desc = {
+  resource: "仅用 Windows curl 读取固定公共元数据，单次最多 20 秒。不运行包管理器，不代表安装速度。",
   git: "Git HTTPS 浅克隆 · 深度 1，不检出文件。速率按 pack 大小估算。",
   npm: "npm 隔离冷安装 · 按 npm 默认策略选择版本，禁用脚本。不更新已安装的 CLI。每轮会下载两份依赖，可能超过数百 MB。",
   pip: "python -m pip download · 只下载 NumPy wheel，不装依赖，不影响当前环境。",
@@ -515,7 +519,7 @@ export function Bench({
                   ? t("代理组对端与指定端口一致，直连组首跳未知")
                   : t("按参数分组，首跳未知")}
                 {t(" · Clash 出站未知")}
-                {!testing && (
+                {!testing && tool !== "resource" && (
                   <button className="plain" onClick={() => settings(tool)}>
                     {t("查看代理规则")}
                     <ArrowRight />

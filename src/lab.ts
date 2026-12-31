@@ -19,7 +19,7 @@ export function labCases(
   refs = false,
 ) {
   const npm = ["claude", "codex", "gemini"].includes(target);
-  if (!npm && !["github", "gitlab", "pip", "conda"].includes(target)) return [];
+  if (!npm && !["github", "gitlab", "pip", "conda", "pnpm-meta", "uv-meta", "cargo-index"].includes(target)) return [];
   const registries = !npm
     ? [""]
     : mode === "dual"

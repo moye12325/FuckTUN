@@ -171,6 +171,7 @@ export const english = {
   "用户配置：直连 · 候选：代理": "User file: direct · Alternative: proxy",
   "无法匹配用户配置，仅对照参数。": "No matching user configuration. Comparing parameters only.",
   " 依据上次扫描，不含项目或命令行覆盖。": " Last scan only; excludes project and CLI overrides.",
+  "仅用 Windows curl 读取固定公共元数据，单次最多 20 秒。不运行包管理器，不代表安装速度。": "Windows curl fetches fixed public metadata only (20 s timeout). No package manager runs; not an install benchmark.",
   隔离复核一致: "Isolated check matched",
   等待手动复核: "Awaiting manual check",
   复核受阻: "Check blocked",

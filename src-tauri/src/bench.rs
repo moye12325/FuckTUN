@@ -1,3 +1,4 @@
+mod resource;
 mod upgrade;
 
 #[cfg(test)]
@@ -330,6 +331,7 @@ enum Package {
     Upgrade(&'static str),
     Pip,
     Conda,
+    Resource(resource::Resource),
 }
 fn package(id: &str) -> Result<Package> {
     match id {
@@ -343,6 +345,9 @@ fn package(id: &str) -> Result<Package> {
         "gemini-mirror" => Ok(Package::Npm("@google/gemini-cli", crate::sources::MIRROR)),
         "pip" => Ok(Package::Pip),
         "conda" => Ok(Package::Conda),
+        "pnpm-meta" => Ok(Package::Resource(resource::Resource::Pnpm)),
+        "uv-meta" => Ok(Package::Resource(resource::Resource::Uv)),
+        "cargo-index" => Ok(Package::Resource(resource::Resource::Cargo)),
         _ => Err("仅支持预设公开目标".into()),
     }
 }
@@ -571,6 +576,7 @@ fn download(
             let npm = Npm::new(path, registry, proxy).map_err(|e| format!("准备阶段：{e}"))?;
             return upgrade::run(&npm, port, limit, execute);
         }
+        Package::Resource(task) => return task.run(port, proxy, path, limit),
         Package::Pip => ("python.exe", "Python / pip"),
         Package::Conda => ("curl.exe", "Windows curl"),
     };
@@ -801,5 +807,49 @@ fn ref_checks_only_accept_one_public_head() {
         ] {
             assert_eq!(parse_head(&bad), None);
         }
+    }
+}
+#[test]
+fn resource_presets_require_exact_content_and_success() {
+    for (id, data) in [
+        ("pnpm-meta", r#"{"name":"pnpm","version":"1.2.3"}"#),
+        ("uv-meta", r#"{"info":{"name":"idna","version":"1.2.3"}}"#),
+        (
+            "cargo-index",
+            r#"{"name":"serde","vers":"1.2.3","cksum":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#,
+        ),
+    ] {
+        let Package::Resource(task) = package(id).unwrap() else {
+            panic!()
+        };
+        assert!(task.accepts(data.as_bytes(), "200"));
+        assert!(!task.accepts(data.as_bytes(), "302"));
+        assert!(!task.accepts(data.replace("1.2.3", "").as_bytes(), "200"));
+        assert!(!task.accepts(b"<html>", "200"));
+        assert!(!task.accepts(br#"{"name":"other","version":"1"}"#, "200"));
+        assert!(!task.accepts(&vec![0; 4194305], "200"));
+        let tmp = tempfile::tempdir().unwrap();
+        let cmd = task
+            .command(tmp.path(), "", &tmp.path().join("log"))
+            .unwrap();
+        let args = cmd
+            .get_args()
+            .map(|s| s.to_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(args[0], "-q");
+        assert!(!args.contains(&"--location"));
+        assert!(args.windows(2).any(|v| v == ["--proxy", ""]));
+        assert_eq!(args.iter().filter(|s| s.starts_with("https://")).count(), 1);
+        assert_eq!(cmd.get_current_dir(), Some(tmp.path()));
+    }
+    for id in [
+        "cargo",
+        "pnpm",
+        "cmd",
+        "browser",
+        "uv-meta-mirror",
+        "https://private.invalid/",
+    ] {
+        assert!(package(id).is_err());
     }
 }

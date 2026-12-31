@@ -46,7 +46,7 @@ fn preset(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     }
 }
 
-fn curl_path() -> Option<PathBuf> {
+pub(crate) fn curl_path() -> Option<PathBuf> {
     let root = env::var_os("SystemRoot")?;
     let path = PathBuf::from(root).join("System32/curl.exe");
     path.is_file().then_some(path)

@@ -25,6 +25,9 @@ const PRESETS = [
   ...LEGACY,
   ...npmPresets.map(([id, label]) => [`${id}:10.9.9`, label]),
   ...npmPresets.map(([id, label]) => [`${id}:unknown`, label]),
+  ["pnpm-meta", "pnpm · curl · npm"],
+  ["uv-meta", "uv · curl · PyPI"],
+  ["cargo-index", "Cargo · curl · serde"],
 ];
 const PATHS = ["直连参数", "本地代理参数"] as const;
 export const HOUR = 3_600_000;
@@ -97,7 +100,7 @@ export function projectBatch(
     )
       return null;
     const { success, ms } = stats;
-    if ((code >= 20 && success !== 0) || !integer(success, 0, 3)) return null;
+    if ((code >= 20 && code < 28 && success !== 0) || !integer(success, 0, 3)) return null;
     if (success === 3) {
       if (!integer(ms, 1, 120_000)) return null;
       batch.push([code, mode, success, Math.ceil(ms / 1000)]);
@@ -116,7 +119,7 @@ function validRow(row: unknown, hour: number): row is HistoryRow {
     validEnvironment(env) &&
     integer(preset, 0, PRESETS.length - 1) &&
     integer(path, 0, 1) &&
-    (preset < 20 || success === 0) &&
+    (preset < 20 || preset >= 28 || success === 0) &&
     integer(success, 0, 3) &&
     (success === 3 ? integer(seconds, 1, 120) : seconds === null)
   );

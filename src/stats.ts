@@ -106,6 +106,7 @@ export function checkedSample(
   sample: Sample,
 ): Attempt {
   const usesNpm = /^(?:claude(?:-upgrade)?|codex|gemini)(?:-mirror)?$/.test(id);
+  const resource = ["pnpm-meta", "uv-meta", "cargo-index"].includes(id);
   const invalid = "样本与预设或参数组不一致";
   if (
     !sample ||
@@ -116,7 +117,7 @@ export function checkedSample(
     !Number.isSafeInteger(sample.bytes) ||
     sample.bytes < 0 ||
     typeof sample.verified !== "boolean" ||
-    (sample.verified && ((!usesNpm && id !== "conda") || port === null)) ||
+    (sample.verified && ((!usesNpm && !resource && id !== "conda") || port === null)) ||
     typeof sample.commit !== "string"
   )
     return invalid;
@@ -134,6 +135,9 @@ export function checkedSample(
       : invalid;
   }
   if (start !== undefined || setup_ms !== undefined) return invalid;
+  if (resource)
+    return sample.bytes > 0 && sample.bytes <= 4194304 && commit.startsWith(`${id}:`) &&
+      /^[a-f0-9]{16}$/.test(commit.slice(id.length + 1)) ? sample : invalid;
   const oid =
     /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(commit) && !/^0+$/.test(commit);
   if (id === "github-refs" || id === "gitlab-refs")
