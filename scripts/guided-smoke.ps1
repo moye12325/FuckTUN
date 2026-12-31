@@ -58,7 +58,7 @@ if($GuidedCase -ne 'Standard'){
  return
 }
 
-Expect '下载慢？先看看工具怎么连接'; Expect '检查六个站点' 0
+Expect '下载慢？先看看工具怎么连接'; Expect '检查所选站点' 0
 Expect '不使用代理'; Expect 'GitHub 用的是 40123，Clash 设置的是 7897。'; Capture '01-home'
 Click '本次忽略'; Expect '核对 GitHub 设置' 0
 Click '设置 GitHub 代理'; Click '使用本地代理'; Capture '02-guide';Click '预览修改';Capture '03-preview'; Click '返回调整'

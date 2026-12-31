@@ -120,3 +120,11 @@ test("uv uses only the fixed index toggle and pnpm stays read-only", () => {
   assert.equal(publicRouteRequest("pnpm", "public-source", null), false);
   assert.equal(capabilities.pnpm.edit, null);
 });
+test("home npm focus excludes pnpm without changing normal search", () => {
+  assert.deepEqual(selectTools(evidence, "全部工具", "", "all", false, "npm"), [
+    "npm",
+  ]);
+  assert.ok(
+    selectTools(evidence, "全部工具", "npm", "all", false).includes("pnpm"),
+  );
+});

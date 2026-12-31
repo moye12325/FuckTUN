@@ -481,6 +481,7 @@ function App() {
   const [tool, tab] = useState<Native>("git");
   const [labMode, setLabMode] = useState<LabMode>("official");
   const [target, choose] = useState("all");
+  const [focus, setFocus] = useState<"npm">();
   const [q, search] = useState("");
   const [edit, setEdit] = useState<Edit>();
   const [warning, warn] = useState<Message[]>([]);
@@ -620,6 +621,7 @@ function App() {
     }
   }, [message, data]);
   const nav = (p: Page) => {
+    setFocus(undefined);
     if (p !== "guide") setReceipt(undefined);
     go(p);
     document.querySelector("main")?.scrollTo(0, 0);
@@ -763,10 +765,15 @@ function App() {
                 onManageShell={(shell, value) =>
                   open({ tool: "shell", key: shell.id, guided: value ?? "" })
                 }
-                nav={nav}
+                nav={(p) => {
+                  if (p !== "npm") return nav(p);
+                  nav("sources");
+                  setFocus("npm");
+                }}
                 settings={(tool) => {
                   tab(tool);
                   nav("rules");
+                  if (tool === "git") search("gitlab.com");
                 }}
               />
             )}
@@ -786,17 +793,12 @@ function App() {
                 undo={() => confirm(true)}
                 nav={(p) => {
                   if (p === "rules") tab("git");
-                  if (p === "bench") {
-                    setLabMode("official");
-                    if (receipt?.saved && receipt.expected) {
-                      // receiptFor only matches canonical loopback endpoints; keep explicit :80.
-                      changePort(
-                        receipt.expected.slice(
-                          receipt.expected.lastIndexOf(":") + 1,
-                        ),
-                      );
-                    }
-                    choose("github");
+                  if (p === "audit" && receipt?.saved && receipt.expected) {
+                    changePort(
+                      receipt.expected.slice(
+                        receipt.expected.lastIndexOf(":") + 1,
+                      ),
+                    );
                   }
                   nav(p);
                 }}
@@ -996,6 +998,8 @@ function App() {
             )}
             {page === "sources" && (
               <SourceHub
+                focus={focus}
+                clearFocus={() => setFocus(undefined)}
                 edit={(tool, key) => open({ tool, key })}
                 data={data}
                 testing={testing}

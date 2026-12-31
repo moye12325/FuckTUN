@@ -70,12 +70,16 @@ function Matrix({
 }
 
 export function SourceHub({
+  focus,
+  clearFocus,
   data,
   settings,
   lab,
   edit,
   testing,
 }: {
+  focus?: "npm";
+  clearFocus: () => void;
   data: Snapshot;
   settings: (t: Native) => void;
   lab: (s: string, mode?: "current" | "dual") => void;
@@ -90,7 +94,7 @@ export function SourceHub({
   const [matrix, showMatrix] = useState(false);
   const [facet, setFacet] = useState<Facet>("all");
   const [query, setQuery] = useState("");
-  const ids = selectTools(data, group, query, facet, matrix);
+  const ids = selectTools(data, group, query, facet, matrix, focus);
   const rows = data.sources.filter(({ tool }) => ids.includes(tool));
   return (
     <div className="sourceHub">
@@ -115,58 +119,64 @@ export function SourceHub({
           {matrix ? t("返回软件源") : t("工具能力")}
         </button>
       </div>
-      <div className="hubFilters">
-        <div
-          className="tabs hubGroups"
-          role="group"
-          aria-label={t("按工具生态筛选")}
-        >
-          {groups.map((name) => (
-            <button
-              type="button"
-              key={name}
-              aria-pressed={group === name}
-              className={group === name ? "active" : ""}
-              onClick={() => setGroup(name)}
+      {focus ? (
+        <button onClick={clearFocus}>{t("显示所有工具")}</button>
+      ) : (
+        <>
+          <div className="hubFilters">
+            <div
+              className="tabs hubGroups"
+              role="group"
+              aria-label={t("按工具生态筛选")}
             >
-              {name === "全部工具" ? t(name) : name}
-            </button>
-          ))}
-        </div>
-        <label className="search">
-          <Search aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            aria-label={t("搜索工具")}
-            placeholder={t("搜索工具")}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-      </div>
-      <div className="hubFacets">
-        <div className="tabs" role="group" aria-label={t("按识别结果筛选")}>
-          {(
-            [
-              ["all", t("不限状态")],
-              ["found", t("PATH 已发现")],
-              ["review", t("需复核")],
-            ] as const
-          ).map(([id, title]) => (
-            <button
-              key={id}
-              aria-pressed={facet === id}
-              className={facet === id ? "active" : ""}
-              onClick={() => setFacet(id)}
-            >
-              {title}
-            </button>
-          ))}
-        </div>
-        <small role="status">
-          {t("{count} 个工具", { count: ids.length })}
-        </small>
-      </div>
+              {groups.map((name) => (
+                <button
+                  type="button"
+                  key={name}
+                  aria-pressed={group === name}
+                  className={group === name ? "active" : ""}
+                  onClick={() => setGroup(name)}
+                >
+                  {name === "全部工具" ? t(name) : name}
+                </button>
+              ))}
+            </div>
+            <label className="search">
+              <Search aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                aria-label={t("搜索工具")}
+                placeholder={t("搜索工具")}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="hubFacets">
+            <div className="tabs" role="group" aria-label={t("按识别结果筛选")}>
+              {(
+                [
+                  ["all", t("不限状态")],
+                  ["found", t("PATH 已发现")],
+                  ["review", t("需复核")],
+                ] as const
+              ).map(([id, title]) => (
+                <button
+                  key={id}
+                  aria-pressed={facet === id}
+                  className={facet === id ? "active" : ""}
+                  onClick={() => setFacet(id)}
+                >
+                  {title}
+                </button>
+              ))}
+            </div>
+            <small role="status">
+              {t("{count} 个工具", { count: ids.length })}
+            </small>
+          </div>
+        </>
+      )}
       {facet === "review" && (
         <p>
           {t(

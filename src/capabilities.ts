@@ -105,6 +105,7 @@ export function selectTools(
   query: string,
   facet: Facet,
   matrix: boolean,
+  focus?: Id,
 ) {
   const q = query.trim().toLowerCase();
   const review = new Set<Id>();
@@ -120,6 +121,7 @@ export function selectTools(
   return toolIds.filter((id) => {
     const item = capabilities[id];
     return (
+      (!focus || focus === id) &&
       (matrix || id !== "git") &&
       (group === "全部工具" || item.group === group) &&
       (id.includes(q) || item.name.toLowerCase().includes(q)) &&

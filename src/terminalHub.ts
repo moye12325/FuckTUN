@@ -39,6 +39,10 @@ export const PROBE_TARGETS = [
   "tuna",
 ] as const;
 
+export function probeSelection(id: string) {
+  return PROBE_TARGETS.filter((target) => target === id);
+}
+
 // A changed React key drops both rendered rows and pending state updates.
 export function probeKey(revision: number, port: string) {
   return `${revision}:${port}`;

@@ -27,7 +27,7 @@ type Props = {
   preview: (value: string) => void;
   verify: () => void;
   undo: () => void;
-  nav: (page: "home" | "project" | "audit" | "bench" | "rules") => void;
+  nav: (page: "home" | "project" | "audit" | "rules") => void;
 };
 export function GuidedGit({
   initialPort,
@@ -173,6 +173,9 @@ export function GuidedGit({
               <Undo2 />
               {t("撤销本次修改")}
             </button>
+          )}
+          {next === "retry" && (
+            <button onClick={() => nav("audit")}>{t("只查站点响应")}</button>
           )}
           <button className="primary" onClick={() => nav("home")}>
             {t("返回首页")}

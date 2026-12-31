@@ -34,6 +34,21 @@ export function Terminal({ installed }: { installed: string[] }) {
   const t = useText();
   return (
     <section className="inventory">
+      <div className="callout">
+        <h3>{t("终端正常，只有 Agent 慢？")}</h3>
+        <p>
+          {t(
+            "在普通 PowerShell 和 Agent 的 PowerShell 子终端，分别从解压目录运行：",
+          )}
+        </p>
+        <code>{".\\fucktun.exe doctor | Out-Host"}</code>
+        <p>
+          {t(
+            "比较两边的代理端口、排除项和源变量。不同就先检查 Agent 的启动方式；相同再检查项目覆盖。",
+          )}
+        </p>
+        <small>{t("只读本次继承的变量，不读配置文件，不联网。")}</small>
+      </div>
       <h2>
         {t("开发工具")}{" "}
         <small>

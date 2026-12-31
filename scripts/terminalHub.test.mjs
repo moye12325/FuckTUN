@@ -33,11 +33,14 @@ test("probe state is scoped to scan and port, off home and only run by click", a
     read("main"),
     /page === "audit"[\s\S]*<QuickProbe\s+key=\{probeKey\(data.rev, port\)\}/,
   );
-  assert.ok(read("Overview").indexOf("常用工具配置") < read("Overview").indexOf("旧版终端配置"));
+  assert.ok(
+    read("Overview").indexOf("常用工具配置") <
+      read("Overview").indexOf("旧版终端配置"),
+  );
   const panel = read("QuickProbe");
   assert.doesNotMatch(panel, /建议直连|更快|3 秒|useEffect|setInterval/);
   assert.match(panel, /onClick=\{run\}/);
-  assert.match(panel, /api.quickProbe\(\[...PROBE_TARGETS\]/);
+  assert.match(panel, /api.quickProbe\(selection,/);
 });
 
 test("advanced route requests never forward private keys, groups or exclusions", async () => {
@@ -88,4 +91,11 @@ test("advanced route requests never forward private keys, groups or exclusions",
   assert.equal(publicRouteRequest("clash", "github.com", "#1"), false);
   assert.equal(publicRouteRequest("clash", "github.com", "DIRECT"), false);
   assert.equal(publicRouteRequest("clash", "github.com", null), false);
+});
+test("one public target per click; unknown selection never falls back to a batch", async () => {
+  const { probeSelection, PROBE_TARGETS } =
+    await import("../src/terminalHub.ts");
+  for (const id of PROBE_TARGETS) assert.deepEqual(probeSelection(id), [id]);
+  for (const id of ["", "private.invalid", "all", "github,gitlab"])
+    assert.deepEqual(probeSelection(id), []);
 });

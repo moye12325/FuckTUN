@@ -3,7 +3,7 @@
 //! and never depends on pinned Node.js or Git versions.
 use crate::{cmd, Result};
 use serde::Serialize;
-use std::{env, path::PathBuf, process::Stdio, thread};
+use std::{env, path::PathBuf, process::Stdio};
 
 const TIMEOUT_SECS: &str = "6";
 const CONNECT_TIMEOUT_SECS: &str = "5";
@@ -157,50 +157,30 @@ fn run_head(url: &str, proxy_port: Option<u16>) -> ProbeOutcome {
     }
 }
 
+fn single_target(ids: &[String]) -> Result<(&'static str, &'static str, &'static str)> {
+    let [raw] = ids else {
+        return Err("请选择一个预设检测目标".into());
+    };
+    preset(raw).ok_or_else(|| "仅支持预设公共开发站点检测".into())
+}
+
 pub fn run(ids: &[String], port: Option<u16>) -> Result<Vec<ProbeRow>> {
-    if ids.is_empty() || ids.len() > 6 {
-        return Err("请选择 1 到 6 个预设检测目标".into());
-    }
+    let (id, label, url) = single_target(ids)?;
     if port == Some(0) {
         return Err("端口必须在 1 到 65535 之间".into());
     }
-    let mut resolved = Vec::with_capacity(ids.len());
-    for raw in ids {
-        let Some(item) = preset(raw.as_str()) else {
-            return Err("仅支持预设公共开发站点检测".into());
-        };
-        if resolved.iter().any(|(id, _, _)| *id == item.0) {
-            return Err("检测目标重复".into());
-        }
-        resolved.push(item);
-    }
-
-    let handles: Vec<_> = resolved
-        .into_iter()
-        .map(|(id, label, url)| {
-            thread::spawn(move || {
-                let direct = run_head(url, None);
-                let proxy = port.map(|p| run_head(url, Some(p)));
-                ProbeRow {
-                    id,
-                    label,
-                    direct,
-                    proxy,
-                }
-            })
-        })
-        .collect();
-
-    let mut rows = Vec::with_capacity(handles.len());
-    for handle in handles {
-        rows.push(handle.join().map_err(|_| "连通性检测中断")?);
-    }
-    Ok(rows)
+    Ok(vec![ProbeRow {
+        id,
+        label,
+        direct: run_head(url, None),
+        proxy: port.map(|p| run_head(url, Some(p))),
+    }])
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::thread;
     use std::{
         io::{Read, Write},
         net::TcpListener,
@@ -208,6 +188,8 @@ mod tests {
 
     #[test]
     fn rejects_unknown_duplicate_empty_and_zero_port() {
+        assert!(single_target(&["github".into(), "gitlab".into()]).is_err());
+        assert!(single_target(&["gitlab".into()]).is_ok());
         assert!(run(&[], None).is_err());
         assert!(run(&["https://private.internal".into()], None).is_err());
         assert!(run(&["github".into(), "github".into()], None).is_err());

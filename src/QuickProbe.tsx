@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Activity } from "lucide-react";
 import { api, validPort, type ProbeRow } from "./api";
 import { useText } from "./Language";
-import { formatOutcome, PROBE_TARGETS } from "./terminalHub";
+import { formatOutcome, PROBE_TARGETS, probeSelection } from "./terminalHub";
 
 export function QuickProbe({
   port,
@@ -16,6 +16,8 @@ export function QuickProbe({
   end: () => void;
 }) {
   const t = useText();
+  const [target, select] = useState<string>("github");
+  const selection = probeSelection(target);
   const [rows, setRows] = useState<ProbeRow[]>([]);
   const [failed, setFailed] = useState(false);
   const [running, setRunning] = useState(false);
@@ -28,12 +30,19 @@ export function QuickProbe({
     tuna: t("清华 PyPI 镜像"),
   };
   async function run() {
-    if (disabled || !validPort(port) || !begin()) return;
+    if (
+      !selection.length ||
+      running ||
+      disabled ||
+      !validPort(port) ||
+      !begin()
+    )
+      return;
     setRunning(true);
     setRows([]);
     setFailed(false);
     try {
-      setRows(await api.quickProbe([...PROBE_TARGETS], Number(port)));
+      setRows(await api.quickProbe(selection, Number(port)));
     } catch {
       setFailed(true);
     } finally {
@@ -51,16 +60,32 @@ export function QuickProbe({
           </h2>
           <p>
             {t(
-              "点击后按两种方式分别向下列六个站点发一次 HEAD，单次最多 6 秒，不跟随重定向。不能据此判断克隆、安装速度或最终出口。",
+              "点击后按两种方式分别向所选站点发一次 HEAD，单次最多 6 秒，不跟随重定向。不能据此判断克隆、安装速度或最终出口。",
             )}
           </p>
         </div>
+        <select
+          disabled={running || disabled}
+          aria-label={t("目标站点")}
+          value={target}
+          onChange={(e) => {
+            select(e.target.value);
+            setRows([]);
+            setFailed(false);
+          }}
+        >
+          {PROBE_TARGETS.map((id) => (
+            <option key={id} value={id}>
+              {labels[id]}
+            </option>
+          ))}
+        </select>
         <button
           className="primary"
           disabled={disabled || !validPort(port)}
           onClick={run}
         >
-          {running ? t("检测中…") : t("检查六个站点")}
+          {running ? t("检测中…") : t("检查所选站点")}
         </button>
       </div>
       {!validPort(port) && <p>{t("请先在首页填写有效端口。")}</p>}
@@ -79,7 +104,7 @@ export function QuickProbe({
               : t("本地代理（未填端口）")}
           </span>
         </div>
-        {PROBE_TARGETS.map((id) => {
+        {selection.map((id) => {
           const row = rows.find((r) => r.id === id);
           return (
             <div className="ft-probe-row" key={id}>

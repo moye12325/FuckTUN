@@ -62,7 +62,17 @@ export function Overview({
   port: string;
   setPort: (value: string) => void;
   onManageShell: (shell: ShellEntry, value: string | null) => void;
-  nav: (page: "guide" | "sources" | "project" | "rules") => void;
+  nav: (
+    page:
+      | "guide"
+      | "sources"
+      | "project"
+      | "rules"
+      | "npm"
+      | "inventory"
+      | "bench"
+      | "audit",
+  ) => void;
   settings: (tool: "git" | "npm" | "pip" | "conda") => void;
 }) {
   const t = useText();
@@ -111,7 +121,7 @@ export function Overview({
       "npm",
       source,
       packageSetting("npm"),
-      () => nav("sources"),
+      () => nav("npm"),
       data.sources.some((s) => s.tool === "npm" && s.bypass) ? "warn" : "",
     ],
     ["pip", "Python", packageSetting("pip"), () => settings("pip"), ""],
@@ -190,7 +200,7 @@ export function Overview({
                 <p>{t("下载可能绕路。先比较同一个源，不急着换源。")}</p>
               </div>
               <div>
-                <button onClick={() => nav("sources")}>{t("检查 npm")}</button>
+                <button onClick={() => nav("npm")}>{t("检查 npm")}</button>
                 {dismiss("npm")}
               </div>
             </div>
@@ -233,6 +243,12 @@ export function Overview({
         </button>
       </div>
 
+      <section className="ft-box ft-line">
+        <b>{t("还是很慢？")}</b>
+        <button onClick={() => nav("inventory")}>{t("只有 Agent 慢")}</button>
+        <button onClick={() => nav("audit")}>{t("只查站点响应")}</button>
+        <button onClick={() => nav("bench")}>{t("对比下载实验")}</button>
+      </section>
       {data.shells.some((s) => s.status.managed || s.status.corrupted) && (
         <section className="ft-box ft-shells">
           <h2>
