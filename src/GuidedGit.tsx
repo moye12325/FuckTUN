@@ -163,7 +163,7 @@ export function GuidedGit({
           </div>
         </section>
         <div className="ft-line ft-foot">
-          <p>{t("仅本次运行可撤销，退出后备份丢失。")}</p>
+          <p>{t("退出前可撤销。可在「变更记录」查看恢复选项。")}</p>
           {receipt.canUndo && (
             <button disabled={busy} onClick={undo}>
               <Undo2 />

@@ -9,6 +9,7 @@ mod report;
 mod routes;
 mod scope;
 mod session;
+use config::recovery::{Action, Slot};
 use scope::Scope;
 mod shell;
 mod sources;
@@ -23,6 +24,7 @@ fn cmd(name: &str) -> Command {
 }
 #[derive(Default)]
 struct Manager {
+    recovery: Option<Slot>,
     snapshot: Option<Scan>,
     draft: Option<Vec<String>>,
     pending: Option<(Change, Request, Scope)>,
@@ -31,6 +33,7 @@ struct Manager {
     serial: u64,
 }
 static STATE: Mutex<Manager> = Mutex::new(Manager {
+    recovery: None,
     snapshot: None,
     draft: None,
     pending: None,
@@ -47,7 +50,14 @@ fn scan() -> Result<serde_json::Value> {
         m.rev,
         m.undo.iter().rev().map(|v| v.label.clone()).collect(),
     );
-    let json = serde_json::to_value(&snapshot).map_err(|_| "无法读取结果")?;
+    let mut json = serde_json::to_value(&snapshot).map_err(|_| "无法读取结果")?;
+    match Slot::current(m.undo.last()) {
+        Ok(slot) => {
+            json["recovery"] = serde_json::to_value(&slot).map_err(|_| "无法读取结果")?;
+            m.recovery = slot;
+        }
+        Err(_) => json["recovery"] = serde_json::json!({"state":"blocked"}),
+    }
     m.snapshot = Some(snapshot);
     Ok(json)
 }
@@ -121,6 +131,7 @@ impl Manager {
     }
     fn invalidate(&mut self) {
         self.pending = None;
+        self.recovery = None;
         self.snapshot = None;
         self.rev += 1;
     }
@@ -170,6 +181,17 @@ impl Manager {
             .ok_or("快照已过期，请重新扫描。")?
             .replay_plan()
     }
+}
+#[tauri::command]
+fn recovery(rev: u64, action: Action, scope: Option<Scope>) -> Result<()> {
+    let mut m = STATE.lock().map_err(|_| "请重启")?;
+    if m.rev != rev || m.snapshot.is_none() {
+        return Err("请重新扫描".into());
+    }
+    let slot = m.recovery.take().ok_or("请重新扫描")?;
+    let result = slot.execute(m.undo.last(), action, scope.as_ref());
+    m.invalidate();
+    result.map_err(|_| "请重新扫描".into())
 }
 #[tauri::command]
 fn undo(rev: u64) -> Result<bool> {
@@ -230,7 +252,7 @@ fn confirm_exit(window: &tauri::Window) -> bool {
     };
     // SAFETY: this window is the live owner of the close request. Both strings
     // are static, NUL terminated and contain no file names or configuration.
-    let prompt = w!("退出后无法撤销本次运行的修改。已写入的设置会保留。确认退出？\n\nExit and discard undo history? Saved settings will remain.");
+    let prompt = w!("退出将清空本次运行的撤销记录。已写入的设置和单独保存的恢复点会保留。确认退出？\n\nExit and discard undo history? Settings and separately saved recovery points will remain.");
     unsafe {
         MessageBoxW(
             Some(HWND(handle.0 as _)),
@@ -262,6 +284,7 @@ fn main() {
             preview,
             apply,
             undo,
+            recovery,
             verify,
             lab_ticket,
             benchmark,

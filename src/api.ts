@@ -70,6 +70,7 @@ export type Snapshot = Record<Exclude<Tool, "shell">, Source> & {
     lab_registry?: string;
   }[];
   rev: number;
+  recovery?:import('./recovery').Point|null;
   history: string[];
   installed: string[];
   info: {
@@ -119,6 +120,7 @@ export const api = {
   verify: (rev: number) => invoke<string[]>("verify", { rev }),
   apply: (rev: number, {token, scope}: Preview) =>
     invoke<boolean>("apply", { rev, token, scope }),
+  recovery: (rev:number,action:import('./recovery').RecoveryAction,scope?:WriteScope) => invoke<void>('recovery',{rev,action,scope}),
   undo: (rev: number) => invoke<boolean>("undo", { rev }),
   cancel: () => invoke("cancel"),
   exportReport: (report: NonNullable<ReturnType<typeof import("./labReport").reportData>>) =>

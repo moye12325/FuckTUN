@@ -1,4 +1,6 @@
-import { verifiedEntry } from './guidance';
+import { Recovery } from "./RecoveryPanel";
+import { completed, type RecoveryAction } from "./recovery";
+import { verifiedEntry } from "./guidance";
 import { ScopeReview } from "./ScopeReview";
 import { editorFailure, type Message, type Translate } from "./i18n";
 import { LanguagePicker, LanguageProvider, useText } from "./Language";
@@ -300,13 +302,19 @@ function Editor({
             <br />
             <strong>+ {text(t, diff.to, tool)}</strong>
           </pre>
-          {value?.startsWith("http://127.0.0.1:") && !verifiedEntry(value.slice(value.lastIndexOf(":")+1),data.info) && <p className="warn">{t('请核对这个端口。上次扫描没有确认它能连接，保存后下载可能失败。')}</p>}
-          <ScopeReview diff={diff} approved={approved} approve={approve} />
-          <p>
-            {t(
-              "本次会修改原配置文件。可在本次运行期间撤销，关闭软件后不保留备份。",
+          {value?.startsWith("http://127.0.0.1:") &&
+            !verifiedEntry(
+              value.slice(value.lastIndexOf(":") + 1),
+              data.info,
+            ) && (
+              <p className="warn">
+                {t(
+                  "请核对这个端口。上次扫描没有确认它能连接，保存后下载可能失败。",
+                )}
+              </p>
             )}
-          </p>
+          <ScopeReview diff={diff} approved={approved} approve={approve} />
+          <p>{t("将修改原文件。退出前可撤销，不自动保存恢复点。")}</p>
         </>
       ) : guided ? (
         busy ? (
@@ -535,12 +543,25 @@ function App() {
     }
     await scan();
   }
-  async function scan(report?: WriteReport, undoRev?: number, guided?: string) {
+  async function scan(
+    report?: WriteReport,
+    undoRev?: number,
+    guided?: string,
+    recovery?: RecoveryAction,
+  ) {
     if (!activity.begin("scan")) return;
     setCheck(undefined);
     setReceipt(undefined);
     load(true);
     try {
+      if (recovery && data?.recovery && data.recovery.state !== "blocked") {
+        await api.recovery(
+          data.rev,
+          recovery,
+          recovery === "restore" ? data.recovery.scope : undefined,
+        );
+        report = { matched: true, message: completed[recovery] };
+      }
       if (undoRev !== undefined) {
         const matched = await api.undo(undoRev);
         report = {
@@ -574,9 +595,11 @@ function App() {
       set(undefined);
       notice("");
       warn([
-        e === "配置已在外部变更，已阻止覆盖。请重新扫描。"
-          ? e
-          : "撤销失败，请核对文件并重新扫描。",
+        recovery
+          ? "恢复点操作未确认，请检查文件并重新扫描。"
+          : e === "配置已在外部变更，已阻止覆盖。请重新扫描。"
+            ? e
+            : "撤销失败，请核对文件并重新扫描。",
       ]);
     } finally {
       activity.end("scan");
@@ -656,7 +679,7 @@ function App() {
         </div>
         {data && data.history.length > 0 && (
           <button className="plain ft-reminder" onClick={() => nav("history")}>
-            {t("退出后不能撤销")}
+            {t("查看撤销与恢复")}
           </button>
         )}
         <LanguagePicker />
@@ -783,11 +806,7 @@ function App() {
                       <Network />
                       {t("本地代理入口")}
                     </h2>
-                    <p>
-                      {t(
-                        "用于新规则和测速，不修改 Windows 系统代理。",
-                      )}
-                    </p>
+                    <p>{t("用于新规则和测速，不修改 Windows 系统代理。")}</p>
                   </div>
                   <div className="address">
                     <span>127.0.0.1 :</span>
@@ -954,9 +973,7 @@ function App() {
                   >
                     <Gauge />
                     <div>
-                      <b>
-                        {t("对比同一任务的耗时与成功次数")}
-                      </b>
+                      <b>{t("对比同一任务的耗时与成功次数")}</b>
                       <p>
                         {
                           {
@@ -989,12 +1006,14 @@ function App() {
                 }}
               />
             )}
-            {page === "inventory" && (
-              <Terminal installed={data.installed} />
-            )}
+            {page === "inventory" && <Terminal installed={data.installed} />}
             <div hidden={page !== "bench"}>
               <Bench
-                scan={{ rev: data.rev, port: data.info.port, routes: data.lab_routes }}
+                scan={{
+                  rev: data.rev,
+                  port: data.info.port,
+                  routes: data.lab_routes,
+                }}
                 labMode={labMode}
                 setLabMode={setLabMode}
                 npmSource={
@@ -1077,6 +1096,15 @@ function App() {
                   )}
                 </p>
               </section>
+            )}
+            {page === "history" && (
+              <Recovery
+                key={data.rev}
+                rev={data.rev}
+                point={data.recovery}
+                busy={testing || loading || checking}
+                run={(action) => scan(undefined, undefined, undefined, action)}
+              />
             )}
             {page === "history" && (
               <section>

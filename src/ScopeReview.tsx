@@ -25,7 +25,7 @@ export function ScopeReview({
   approved,
   approve,
 }: {
-  diff: Preview;
+  diff: Pick<Preview, "token" | "scope">;
   approved?: number;
   approve: (token?: number) => void;
 }) {

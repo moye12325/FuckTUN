@@ -829,6 +829,7 @@ impl Change {
                     | ".gitconfig"
                     | ".npmrc"
                     | crate::routes::STORE
+                    | recovery::STORE
             )
         )
     }
@@ -1482,3 +1483,4 @@ fn never_echo_arbitrary_version_output() {
         assert!(version_label(invalid).is_empty());
     }
 }
+pub(crate) mod recovery;
