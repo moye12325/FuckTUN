@@ -72,8 +72,27 @@
         display: grid;
       }
       body:not(:has(#both:checked)) section {
-        grid-template-columns: 1fr;
-        max-width: 1450px;
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 1160px;
+      }
+      body:not(:has(#both:checked)) section a {
+        overflow-x: auto;
+      }
+      body:not(:has(#both:checked)) img {
+        width: 1160px;
+      }
+      .size-hint {
+        color: #b4bdbf;
+        margin: 12px auto 0;
+        max-width: 1160px;
+      }
+      body:has(#both:checked) .size-hint {
+        display: none;
+      }
+      @media (min-width: 1208px) {
+        .size-hint span {
+          display: none;
+        }
       }
       body:has(#old:checked) a:last-of-type,
       body:has(#new:checked) a:first-of-type {
@@ -122,13 +141,22 @@
         >
       </nav>
       <nav aria-label="展示方式">
-        <input id="old" type="radio" name="view" /><label for="old">旧版</label>
+        <input id="old" type="radio" name="view" /><label for="old"
+          >旧版原尺寸</label
+        >
         <input id="both" type="radio" name="view" checked /><label for="both"
           >并排</label
         >
-        <input id="new" type="radio" name="view" /><label for="new">新稿</label>
+        <input id="new" type="radio" name="view" /><label for="new"
+          >新稿原尺寸</label
+        >
       </nav>
     </header>
+    <div class="size-hint">
+      应用默认大小 1160 × 788（逻辑像素），请把浏览器缩放设为 100%。<span
+        >窗口较窄时可在图内横向滚动。</span
+      >
+    </div>
     <section class="ports">
       <p>如果 GitHub 下载很慢，第一眼能看到哪项设置值得核对吗？</p>
       <a href="ports-before.png"
