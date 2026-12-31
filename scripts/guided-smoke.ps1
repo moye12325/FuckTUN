@@ -51,9 +51,31 @@ if($GuidedCase -ne 'Standard'){
  $buttons=@(AllElements|Where-Object {$_.Current.Name -eq '预览修改' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button})
  if($buttons.Count -ne 1 -or $buttons[0].Current.IsEnabled){throw 'Duplicate write not blocked'}
  Click '取消'; Click '重新扫描'; Expect '不使用代理' 2
+ $point=Join-Path $fixture '.fucktun-recovery-v1'
+ if(Test-Path -LiteralPath $point){throw 'Unexpected automatic recovery'}
+ Click '变更记录'; Click '退出后保留恢复点'; Click '确认保留'; Expect '恢复点已保存'
+ if(!(Test-Path -LiteralPath $point -PathType Leaf)){throw 'Missing opt-in point'}
  $null=Answer-ExitPrompt 6 # IDYES
  if(!$proc.WaitForExit(6000)){throw 'Confirmation did not exit'}
  if((Get-FileHash -LiteralPath $file).Hash -ne $changed){throw 'Saved bytes changed after rescan or exit'}
+ # Restart only our isolated app, using the same synthetic user and WebView directory.
+ if($env:USERPROFILE -ne $fixture -or $env:HOME -ne $fixture -or $env:APPDATA -ne (Join-Path $fixture 'roaming')){throw 'Fixture changed'}
+ $proc=Start-Process -FilePath (Resolve-Path -LiteralPath $Executable) -WindowStyle Hidden -PassThru
+ $deadline=(Get-Date).AddSeconds(25)
+ do {
+  Start-Sleep -Milliseconds 250
+  $proc.Refresh()
+  if($proc.HasExited){throw 'Restart failed'}
+ } while(!$proc.MainWindowHandle -and (Get-Date) -lt $deadline)
+ if(!$proc.MainWindowHandle){throw 'Missing restarted window'}
+ $uia=[System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+ Expect '不使用代理' 2
+ Start-Sleep -Milliseconds 800
+ Click '变更记录';Click '预览恢复'
+ if(!(AllElements|Where-Object {$_.Current.Name -eq '确认恢复' -and !$_.Current.IsEnabled})){throw 'Missing restore approval gate'}
+ Click '授权以上范围';Click '确认恢复';Expect '已恢复原设置，文件回读一致。'
+ if((Get-FileHash -LiteralPath $file).Hash -ne $hash -or (Test-Path -LiteralPath $point)){throw 'Restore mismatch or point remains'}
+ 'Offline restart recovery passed (opt-in, scope approval, original bytes, point cleared)'
  'Offline guided confirm passed (disable, duplicate prevention, rescan, explicit exit)'
  return
 }

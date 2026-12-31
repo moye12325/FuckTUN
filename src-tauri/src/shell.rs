@@ -204,6 +204,7 @@ fn read_profile(home: &Path, kind: ShellKind) -> Result<Option<String>> {
     guarded::read(&profile_path(home, kind)).map_err(|_| "原配置受保护或规则重叠".into())
 }
 
+#[cfg(test)]
 pub(crate) fn parse_shell_value(raw: &str) -> Result<ShellProxyConfig> {
     let (port_str, ids) = raw
         .split_once('|')

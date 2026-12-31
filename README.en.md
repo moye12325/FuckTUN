@@ -34,6 +34,8 @@
 
 v0.6.0 · Synthetic example · [Preview scope](docs/images/preview-v0.6.0.png) · [Check the result](docs/images/result-v0.6.0.png) · [Older v0.4.1 demo](docs/images/demo.gif)
 
+> **Testing feat/terminal-hub?** See the [v0.7 preview quick start](docs/PREVIEW-07.md#english) and [offline acceptance report](docs/PREVIEW-07-ACCEPTANCE.md). This branch removes whole-terminal proxy launches and adds port checks, an optional single recovery point, one-site checks and download confirmation. Screenshots, release downloads and features below refer to v0.6.0.
+
 ## Features
 
 - **Guided per-host Git rules.** Use the home-page guide to set a proxy for `github.com` without changing GitLab, other HTTPS hosts, or SSH remotes.
@@ -41,7 +43,7 @@ v0.6.0 · Synthetic example · [Preview scope](docs/images/preview-v0.6.0.png) �
 - **Independent registry and proxy settings.** Edit npm’s `noproxy` without switching registries, or change the registry without touching proxy settings, with shared pnpm/Bun impact hints.
 - **Verification & safe undo.** Byte-for-byte readback after writes and undo, optional offline Git/npm replay, preview-before-write conflict guards, and close confirmation while session undo backups are active.
 - **Real workloads & opt-in history.** Compare direct and proxied runs against the same repository or package, with optional local 3-round summary history (off by default). Simulate a Claude Code upgrade in a temporary directory without updating your CLI.
-- **Tool scope, not the whole machine.** Preview shared readers. No Clash rule writes or Agent injection. A temporary terminal requires explicit permission for the window and its children.
+- **Tool scope, not the whole machine.** Preview shared readers. No Clash rule writes or Agent injection. In v0.6.0, a temporary terminal requires explicit permission for the window and its children.
 
 ## Installation
 

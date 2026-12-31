@@ -70,14 +70,32 @@ function PickFixture([string]$button,[string]$path){
 }
 function SelectOption([string]$label,[string]$name){
  $box=AllElements|Where-Object {$_.Current.Name -eq $label -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox}|Select-Object -First 1
- if(!$box){throw 'Missing option selector'}
+ if(!$box -or !$box.Current.IsEnabled){throw 'Missing option selector'}
  $expand=$box.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
- $expand.Expand()
- $until=(Get-Date).AddSeconds(5)
- do {
-  Start-Sleep -Milliseconds 200
-  $item=$box.FindAll('Descendants',[System.Windows.Automation.Condition]::TrueCondition)|Where-Object { $_.Current.Name -eq $name -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and $_.GetCurrentPropertyValue([System.Windows.Automation.AutomationElement]::IsSelectionItemPatternAvailableProperty)}|Select-Object -First 1
- } until($item -or (Get-Date) -ge $until)
+ # A native picker can return focus asynchronously. WebView2 may dismiss a menu
+ # in under 250 ms. Wait for focus, then inspect this control immediately. Only
+ # the read-only expansion may be retried, never selection or a write.
+ $item=$null
+ foreach($attempt in 1..3){
+  if($proc.HasExited -or [ProjectDialog]::GetLastActivePopup($proc.MainWindowHandle) -ne $proc.MainWindowHandle){throw 'Fixture no longer ready'}
+  if($expand.Current.ExpandCollapseState -eq 'Collapsed'){
+   # Re-focusing an already focused WebView combo immediately before Expand
+   # can close the popup again (e.g. changing the same history filter twice).
+   if(!$box.Current.HasKeyboardFocus){$box.SetFocus()}
+   $until=(Get-Date).AddSeconds(2)
+   while(!$box.Current.HasKeyboardFocus -and (Get-Date) -lt $until){Start-Sleep -Milliseconds 25}
+   if(!$box.Current.HasKeyboardFocus){continue}
+   if($box.Current.IsOffscreen){continue}
+   $expand.Expand()
+  }
+  $until=(Get-Date).AddSeconds(2)
+  do {
+   $item=$box.FindAll('Descendants',[System.Windows.Automation.Condition]::TrueCondition)|Where-Object { $_.Current.Name -eq $name -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and $_.GetCurrentPropertyValue([System.Windows.Automation.AutomationElement]::IsSelectionItemPatternAvailableProperty)}|Select-Object -First 1
+   if($item){break}
+   Start-Sleep -Milliseconds 25
+  } while((Get-Date) -lt $until)
+  if($item){break}
+ }
  if(!$item){throw "Missing option: $name"}
  $select=$item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
  $select.Select()

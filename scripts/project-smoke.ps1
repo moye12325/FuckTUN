@@ -59,24 +59,8 @@ PickFixture '重新选择并扫描' (Join-Path $fixture 'empty-fixture')
 if([ProjectDialog]::GetLastActivePopup($proc.MainWindowHandle) -ne $proc.MainWindowHandle){throw 'Dialog still open'}
 Expect '未识别普通 Git 工作树或独立 npm 项目。请检查目录、权限和 64 KiB 限制。'
 Expect '清除结果' 0
-# Select only the language control in the synthetic app. A shell dialog
-# returning focus can dismiss the menu before the WebView exposes its items.
-$box=AllElements |Where-Object {$_.Current.Name -eq '语言' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox} |Select-Object -First 1
-if(!$box -or !$box.Current.IsEnabled -or $box.Current.IsOffscreen){throw 'Language control unavailable'}
-$expand=$box.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
-$en=$null
-foreach($attempt in 1..2){
- if($expand.Current.ExpandCollapseState -eq 'Collapsed'){$expand.Expand()}
- $until=(Get-Date).AddSeconds(4)
- do {
-  Start-Sleep -Milliseconds 250
-  $en=$box.FindAll('Descendants',[System.Windows.Automation.Condition]::TrueCondition)|Where-Object {$_.Current.Name -eq 'English' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem}|Select-Object -First 1
- } until($en -or (Get-Date) -gt $until)
- if($en){break}
-}
-if(!$en){throw "No English item; language control state: $($expand.Current.ExpandCollapseState)"}
-$en.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select();Start-Sleep 1
-if($expand.Current.ExpandCollapseState -eq 'Expanded'){$expand.Collapse()}
+SelectOption '语言' 'English'
+Expect 'Choose project'
 PickFixture 'Choose project' $b
 Expect 'Official npm registry' 3
 CheckPrivate

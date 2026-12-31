@@ -167,18 +167,7 @@ $img.Dispose()
    }
    Click 'Claude Code';Click '官方基准';Expect '模拟升级'
    if(!(AllElements|Where-Object {$_.Current.Name -match '用户配置：代理 · 候选：直连'})){throw 'Missing scanned baseline'}
-   $rounds=AllElements|Where-Object {$_.Current.Name -eq '轮数' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox}|Select-Object -First 1
-   $expand=$rounds.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
-   $expand.Expand()
-   $until=(Get-Date).AddSeconds(5)
-   do {
-    Start-Sleep -Milliseconds 200
-    $three=$rounds.FindAll('Descendants',[System.Windows.Automation.Condition]::TrueCondition)|Where-Object {$_.Current.Name -eq '中位数 · 3 轮' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem}|Select-Object -First 1
-   } until($three -or (Get-Date) -ge $until)
-   if(!$three){throw 'No 3-round option'}
-   $three.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-   Start-Sleep -Milliseconds 500
-   if($expand.Current.ExpandCollapseState -eq 'Expanded'){$expand.Collapse()}
+   SelectOption '轮数' '中位数 · 3 轮'
    Click '双源对照';Click '模拟升级';Expect '4 组 × 3 轮 · 共 12 次'
    if(AllElements|Where-Object {$_.Current.Name -match '当前源不可用'}){throw 'Dual experiment should not claim an unavailable registry'}
    if(!(AllElements|Where-Object {$_.Current.Name -eq '开始对照测速' -and !$_.Current.IsEnabled})){throw 'Upgrade budget not enforced'}
@@ -210,7 +199,7 @@ $img.Dispose()
    'Offline history opt-in smoke passed';return
   }
   if($VerifyGit){
-   Expect '未设置 · 继承'
+   Expect '未单独设置'
    Click '高级工具';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
    Click '开发工具';Click '代理规则';Click '编辑';Save;Expect '已写入，文件回读一致。请在对应工具中核对生效范围。'
    Click '高级工具';Click '配置检查';Expect '未复核' 3;Click '工具复核';Expect '读回一致' 3
