@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"
+    />
+    <title>FuckTUN · 桌面方案 B 评审</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #0d0f10;
+        color: #eef0ef;
+        font:
+          14px/22px "Segoe UI",
+          "Microsoft YaHei UI",
+          sans-serif;
+        max-width: 3060px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      header,
+      nav {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      header {
+        justify-content: space-between;
+      }
+      h1 {
+        font-size: 16px;
+        line-height: 24px;
+        margin: 0;
+      }
+      input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+      }
+      label {
+        color: #cbd1d2;
+        padding: 8px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      input:checked + label {
+        background: #252e1f;
+        color: #c0f57a;
+      }
+      input:focus-visible + label,
+      a:focus-visible {
+        outline: 2px solid #c0f57a;
+        outline-offset: 2px;
+      }
+      section {
+        display: none;
+        gap: 16px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin: 0 auto;
+      }
+      body:has(#ports:checked) .ports,
+      body:has(#home:checked) .home,
+      body:has(#confirm:checked) .confirm,
+      body:has(#lab:checked) .lab {
+        display: grid;
+      }
+      body:not(:has(#both:checked)) section {
+        grid-template-columns: 1fr;
+        max-width: 1450px;
+      }
+      body:has(#old:checked) a:last-of-type,
+      body:has(#new:checked) a:first-of-type {
+        display: none;
+      }
+      a,
+      p {
+        color: #b4bdbf;
+        text-decoration: none;
+      }
+      p {
+        grid-column: 1/-1;
+        margin: 24px 0 0;
+        border-top: 1px solid #34393c;
+        padding-top: 16px;
+        color: #eef0ef;
+      }
+      img {
+        width: 100%;
+        display: block;
+        outline: 1px solid #333739;
+        margin: 8px 0 0;
+      }
+      footer {
+        margin: 20px auto;
+        color: #a6afb1;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>FuckTUN　/　桌面方案 B</h1>
+      <nav aria-label="场景">
+        <input id="ports" type="radio" name="scene" checked /><label for="ports"
+          >端口不同</label
+        >
+        <input id="home" type="radio" name="scene" /><label for="home"
+          >日常首页</label
+        >
+        <input id="confirm" type="radio" name="scene" /><label for="confirm"
+          >确认修改</label
+        >
+        <input id="lab" type="radio" name="scene" /><label for="lab"
+          >网络实验室</label
+        >
+      </nav>
+      <nav aria-label="展示方式">
+        <input id="old" type="radio" name="view" /><label for="old">旧版</label>
+        <input id="both" type="radio" name="view" checked /><label for="both"
+          >并排</label
+        >
+        <input id="new" type="radio" name="view" /><label for="new">新稿</label>
+      </nav>
+    </header>
+    <section class="ports">
+      <p>如果 GitHub 下载很慢，第一眼能看到哪项设置值得核对吗？</p>
+      <a href="ports-before.png"
+        >旧版 · 隔离实拍<img alt="旧版端口不同" src="ports-before.png"
+      /></a>
+      <a href="ports.png"
+        >方案 B · 静态设计稿<img alt="新版端口不同" src="ports.png"
+      /></a>
+    </section>
+    <section class="home">
+      <p>能否看出 GitHub、GitLab 和 npm 分别设置了什么？这里测过下载速度吗？</p>
+      <a href="home-before.png"
+        >旧版 · 隔离实拍<img alt="旧版首页" src="home-before.png"
+      /></a>
+      <a href="home.png"
+        >方案 B · 静态设计稿<img alt="新版首页" src="home.png"
+      /></a>
+    </section>
+    <section class="confirm">
+      <p>确认之后会改哪个端口、影响哪些项目？如果改错了，在哪里撤销？</p>
+      <a href="confirm-before.png"
+        >旧版 · 隔离实拍<img alt="旧版预览" src="confirm-before.png"
+      /></a>
+      <a href="confirm.png"
+        >方案 B · 静态设计稿<img alt="新版预览" src="confirm.png"
+      /></a>
+    </section>
+    <section class="lab">
+      <p>为什么不能开始？如果想保留两个源，应该改哪项？</p>
+      <a href="lab-before.png"
+        >旧版 · 隔离实拍<img alt="旧版实验室" src="lab-before.png"
+      /></a>
+      <a href="lab.png"
+        >方案 B · 静态设计稿<img alt="新版实验室" src="lab.png"
+      /></a>
+    </section>
+    <footer>
+      合成场景 · 点击图片看原图（1450 × 985） · 仅供评审，图中操作不会执行
+    </footer>
+  </body>
+</html>
