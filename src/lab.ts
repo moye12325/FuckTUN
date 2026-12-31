@@ -2,6 +2,12 @@ const official = "https://registry.npmjs.org/";
 const mirror = "https://registry.npmmirror.com/";
 export type LabMode = "official" | "current" | "dual";
 
+export function registryHost(value: string | null | undefined) {
+  return value === official || value === mirror
+    ? new URL(value).hostname
+    : null;
+}
+
 // Never pass a scanned address to the runner: select a static backend preset.
 export function labCases(
   target: string,
@@ -20,7 +26,7 @@ export function labCases(
       ? [official, mirror]
       : mode === "official"
         ? [official]
-        : source === official || source === mirror
+        : source && registryHost(source)
           ? [source]
           : [];
   return registries.map((registry) => {

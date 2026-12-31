@@ -10,10 +10,22 @@ import {
   Square,
   ArrowRight,
   FlaskConical,
+  GitBranch,
+  Package,
   Trash2,
 } from "lucide-react";
-import { labCases, type LabMode } from "./lab";
-import { stats, compare, matrix, checkedSample, type Attempt } from "./stats";
+import { labCases, registryHost, type LabMode } from "./lab";
+import { stats, compare, matrix } from "./stats";
+import {
+  labPlan,
+  runPlan,
+  labError,
+  batchProgress,
+  type Outcome,
+  type Pair,
+  type Step,
+} from "./labRun";
+import "./lab.css";
 
 export type Native = Exclude<Tool, "shell">;
 const targets = [
@@ -34,12 +46,11 @@ const desc = {
 } as const;
 const shortId = (id: string) => (id.length > 44 ? id.slice(0, 24) + "…" : id);
 const seconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
-type Pair = {
-  direct: Attempt[];
-  proxy: Attempt[];
+type Batch = {
+  key: string;
   stamp: string;
-  port: string;
-  rounds: number;
+  pairs: Record<string, Pair>;
+  status: "running" | Outcome;
 };
 export function Bench({
   port,
@@ -67,248 +78,349 @@ export function Bench({
   settings: (tool: Native) => void;
 }) {
   const t = useText();
-  const failure = (value: string) =>
-    value === "已取消" ||
-    value === "测速服务不可用" ||
-    value === "样本与预设或参数组不一致"
-      ? t(value)
-      : t("测速失败");
+  const failure = (value: string) => t(labError(value));
   const [history] = useState(createBrowserHistoryStore);
   const [simulate, setSimulate] = useState(false);
+  const [light, setLight] = useState(true);
   const [rounds, repeat] = useState(1);
-  const [results, update] = useState<Record<string, Pair>>({});
-  const [current, set] = useState("");
+  const [runs, setRuns] = useState<Record<string, Batch>>({});
+  const [current, setCurrent] = useState<Step>();
+  const [stopping, setStopping] = useState(false);
   const cancel = useRef(false);
   const visible = targets.filter(([id, tool]) =>
     target === "all" ? tool === "git" : target === id,
   );
-  const npm = visible[0][1] === "npm";
+  const tool = visible[0][1];
+  const host = registryHost(npmSource);
+  const npm = tool === "npm";
+  const refs = tool === "git" && light;
   const paired = npm && labMode === "dual";
   const upgrade = target === "claude" && simulate;
   const cases = visible.flatMap(([id, tool, name, detail]) =>
-    labCases(id, labMode, npmSource, upgrade, port, rounds).map((c) => ({
+    labCases(id, labMode, npmSource, upgrade, port, rounds, refs).map((c) => ({
       ...c,
       tool,
       name,
       detail,
     })),
   );
+  const plan = labPlan(cases, rounds);
+  const key = cases.map((c) => c.key).join("|");
+  // One last batch per task combination, never join old and new repositories.
+  const slot = cases.map((c) => c.id).join("|") + (npm ? labMode : "");
+  const batch = runs[slot]?.key === key ? runs[slot] : undefined;
+  function update(next: Batch | ((prev: Batch) => Batch)) {
+    setRuns((old) => ({
+      ...old,
+      [slot]: typeof next === "function" ? next(old[slot]) : next,
+    }));
+  }
+  const results = batch?.pairs ?? {};
+  const progress = batchProgress(Object.values(results));
+  const complete = batch?.status === "complete";
   const series = cases.flatMap(({ key }) => [
     stats(results[key]?.direct ?? [], upgrade),
     stats(results[key]?.proxy ?? [], upgrade),
   ]);
   const scale = Math.max(1, ...series.map((s) => s.ms ?? 0));
-  const batch = cases.length ? results[cases[0].key] : undefined;
   async function run() {
-    if (!cases.length || testing || !validPort(port)) return;
-    if (scanning || !busy(true)) return;
+    if (!plan.length || testing || scanning || !validPort(port) || !busy(true))
+      return;
     cancel.current = false;
-    const stamp = new Date().toLocaleTimeString();
-    const fresh: Record<string, Pair> = {};
-    for (const { key } of cases)
-      fresh[key] = { direct: [], proxy: [], stamp, port, rounds };
-    update((r) => ({ ...r, ...fresh }));
+    setStopping(false);
+    const pairs: Record<string, Pair> = {};
+    for (const item of cases) pairs[item.key] = { direct: [], proxy: [] };
+    const start: Batch = {
+      key,
+      stamp: new Date().toLocaleTimeString(),
+      pairs,
+      status: "running",
+    };
+    update(start);
     try {
       const capture = collectHistory(history, cases, rounds);
-      const ticket = await api.ticket();
-      if (cancel.current) {
-        update((r) => ({
-          ...r,
-          [cases[0].key]: { ...fresh[cases[0].key], direct: ["已取消"] },
-        }));
-        return;
-      }
-      for (let round = 0; round < rounds; round++) {
-        for (const { id, key } of round % 2 ? [...cases].reverse() : cases) {
-          const order: ("direct" | "proxy")[] =
-            round % 2 ? ["proxy", "direct"] : ["direct", "proxy"];
-          for (const mode of order) {
-            if (cancel.current) return;
-            set(id + mode);
-            let sample: Attempt;
-            try {
-              const expected = mode === "proxy" ? Number(port) : null;
-              sample = checkedSample(
-                id,
-                expected,
-                await api.run(id, expected, ticket),
-              );
-            } catch {
-              sample = "测速失败";
-            }
-            if (cancel.current) sample = "已取消";
-            else capture?.push(id, mode, sample);
-            update((r) => ({
-              ...r,
-              [key]: { ...r[key], [mode]: [...r[key][mode], sample] },
-            }));
-          }
-        }
-      }
-      if (!cancel.current) void capture?.finish();
+      const status = await runPlan(
+        plan,
+        Number(port),
+        api,
+        () => cancel.current,
+        setCurrent,
+        (step, sample) => {
+          const { id, key, mode } = step;
+          capture?.push(id, mode, sample);
+          update((previous) => {
+            const pair = previous.pairs[key];
+            return {
+              ...previous,
+              pairs: {
+                ...previous.pairs,
+                [key]: { ...pair, [mode]: [...pair[mode], sample] },
+              },
+            };
+          });
+        },
+      );
+      update((previous) => ({ ...previous, status }));
+      if (status === "complete") void capture?.finish();
     } catch {
-      update((r) => ({
-        ...r,
-        [cases[0].key]: { ...fresh[cases[0].key], direct: ["测速服务不可用"] },
-      }));
+      update((previous) => ({ ...previous, status: "unavailable" }));
     } finally {
       busy(false);
-      set("");
+      setCurrent(undefined);
+      setStopping(false);
     }
   }
+  const task = upgrade
+    ? t("模拟升级")
+    : refs
+      ? t("检查仓库连接")
+      : tool === "git"
+        ? t("浅克隆对照")
+        : npm
+          ? t("隔离冷安装")
+          : visible[0][2];
   return (
-    <>
-      <div className="tabs labTabs">
-        {[
-          ["all", t("Git 对照")],
-          ...targets.map(([id, , name]) => [id, name]),
-        ].map(([id, name]) => (
-          <button
-            key={id}
-            className={target === id ? "active" : ""}
-            onClick={() => choose(id)}
-            disabled={testing}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      {npm && (
-        <div className="labChoices">
-          <div className="tabs labTabs" role="group" aria-label={t("软件源")}>
-            {(
-              [
-                ["official", t("官方基准")],
-                ["current", t("当前源对照")],
-                ["dual", t("双源对照")],
-              ] as const
-            ).map(([id, name]) => (
+    <div className="lab">
+      <section className="labSetup">
+        <div className="labTitle">
+          <h2>
+            <FlaskConical />
+            {t("任务对照")}
+          </h2>
+          <p>{t("比较同一任务的两种代理参数，不改变你的配置。")}</p>
+        </div>
+        <div
+          className="tabs labTabs labTargets"
+          role="group"
+          aria-label={t("实验任务")}
+        >
+          {[
+            ["all", t("Git 对照")],
+            ...targets.map(([id, , name]) => [id, name]),
+          ].map(([id, name]) => (
+            <button
+              key={id}
+              aria-pressed={target === id}
+              className={target === id ? "active" : ""}
+              onClick={() => choose(id)}
+              disabled={testing}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        {tool === "git" && (
+          <div className="tabs labTabs" role="group" aria-label="Git HTTPS">
+            {[true, false].map((on) => (
               <button
-                key={id}
-                disabled={testing || (id === "current" && !npmSource)}
-                aria-pressed={labMode === id}
-                className={labMode === id ? "active" : ""}
-                onClick={() => setLabMode(id)}
+                key={String(on)}
+                disabled={testing}
+                className={on === light ? "active" : ""}
+                aria-pressed={on === light}
+                onClick={() => setLight(on)}
               >
-                {name}
+                {on ? t("检查仓库连接") : t("浅克隆对照")}
               </button>
             ))}
           </div>
-          {target === "claude" && (
-            <div
-              className="tabs labTabs"
-              role="group"
-              aria-label={t("实验任务")}
-            >
-              {([false, true] as const).map((on) => (
+        )}
+        {npm && (
+          <div className="labChoices">
+            <div className="tabs labTabs" role="group" aria-label={t("软件源")}>
+              {(
+                [
+                  ["official", t("官方基准")],
+                  ["current", t("当前源对照")],
+                  ["dual", t("双源对照")],
+                ] as const
+              ).map(([id, name]) => (
                 <button
-                  key={String(on)}
-                  disabled={testing}
-                  aria-pressed={upgrade === on}
-                  className={upgrade === on ? "active" : ""}
-                  onClick={() => setSimulate(on)}
+                  key={id}
+                  disabled={testing || (id === "current" && !host)}
+                  aria-pressed={labMode === id}
+                  className={labMode === id ? "active" : ""}
+                  onClick={() => setLabMode(id)}
                 >
-                  {on ? t("模拟升级") : t("隔离冷安装")}
+                  {name}
                 </button>
               ))}
             </div>
-          )}
-        </div>
-      )}
-      <div className="controls">
-        <select
-          aria-label={t("轮数")}
-          value={rounds}
-          disabled={testing}
-          onChange={(e) => repeat(Number(e.target.value))}
-        >
-          <option value="1">{t("快速 · 1 轮")}</option>
-          <option value="3">{t("中位数 · 3 轮")}</option>
-        </select>
-        <div className="address">
-          <span>127.0.0.1 :</span>
-          <input
-            aria-label={t("测速代理端口")}
-            value={port}
-            maxLength={5}
-            placeholder={t("端口")}
-            disabled={testing}
-            onChange={(e) => setPort(e.target.value)}
-          />
-        </div>
-        {testing ? (
-          <button
-            onClick={() => {
-              cancel.current = true;
-              api.cancel();
-            }}
-          >
-            <Square />
-            {t("停止测速")}
-          </button>
-        ) : (
-          <button
-            className="primary"
-            onClick={run}
-            disabled={scanning || !validPort(port) || !cases.length}
-          >
-            <Play />
-            {t("开始对照测速")}
-          </button>
+            {target === "claude" && (
+              <div
+                className="tabs labTabs"
+                role="group"
+                aria-label={t("实验任务")}
+              >
+                {([false, true] as const).map((on) => (
+                  <button
+                    key={String(on)}
+                    disabled={testing}
+                    aria-pressed={upgrade === on}
+                    className={upgrade === on ? "active" : ""}
+                    onClick={() => setSimulate(on)}
+                  >
+                    {on ? t("模拟升级") : t("隔离冷安装")}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
-      </div>
-      <p>
-        {upgrade
-          ? t(
-              "Claude Code 2.1.357 → 2.1.358 · 独立准备旧版，换空缓存后只计升级耗时。{rounds} 轮共 {count} 次准备和同样次数的升级，可能超过 1 GB。禁用脚本，不改本机 CLI。",
-              { rounds, count: rounds * cases.length * 2 },
-            )
-          : paired
-            ? t(
-                "npm 隔离冷安装 · 每轮下载四份依赖，{rounds} 轮共 {count} 次，可能超过 1 GB。禁用脚本，不更新本机 CLI。",
-                { rounds, count: rounds * 4 },
-              )
-            : t(desc[visible[0][1]])}
-      </p>
-      {npm && (
-        <div className="labEvidence">
-          <span>
-            {npmSource
-              ? t("上次扫描 · 用户默认源：{host}", {
-                  host: new URL(npmSource).hostname,
-                })
-              : t(
+        {plan.length > 0 && (
+          <p>
+            {upgrade
+              ? t(
+                  "Claude Code 2.1.357 → 2.1.358 · 独立准备旧版，换空缓存后只计升级耗时。{rounds} 轮共 {count} 次准备和同样次数的升级，可能超过 1 GB。禁用脚本，不改本机 CLI。",
+                  { rounds, count: plan.length },
+                )
+              : refs
+                ? t(
+                    "Git ls-remote · 只查远端提交，不下载仓库。每次最多 15 秒，不代表克隆速度。",
+                  )
+                : paired
+                  ? t(
+                      "npm 隔离冷安装 · 每轮下载四份依赖，{rounds} 轮共 {count} 次，可能超过 1 GB。禁用脚本，不更新本机 CLI。",
+                      { rounds, count: plan.length },
+                    )
+                  : t(desc[tool])}
+          </p>
+        )}
+        {npm && (
+          <div className="labEvidence">
+            {host && (
+              <span>{t("上次扫描 · 用户默认源：{host}", { host })}</span>
+            )}
+            {plan.length ? (
+              <span>
+                {t(
+                  "仅支持 Node 22.22.3 / npm 10.9.8。使用隔离项目，不跟随跨站下载。",
+                )}
+              </span>
+            ) : (
+              <span className="warn">
+                {t(
                   "当前源不可用：需在用户 .npmrc 明确指定受支持的公共源，且无作用域、覆盖或受保护项。",
                 )}
-            {cases.length
-              ? t(
-                  " · 限 Node 22.22.3 / npm 10.9.8，跨站下载会被阻止。按参数分组，不复现项目配置，不证明首跳或 Clash 出站。",
-                )
-              : t(" 请重新扫描或手动选择基准。")}
-          </span>
-          {paired && (
-            <b role="status">
-              {testing
-                ? t("正在对照…")
-                : batch
-                  ? matrix(series, batch.rounds)
-                  : t("单轮仅供参考，3 轮均成功且产物一致才排名。")}
+                {t(" 请重新扫描或手动选择基准。")}
+              </span>
+            )}
+          </div>
+        )}
+        {plan.length > 0 && (
+          <div className="labMeta">
+            <b>
+              {t("{groups} 组 × {rounds} 轮 · 共 {count} 次", {
+                groups: cases.length * 2,
+                rounds,
+                count: plan.length,
+              })}
             </b>
+            {!refs && <span>{t("每阶段最多 120 秒。")}</span>}
+            <span>
+              {rounds === 1
+                ? t("单轮耗时仅供参考，不排名")
+                : t("三轮交替顺序，全部成功且起点和产物一致才比较。")}
+            </span>
+          </div>
+        )}
+        <div className="controls">
+          <select
+            aria-label={t("轮数")}
+            value={rounds}
+            disabled={testing}
+            onChange={(e) => repeat(Number(e.target.value))}
+          >
+            <option value="1">{t("快速 · 1 轮")}</option>
+            <option value="3">{t("中位数 · 3 轮")}</option>
+          </select>
+          <div className="address">
+            <span>127.0.0.1 :</span>
+            <input
+              aria-label={t("测速代理端口")}
+              value={port}
+              maxLength={5}
+              placeholder={t("端口")}
+              disabled={testing}
+              onChange={(e) => setPort(e.target.value)}
+            />
+          </div>
+          {testing ? (
+            <button
+              disabled={stopping}
+              onClick={() => {
+                cancel.current = true;
+                setStopping(true);
+                // Do not advance to another step even if the cancellation IPC fails.
+                void api.cancel().catch(() => {});
+              }}
+            >
+              <Square />
+              {stopping ? t("正在停止…") : t("停止测速")}
+            </button>
+          ) : (
+            <button
+              className="primary"
+              onClick={run}
+              disabled={scanning || !validPort(port) || !cases.length}
+            >
+              <Play />
+              {t("开始对照测速")}
+            </button>
           )}
         </div>
+        {!validPort(port) && (
+          <p className="warn">{t("请输入 1–65535 之间的端口。")}</p>
+        )}
+      </section>
+      {batch && (
+        <section className="labProgress" role="status">
+          <div className="labTitle">
+            <h2>
+              <Clock3 />
+              {batch.status === "cancelled"
+                ? t("已取消")
+                : batch.status === "unavailable"
+                  ? t("测速服务不可用")
+                  : complete
+                    ? t("实验完成")
+                    : stopping
+                      ? t("正在停止…")
+                      : current
+                        ? t("测试中")
+                        : t("准备实验…")}
+            </h2>
+            <span>
+              {task} · {batch.stamp}
+            </span>
+            <b>
+              {t("成功 {success} · 失败 {failed} · 未完成 {left}", {
+                ...progress,
+                left: plan.length - progress.done,
+              })}
+            </b>
+          </div>
+          <progress
+            aria-label={t("本次实验")}
+            value={progress.done}
+            max={plan.length}
+          />
+          {complete && paired && <b>{matrix(series, rounds, t)}</b>}
+          {complete && (
+            <p>{t("先看成功次数，再看耗时。条形越短，成功样本耗时越少。")}</p>
+          )}
+        </section>
       )}
       {cases.map(({ id, tool, name, detail, key, registry }, index) => {
         const pair = results[key];
         const a = series[index * 2],
           b = series[index * 2 + 1];
         const max = paired ? scale : Math.max(1, a.ms ?? 0, b.ms ?? 0);
-        const active = current === id + "direct" || current === id + "proxy";
-        const verdict =
-          pair && !active && !paired ? compare(a, b, pair.rounds) : "";
+        const active = current?.key === key;
+        const verdict = complete && !paired ? compare(a, b, rounds, t) : "";
         return (
-          <section className="sample" key={id}>
+          <section className={pair ? "sample" : "sample labPreview"} key={id}>
             <h2>
-              <FlaskConical />
+              {tool === "git" ? <GitBranch /> : <Package />}
               {name}
               <small>{detail}</small>
               {registry && (
@@ -319,52 +431,75 @@ export function Bench({
                   {npmSource === registry ? t(" · 与用户默认源一致") : ""}
                 </small>
               )}
-              <strong>{active ? t("测试中") : verdict}</strong>
+              {(active || verdict) && (
+                <b className="labVerdict">{active ? t("测试中") : verdict}</b>
+              )}
             </h2>
-            {(["direct", "proxy"] as const).map((mode, i) => {
-              const data = pair?.[mode] ?? [];
-              const s = i ? b : a;
-              const live = current === id + mode;
-              return (
-                <div key={mode} className={"series " + mode}>
-                  <b>{i ? t("代理参数") : t("直连参数")}</b>
-                  <div>
-                    <div className={"track " + (live ? "running" : "")}>
-                      <div style={{ width: `${((s.ms ?? 0) / max) * 100}%` }} />
+            {!pair && (
+              <div className="labPaths">
+                <span>{t("直连参数")}</span>
+                <span>{t("代理参数")}</span>
+              </div>
+            )}
+            {pair &&
+              (["direct", "proxy"] as const).map((mode, i) => {
+                const data = pair?.[mode] ?? [];
+                const s = i ? b : a;
+                const live = active && current.mode === mode;
+                return (
+                  <div key={mode} className={"series " + mode}>
+                    <b>{i ? t("代理参数") : t("直连参数")}</b>
+                    <div>
+                      <div className={"track " + (live ? "running" : "")}>
+                        <div
+                          style={{ width: `${((s.ms ?? 0) / max) * 100}%` }}
+                        />
+                      </div>
+                      <small>
+                        {live
+                          ? t("第 {round} 轮 · 正在请求…", {
+                              round: current.round,
+                            })
+                          : data.length > 1 &&
+                              typeof data[0] === "string" &&
+                              data.every((item) => item === data[0])
+                            ? `${failure(data[0])} × ${data.length}`
+                            : !data.length
+                              ? batch && !testing
+                                ? t("未完成")
+                                : t("等待测试")
+                              : data
+                                  .map((x) =>
+                                    typeof x === "string"
+                                      ? failure(x)
+                                      : seconds(x.ms),
+                                  )
+                                  .join("  /  ")}
+                      </small>
                     </div>
-                    <small>
-                      {live
-                        ? t("第 {round} 轮 · 正在请求…", {
-                            round: data.length + 1,
-                          })
-                        : !data.length
-                          ? t("等待测试")
-                          : data
-                              .map((x) =>
-                                typeof x === "string"
-                                  ? failure(x)
-                                  : seconds(x.ms),
-                              )
-                              .join("  /  ")}
-                    </small>
+                    <div className="labCount">
+                      <b className={s.success < s.attempts ? "warn" : ""}>
+                        {s.success}/{rounds}
+                      </b>
+                      <small>{t("成功")}</small>
+                    </div>
+                    <div className="rate">
+                      {s.ms ? seconds(s.ms) : "—"}
+                      <small>
+                        {rounds === 3
+                          ? t("成功样本中位数")
+                          : upgrade
+                            ? t("升级耗时")
+                            : t("总耗时")}
+                      </small>
+                    </div>
                   </div>
-                  <div className="rate">
-                    {s.ms ? seconds(s.ms) : "—"}
-                    <small>
-                      {pair
-                        ? `${s.success}/${pair.rounds} ${t("成功")}${pair.rounds === 3 && s.success === 3 ? t(" · 中位数") : ""}`
-                        : upgrade
-                          ? t("升级耗时")
-                          : t("总耗时")}
-                    </small>
-                  </div>
-                </div>
-              );
-            })}
-            {pair && (
+                );
+              })}
+            {pair && batch && (
               <div className="record">
-                {pair.stamp} · :{pair.port} · {pair.rounds} {t("轮 ·")}{" "}
-                {tool === "conda" && b.verified && b.success === pair.rounds
+                127.0.0.1:{port} ·{" "}
+                {tool === "conda" && b.verified && b.success === rounds
                   ? t("代理组对端与指定端口一致，直连组首跳未知")
                   : t("按参数分组，首跳未知")}
                 {t(" · Clash 出站未知")}
@@ -376,7 +511,7 @@ export function Bench({
                 )}
               </div>
             )}
-            {pair && (
+            {pair && a.attempts + b.attempts > 0 && (
               <details>
                 <summary>{t("每轮详情")}</summary>
                 {(["direct", "proxy"] as const).flatMap((mode) =>
@@ -387,7 +522,10 @@ export function Bench({
                       {typeof x !== "string" &&
                         x.start &&
                         x.setup_ms !== undefined &&
-                        `准备 ${seconds(x.setup_ms)} · ${shortId(x.start)} → 升级 `}
+                        t("准备 {time} · {start} → 升级 ", {
+                          time: seconds(x.setup_ms),
+                          start: shortId(x.start),
+                        })}
                       {typeof x === "string"
                         ? failure(x)
                         : `${seconds(x.ms)} · ${shortId(x.commit)} ${x.bytes ? ` · ${(x.bytes / 1048576).toFixed(2)} MiB · ${(((x.bytes / 1048576) * 1000) / x.ms).toFixed(2)} MiB/s` : ""}`}
@@ -400,18 +538,18 @@ export function Bench({
         );
       })}
       <p className="help">
-        <Clock3 />
-        {t(
-          "条形越短越快。每轮交替顺序，每阶段上限 120 秒。仅按参数分组，Clash 出站未知。单轮仅供参考；三轮成功、起点与产物一致才比较。",
-        )}
+        {target === "all" && t("只比较同一仓库内的两组结果。")}
+        {refs && t("远端查询仅在本次窗口展示，不计入克隆历史。")}
+        {!batch && t("按参数分组，首跳未知")}
+        {!batch && t(" · Clash 出站未知")}
       </p>
-      {Object.keys(results).length > 0 && !testing && (
-        <button className="plain clear" onClick={() => update({})}>
+      {Object.keys(runs).length > 0 && !testing && (
+        <button className="plain clear" onClick={() => setRuns({})}>
           <Trash2 />
           {t("清空本次记录")}
         </button>
       )}
       <BenchmarkHistory store={history} />
-    </>
+    </div>
   );
 }

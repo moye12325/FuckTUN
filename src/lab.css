@@ -1,0 +1,136 @@
+.lab .labSetup {
+  background: linear-gradient(118deg, #1c2220, #171a1c 66%);
+  margin-top: 0;
+}
+.labTitle,
+.labMeta,
+.labPaths,
+.lab .labPreview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.lab .labTitle :is(h2, p),
+.lab .labPreview h2,
+.lab .controls {
+  margin: 0;
+}
+.labTitle h2 svg {
+  color: var(--lime);
+}
+.lab .labTargets {
+  margin-top: 16px;
+}
+.lab .labTabs {
+  margin-bottom: 12px;
+  max-width: 100%;
+  background: #111515;
+}
+.lab .labChoices {
+  margin: 0;
+}
+.lab .labTabs button {
+  padding: 6px 12px;
+}
+.lab .labTabs button.active {
+  background: #304126;
+}
+.lab .labSetup > p,
+.lab .labProgress p {
+  margin: 6px 0 0;
+}
+.lab .labEvidence {
+  margin-top: 10px;
+  padding: 7px 12px;
+  border-left-color: #555e5a;
+}
+.labMeta,
+.labProgress span,
+.labVerdict,
+.labPaths {
+  font-size: 13px;
+  color: var(--muted);
+}
+.labMeta {
+  margin: 13px 0;
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+.labMeta b {
+  color: var(--lime);
+}
+.lab .labPreview {
+  justify-content: space-between;
+  padding: 16px 24px;
+  margin-top: 10px;
+}
+.lab .labPreview h2 {
+  font-size: 15px;
+}
+.lab .sample h2 svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.labPaths span:before,
+.lab .series > b:before {
+  display: inline-block;
+  content: "";
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  background: #82bcf5;
+  margin-right: 7px;
+}
+.labPaths span:last-child:before,
+.lab .series.proxy > b:before {
+  background: var(--lime);
+}
+.lab .labProgress {
+  padding: 15px 24px;
+}
+.labProgress .labTitle b,
+.labVerdict {
+  margin-left: auto;
+}
+.labProgress progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 12px 0 6px;
+  accent-color: var(--lime);
+}
+.labProgress progress::-webkit-progress-bar {
+  background: #303637;
+  border-radius: 6px;
+}
+.labProgress progress::-webkit-progress-value {
+  background: var(--lime);
+  border-radius: 6px;
+}
+.lab .series {
+  grid-template-columns: 120px minmax(0, 1fr) 80px 140px;
+  gap: 14px;
+}
+.lab .series small {
+  overflow-wrap: anywhere;
+}
+.labCount {
+  text-align: center;
+}
+.lab .rate small {
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+}
+.lab .help {
+  display: block;
+}
+@media (max-width: 1020px) {
+  .lab .series {
+    grid-template-columns: 99px minmax(0, 1fr) 72px 105px;
+    gap: 8px;
+  }
+  .lab .rate {
+    grid-column: auto;
+  }
+}

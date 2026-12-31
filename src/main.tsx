@@ -959,12 +959,12 @@ function App() {
                       <b>
                         {tool === "cargo" || tool === "yarn"
                           ? t("只给这次构建使用代理？")
-                          : t("直连和代理，哪条更快？")}
+                          : t("对比同一任务的耗时与成功次数")}
                       </b>
                       <p>
                         {
                           {
-                            git: t("GitHub / GitLab 浅克隆对照"),
+                            git: t("GitHub / GitLab 远端查询或浅克隆"),
                             npm: t("隔离安装 Claude Code、Codex 或 Gemini CLI"),
                             pip: t("对比 NumPy wheel 下载耗时"),
                             conda: t("对比官方 win-64 索引下载耗时"),

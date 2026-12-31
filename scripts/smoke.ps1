@@ -89,7 +89,7 @@ try {
  }
  function Capture([string]$name){
   if(!$CaptureDir){return}
-  if(!$SkipPublic -or !($VerifyRoutes -or $VerifyGuided -or $VerifyProject -or $VerifyUv -or $VerifySession) -or $proc.HasExited -or !$proc.MainWindowHandle){throw 'Not a synthetic window'}
+  if(!$SkipPublic -or !($VerifyHistory -or $VerifyRoutes -or $VerifyGuided -or $VerifyProject -or $VerifyUv -or $VerifySession) -or $proc.HasExited -or !$proc.MainWindowHandle){throw 'Not a synthetic window'}
   if((AllElements).Current.Name -match 'private-canary|ft-smoke-|\b[a-z]:[\\/]'){throw 'Unexpected fixture disclosure'}
   Start-Sleep -Milliseconds 300
   if(!('Shot' -as [type])){
@@ -152,6 +152,9 @@ $img.Dispose()
     $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
    }
    Click '高级工具';Click '网络实验室';Expect '本地测速历史' 2;Expect '已关闭 · 0 条'
+   Expect '检查仓库连接';Expect '4 组 × 1 轮 · 共 4 次';Capture 'lab-git'
+   Click '浅克隆对照';Click 'GitHub';Expect '2 组 × 1 轮 · 共 2 次'
+   Click '检查仓库连接';Click 'Git 对照'
    ToggleHistory;Expect '已开启 · 0 条';Expect '清空全部历史'
    Click '开发工具';Click '代理规则';Click '高级工具';Click '网络实验室';Expect '已开启 · 0 条'
    Click 'Claude Code';Click '官方基准';Expect '模拟升级'
@@ -167,7 +170,13 @@ $img.Dispose()
    $three.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
    Start-Sleep -Milliseconds 500
    if($expand.Current.ExpandCollapseState -eq 'Expanded'){$expand.Collapse()}
+   Click '双源对照';Click '模拟升级';Expect '4 组 × 3 轮 · 共 12 次'
+   if(AllElements|Where-Object {$_.Current.Name -match '当前源不可用'}){throw 'Dual experiment should not claim an unavailable registry'}
+   Capture 'lab-npm'
+   Click '隔离冷安装';Click '官方基准';Expect '2 组 × 3 轮 · 共 6 次'
    Expect '模拟升级';Click '开始对照测速';Expect '已开启 · 2 条'
+   Expect '成功 0 · 失败 6 · 未完成 0'
+   if(!(AllElements|Where-Object {$_.Current.Name -match '未在 PATH 找到 Node.js / npm'})){throw 'Missing sanitized failure'}
    Click '清空本次记录';Expect '已开启 · 2 条'
    if(!(AllElements|Where-Object {$_.Current.Name -match '0/3 成功.*不计时'})){throw 'Missing incomplete group'}
    ToggleHistory; Expect '已关闭 · 2 条'

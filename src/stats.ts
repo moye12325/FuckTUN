@@ -1,3 +1,4 @@
+import { textFor } from "./i18n.ts";
 import type { Sample } from "./api";
 export type Attempt = Sample | string;
 // Identity is comparison evidence, not a label. Reject blank or malformed IPC values.
@@ -54,32 +55,45 @@ export function compare(
   d: ReturnType<typeof stats>,
   p: ReturnType<typeof stats>,
   rounds: number,
+  t = textFor("zh-CN"),
 ) {
   const reason = comparable([d, p], rounds);
-  if (reason || !d.ms || !p.ms) return reason ?? "样本不完整";
+  if (reason || !d.ms || !p.ms) return t(reason ?? "样本不完整");
   const delta = Math.min(
     99,
     Math.round((1 - Math.min(p.ms, d.ms) / Math.max(p.ms, d.ms)) * 100),
   );
-  if (!delta) return "耗时接近";
-  return `${p.ms < d.ms ? "代理参数组" : "直连参数组"}耗时少 ${delta}%`;
+  if (!delta) return t("耗时接近");
+  return t(
+    p.ms < d.ms ? "代理参数组耗时少 {delta}%" : "直连参数组耗时少 {delta}%",
+    { delta },
+  );
 }
 
 // Fixed display order: official direct/proxy, mirror direct/proxy.
-export function matrix(series: ReturnType<typeof stats>[], rounds: number) {
-  if (series.length !== 4) return "样本不完整，不排名";
+export function matrix(
+  series: ReturnType<typeof stats>[],
+  rounds: number,
+  t = textFor("zh-CN"),
+) {
+  if (series.length !== 4) return t("样本不完整，不排名");
   const reason = comparable(series, rounds);
-  if (reason) return reason;
+  if (reason) return t(reason);
   const values = series.map((s) => s.ms!);
   const min = Math.min(...values);
-  if (values.filter((v) => v === min).length > 1) return "最低中位数并列";
-  const label = [
-    "官方源 · 直连参数组",
-    "官方源 · 本地代理参数组",
-    "镜像 · 直连参数组",
-    "镜像 · 本地代理参数组",
-  ][values.indexOf(min)];
-  return `本次中位数最低：${label} · ${(min / 1000).toFixed(2)} s`;
+  if (values.filter((v) => v === min).length > 1) return t("最低中位数并列");
+  const label = (
+    [
+      "官方源 · 直连参数组",
+      "官方源 · 本地代理参数组",
+      "镜像 · 直连参数组",
+      "镜像 · 本地代理参数组",
+    ] as const
+  )[values.indexOf(min)];
+  return t("本次中位数最低：{label} · {time} s", {
+    label: t(label),
+    time: (min / 1000).toFixed(2),
+  });
 }
 
 // Check the transport response once, before display, aggregation or local history.
