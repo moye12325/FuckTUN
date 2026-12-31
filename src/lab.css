@@ -134,3 +134,17 @@
     grid-column: auto;
   }
 }
+.lab .labLock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.lab .labAdvice {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--lime);
+  background: #202a20;
+}
+.lab .labAdvice summary { color: var(--lime); cursor: pointer; }

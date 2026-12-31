@@ -28,6 +28,7 @@ import {
 import { baseline, batchKey, type LabScan } from "./labBaseline";
 import { LabExport } from "./LabExport";
 import { reportData } from "./labReport";
+import { suggestion } from "./labAdvice";
 import "./lab.css";
 
 export type Native = Exclude<Tool, "shell">;
@@ -91,6 +92,7 @@ export function Bench({
   const failure = (value: string) => t(labError(value));
   const [history] = useState(createBrowserHistoryStore);
   const [simulate, setSimulate] = useState(false);
+  const [locked, setLocked] = useState(false);
   const [light, setLight] = useState(true);
   const [rounds, repeat] = useState(1);
   const [runs, setRuns] = useState<Record<string, Batch>>({});
@@ -417,6 +419,12 @@ export function Bench({
             value={progress.done}
             max={plan.length}
           />
+          {complete && rounds === 3 && (npm || (tool === "git" && !refs)) && (
+            <label className="labLock">
+              <input type="checkbox" checked={locked} onChange={(e) => setLocked(e.target.checked)} />
+              {t("本次会话锁定路径，不提示优化建议")}
+            </label>
+          )}
           {report && <LabExport key={key} report={report} />}
           {complete && paired && <b>{matrix(series, rounds, t)}</b>}
           {complete && (
@@ -429,6 +437,10 @@ export function Bench({
         const pair = results[key];
         const a = series[index * 2],
           b = series[index * 2 + 1];
+        const advice = suggestion({
+          id, baseline: base, locked, complete, rounds, pair: [a, b],
+          dual: paired ? series : undefined,
+        });
         const max = paired ? scale : Math.max(1, a.ms ?? 0, b.ms ?? 0);
         const active = current?.key === key;
         const verdict = complete && !paired ? compare(a, b, rounds, t) : "";
@@ -533,6 +545,22 @@ export function Bench({
                   </button>
                 )}
               </div>
+            )}
+            {advice && (
+              <details className="labAdvice">
+                <summary>{t("预览优化建议 · 本次中位耗时少 {delta}%", { delta: advice.delta })}</summary>
+                <p>
+                  {t("上次扫描对应组：{from} {before} → 建议复测：{to} {after}", {
+                    from: advice.from === "proxy" ? t("代理参数") : t("直连参数"),
+                    to: advice.to === "proxy" ? t("代理参数") : t("直连参数"),
+                    before: seconds(advice.before), after: seconds(advice.after),
+                  })}
+                </p>
+                <p>{tool === "npm"
+                  ? t("保持软件源不变，仅复测这个源的直连参数。不要关闭全局代理或删除已有排除项。")
+                  : t("仅复测该站点的 HTTPS 浅克隆参数。未核实 Git 首跳，不推断其他仓库或 SSH。")}</p>
+                <small>{t("三轮同产物，至少少用 10% 且节省 100 毫秒。只读预览，不会改配置。")}</small>
+              </details>
             )}
             {pair && a.attempts + b.attempts > 0 && (
               <details>

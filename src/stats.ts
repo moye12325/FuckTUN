@@ -40,7 +40,7 @@ export function stats(attempts: Attempt[], upgrade = false) {
       n > 0 && n === attempts.length && valid.every((s) => s.verified === true),
   };
 }
-function comparable(series: ReturnType<typeof stats>[], rounds: number) {
+export function comparable(series: ReturnType<typeof stats>[], rounds: number) {
   if (
     series.some((s) => s.attempts !== rounds || s.success !== rounds || !s.ms)
   )
