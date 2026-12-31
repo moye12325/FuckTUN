@@ -9,6 +9,9 @@ import { readLanguage, saveLanguage, textFor, type Language } from "./i18n";
 
 const Locale = createContext<Language>("zh-CN");
 const Choice = createContext<(language: Language) => void>(() => {});
+export function useLanguage() {
+  return useContext(Locale);
+}
 export function useText() {
   return textFor(useContext(Locale));
 }

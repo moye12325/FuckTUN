@@ -123,6 +123,8 @@ export const api = {
     invoke<boolean>("apply", { rev, token, scope }),
   undo: (rev: number) => invoke<boolean>("undo", { rev }),
   cancel: () => invoke("cancel"),
+  exportReport: (report: NonNullable<ReturnType<typeof import("./labReport").reportData>>) =>
+    invoke<number | null>("export_report", { report }),
   ticket: () => invoke<number>("lab_ticket"),
   run: (id: string, port: number | null, ticket: number) =>
     invoke<Sample>("benchmark", { id, port, ticket }),

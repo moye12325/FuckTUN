@@ -1,4 +1,4 @@
-import { useText } from "./Language";
+import { useLanguage, useText } from "./Language";
 import { useState, useRef } from "react";
 import { BenchmarkHistory } from "./BenchmarkHistory";
 import { createBrowserHistoryStore } from "./historyStore";
@@ -26,6 +26,8 @@ import {
   type Step,
 } from "./labRun";
 import { baseline, batchKey, type LabScan } from "./labBaseline";
+import { LabExport } from "./LabExport";
+import { reportData } from "./labReport";
 import "./lab.css";
 
 export type Native = Exclude<Tool, "shell">;
@@ -85,6 +87,7 @@ export function Bench({
   settings: (tool: Native) => void;
 }) {
   const t = useText();
+  const language = useLanguage();
   const failure = (value: string) => t(labError(value));
   const [history] = useState(createBrowserHistoryStore);
   const [simulate, setSimulate] = useState(false);
@@ -129,6 +132,9 @@ export function Bench({
     stats(results[key]?.direct ?? [], upgrade),
     stats(results[key]?.proxy ?? [], upgrade),
   ]);
+  const report = complete && reportData(
+    cases.map((item) => item.id), series, rounds, language === "en",
+  );
   const scale = Math.max(1, ...series.map((s) => s.ms ?? 0));
   async function run() {
     if (!plan.length || testing || scanning || !validPort(port) || !busy(true))
@@ -411,6 +417,7 @@ export function Bench({
             value={progress.done}
             max={plan.length}
           />
+          {report && <LabExport key={key} report={report} />}
           {complete && paired && <b>{matrix(series, rounds, t)}</b>}
           {complete && (
             <p>{t("先看成功次数，再看耗时。条形越短，成功样本耗时越少。")}</p>

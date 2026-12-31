@@ -5,6 +5,7 @@ mod config;
 mod doctor;
 mod probe;
 mod project;
+mod report;
 mod routes;
 mod scope;
 mod session;
@@ -254,6 +255,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             project::choose_project,
+            report::export_report,
             import_direct,
             discard_direct,
             scan,
