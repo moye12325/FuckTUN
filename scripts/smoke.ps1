@@ -181,9 +181,12 @@ $img.Dispose()
    if($expand.Current.ExpandCollapseState -eq 'Expanded'){$expand.Collapse()}
    Click '双源对照';Click '模拟升级';Expect '4 组 × 3 轮 · 共 12 次'
    if(AllElements|Where-Object {$_.Current.Name -match '当前源不可用'}){throw 'Dual experiment should not claim an unavailable registry'}
+   if(!(AllElements|Where-Object {$_.Current.Name -eq '开始对照测速' -and !$_.Current.IsEnabled})){throw 'Upgrade budget not enforced'}
    Capture 'lab-npm'
    Click '隔离冷安装';Click '官方基准';Expect '2 组 × 3 轮 · 共 6 次'
-   Expect '模拟升级';Click '开始对照测速';Expect '已开启 · 2 条'
+   Expect '模拟升级';Click '开始对照测速';Expect '确认本次下载';Expect '已开启 · 0 条'
+   Click '模拟升级';Expect '确认本次下载' 0;Click '隔离冷安装'
+   Click '开始对照测速';Click '确认本次下载';Expect '已开启 · 2 条'
    Expect '成功 0 · 失败 6 · 未完成 0'
    if(!(AllElements|Where-Object {$_.Current.Name -match '未在 PATH 找到 Node.js / npm'})){throw 'Missing sanitized failure'}
    Expect '导出脱敏图表'

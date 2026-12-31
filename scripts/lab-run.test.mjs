@@ -40,7 +40,7 @@ test("stop before ticket or during attempt drops late results and remaining queu
       calls = 0;
     const out = [];
     const state = await runPlan(
-      labPlan(cases, 3),
+      labPlan(cases, 1),
       7897,
       {
         ticket: async () => {
@@ -57,6 +57,7 @@ test("stop before ticket or during attempt drops late results and remaining queu
       () => stopped,
       () => {},
       (step, result) => out.push(result),
+      true,
     );
     assert.equal(state, "cancelled");
     assert.equal(calls, before ? 0 : 1);
@@ -139,7 +140,15 @@ test("invalid or missing plans never request a ticket and service failure never 
     [plan, 7897],
   ]) {
     assert.equal(
-      await runPlan(queue, port, runner, () => false, assert.fail, assert.fail),
+      await runPlan(
+        queue,
+        port,
+        runner,
+        () => false,
+        assert.fail,
+        assert.fail,
+        true,
+      ),
       "unavailable",
     );
   }
@@ -149,7 +158,7 @@ test("invalid or missing plans never request a ticket and service failure never 
 test("a cancelled worker does not produce a failed sample or continue", async () => {
   let calls = 0;
   const state = await runPlan(
-    labPlan(cases, 3),
+    labPlan(cases, 1),
     7897,
     {
       ticket: async () => 2,
@@ -161,6 +170,7 @@ test("a cancelled worker does not produce a failed sample or continue", async ()
     () => false,
     () => {},
     assert.fail,
+    true,
   );
   assert.equal(state, "cancelled");
   assert.equal(calls, 1);
@@ -188,4 +198,50 @@ test("new Git task is never stored as a clone and host labels never use untruste
     null,
   ])
     assert.equal(registryHost(s), null);
+});
+test("heavy tasks require explicit confirmation and a maximum of twelve stages before requesting a ticket", async () => {
+  let issued = 0;
+  const runner = {
+    ticket: async (queue, approved) => {
+      issued++;
+      assert.equal(approved, true);
+      assert.deepEqual(queue, [
+        ["claude-upgrade", null],
+        ["claude-upgrade", 7897],
+      ]);
+      return 1;
+    },
+    run: async () => {
+      throw "已取消";
+    },
+  };
+  const start = (plan, approved) =>
+    runPlan(
+      plan,
+      7897,
+      runner,
+      () => false,
+      () => {},
+      assert.fail,
+      approved,
+    );
+  for (const id of [
+    "github",
+    "gitlab",
+    "pip",
+    "conda",
+    "claude",
+    "codex-mirror",
+    "gemini",
+    "claude-upgrade-mirror",
+    "unknown",
+  ])
+    assert.equal(
+      await start(labPlan([{ id, key: "x" }], 1), false),
+      "unavailable",
+    );
+  assert.equal(await start(labPlan(cases, 3), true), "unavailable");
+  assert.equal(issued, 0);
+  assert.equal(await start(labPlan(cases.slice(0, 1), 1), true), "cancelled");
+  assert.equal(issued, 1);
 });

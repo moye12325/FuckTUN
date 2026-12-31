@@ -31,10 +31,54 @@ use wait_timeout::ChildExt;
 // running work; starting a delayed worker must never clear a previous stop.
 #[derive(Default)]
 struct Jobs {
+    pending: Vec<(String, Option<u16>)>,
     ticket: u32,
     active: Option<u32>,
 }
 impl Jobs {
+    // Validate before queuing any network work. Reverse for ordered, single-use pop().
+    fn authorize(&mut self, mut plan: Vec<(String, Option<u16>)>, approved: bool) -> Result<u32> {
+        if self.active.is_some() || plan.is_empty() || plan.len() > 12 {
+            return Err("实验队列不可用".into());
+        }
+        let mut stages = plan.len();
+        for (id, port) in &plan {
+            if *port == Some(0) {
+                return Err("端口无效".into());
+            }
+            let heavy = match id.as_str() {
+                "github-refs" | "gitlab-refs" => false,
+                "github" | "gitlab" => true,
+                _ => match package(id)? {
+                    Package::Resource(_) => false,
+                    Package::Upgrade(_) => {
+                        stages += 1;
+                        true
+                    }
+                    _ => true,
+                },
+            };
+            if (heavy && !approved) || stages > 12 {
+                return Err("请核对下载范围和轮数".into());
+            }
+        }
+        self.cancel();
+        plan.reverse();
+        self.pending = plan;
+        Ok(self.ticket)
+    }
+    fn consume(&mut self, ticket: u32, id: &str, port: Option<u16>) -> Result<()> {
+        if !self
+            .pending
+            .last()
+            .is_some_and(|(name, p)| name == id && *p == port)
+        {
+            return Err("已取消".into());
+        }
+        self.enter(ticket)?;
+        self.pending.pop();
+        Ok(())
+    }
     fn enter(&mut self, ticket: u32) -> Result<()> {
         if ticket != self.ticket {
             return Err("已取消".into());
@@ -46,6 +90,7 @@ impl Jobs {
         Ok(())
     }
     fn cancel(&mut self) {
+        self.pending.clear();
         self.ticket = self.ticket.wrapping_add(1);
     }
     fn check(&self, elapsed: Duration, limit: Duration) -> Result<()> {
@@ -59,14 +104,15 @@ impl Jobs {
     }
 }
 static JOBS: Mutex<Jobs> = Mutex::new(Jobs {
+    pending: Vec::new(),
     ticket: 0,
     active: None,
 });
 fn jobs() -> std::sync::MutexGuard<'static, Jobs> {
     JOBS.lock().unwrap_or_else(|err| err.into_inner())
 }
-pub fn ticket() -> u32 {
-    jobs().ticket
+pub fn ticket(plan: Vec<(String, Option<u16>)>, approved: bool) -> Result<u32> {
+    jobs().authorize(plan, approved)
 }
 pub fn cancel() {
     jobs().cancel();
@@ -217,7 +263,7 @@ fn measure(id: &str, port: Option<u16>, limit: Duration) -> Result<Sample> {
     })
 }
 pub fn run(id: &str, port: Option<u16>, ticket: u32) -> Result<Sample> {
-    jobs().enter(ticket)?;
+    jobs().consume(ticket, id, port)?;
     let _guard = Guard;
     let sample = measure(id, port, Duration::from_secs(120))?;
     check_cancel()?;
@@ -228,7 +274,10 @@ pub fn run(id: &str, port: Option<u16>, ticket: u32) -> Result<Sample> {
 fn network() {
     for id in ["github", "gitlab"] {
         for port in [None, Some(7897)] {
-            println!("{id} {port:?} {:?}", run(id, port, ticket()));
+            println!(
+                "{id} {port:?} {:?}",
+                run(id, port, ticket(vec![(id.into(), port)], true).unwrap())
+            );
         }
     }
 }
@@ -662,7 +711,7 @@ fn lab_network() {
         .split(',')
     {
         for port in [Some(7897), None] {
-            let result = run(id, port, ticket());
+            let result = run(id, port, ticket(vec![(id.into(), port)], true).unwrap());
             println!("{id} {port:?} {result:?}");
             failed |= result.is_err();
         }
@@ -852,4 +901,49 @@ fn resource_presets_require_exact_content_and_success() {
     ] {
         assert!(package(id).is_err());
     }
+}
+#[test]
+fn batch_budget_binds_the_exact_sequence_and_expires() {
+    let mut state = Jobs::default();
+    let item = |id: &str| (id.to_owned(), Some(7897));
+    for id in [
+        "github",
+        "gitlab",
+        "claude",
+        "gemini-mirror",
+        "pip",
+        "conda",
+        "claude-upgrade",
+    ] {
+        assert!(state.authorize(vec![item(id)], false).is_err());
+    }
+    for id in ["private.invalid", "github-refs-extra"] {
+        assert!(state.authorize(vec![item(id)], true).is_err());
+    }
+    assert!(state.authorize(vec![], true).is_err());
+    assert!(state
+        .authorize(vec![item("github-refs"); 13], false)
+        .is_err());
+    assert!(state
+        .authorize(vec![item("claude-upgrade-mirror"); 7], true)
+        .is_err());
+    assert!(state
+        .authorize(vec![("github".into(), Some(0))], true)
+        .is_err());
+    let a = state.authorize(vec![item("github-refs")], false).unwrap();
+    let b = state
+        .authorize(vec![item("claude-upgrade"); 6], true)
+        .unwrap();
+    assert!(state.consume(a, "github-refs", Some(7897)).is_err());
+    assert!(state.consume(b, "pip", Some(7897)).is_err());
+    assert!(state.consume(b, "claude-upgrade", None).is_err());
+    for _ in 0..6 {
+        state.consume(b, "claude-upgrade", Some(7897)).unwrap();
+        assert!(state.authorize(vec![item("uv-meta")], false).is_err());
+        state.active = None;
+    }
+    assert!(state.consume(b, "claude-upgrade", Some(7897)).is_err());
+    let c = state.authorize(vec![item("uv-meta")], false).unwrap();
+    state.cancel();
+    assert!(state.consume(c, "uv-meta", Some(7897)).is_err());
 }

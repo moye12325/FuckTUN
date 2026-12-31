@@ -56,6 +56,27 @@ export function labError(value: unknown) {
   return safe.find((item) => item === reason) ?? "测速失败";
 }
 
+export function trafficBudget(plan: Step[]) {
+  const light = [
+    "github-refs",
+    "gitlab-refs",
+    "uv-meta",
+    "pnpm-meta",
+    "cargo-index",
+  ];
+  const stages = plan.reduce(
+    (n, s) =>
+      n +
+      (s.id === "claude-upgrade" || s.id === "claude-upgrade-mirror" ? 2 : 1),
+    0,
+  );
+  return {
+    heavy: plan.some((s) => !light.includes(s.id)),
+    stages,
+    allowed: stages > 0 && stages <= 12,
+  };
+}
+
 export async function runPlan(
   plan: Step[],
   port: number,
@@ -63,12 +84,18 @@ export async function runPlan(
   stopped: () => boolean,
   started: (step: Step) => void,
   record: (step: Step, result: Attempt) => void,
+  approved = false,
 ): Promise<Outcome> {
+  const budget = trafficBudget(plan);
+  if (!budget.allowed || (budget.heavy && !approved)) return "unavailable";
   if (!plan.length || !Number.isInteger(port) || port < 1 || port > 65535)
     return "unavailable";
   let ticket: number;
   try {
-    ticket = await runner.ticket();
+    ticket = await runner.ticket(
+      plan.map((s) => [s.id, s.mode === "proxy" ? port : null]),
+      approved,
+    );
   } catch {
     return stopped() ? "cancelled" : "unavailable";
   }

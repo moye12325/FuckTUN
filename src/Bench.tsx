@@ -18,6 +18,7 @@ import { labCases, registryHost, type LabMode } from "./lab";
 import { stats, compare, matrix } from "./stats";
 import {
   labPlan,
+  trafficBudget,
   runPlan,
   labError,
   batchProgress,
@@ -45,7 +46,8 @@ const targets = [
   ["conda", "conda", "Conda", "pkgs/main · win-64"],
 ] as const;
 const desc = {
-  resource: "仅用 Windows curl 读取固定公共元数据，单次最多 20 秒。不运行包管理器，不代表安装速度。",
+  resource:
+    "仅用 Windows curl 读取固定公共元数据，单次最多 20 秒。不运行包管理器，不代表安装速度。",
   git: "Git HTTPS 浅克隆 · 深度 1，不检出文件。速率按 pack 大小估算。",
   npm: "npm 隔离冷安装 · 按 npm 默认策略选择版本，禁用脚本。不更新已安装的 CLI。每轮会下载两份依赖，可能超过数百 MB。",
   pip: "python -m pip download · 只下载 NumPy wheel，不装依赖，不影响当前环境。",
@@ -65,6 +67,7 @@ export function Bench({
   setPort,
   testing,
   scanning,
+  visiblePage,
   busy,
   target,
   labMode,
@@ -78,6 +81,7 @@ export function Bench({
   setPort: (p: string) => void;
   testing: boolean;
   scanning: boolean;
+  visiblePage: boolean;
   busy: (b: boolean) => boolean;
   target: string;
   labMode: LabMode;
@@ -117,6 +121,7 @@ export function Bench({
     })),
   );
   const plan = labPlan(cases, rounds);
+  const budget = trafficBudget(plan);
   const key = batchKey(scan.rev, cases);
   // One last batch per task combination, never join old and new repositories.
   const slot = cases.map((c) => c.id).join("|") + (npm ? labMode : "");
@@ -134,11 +139,17 @@ export function Bench({
     stats(results[key]?.direct ?? [], upgrade),
     stats(results[key]?.proxy ?? [], upgrade),
   ]);
-  const report = complete && reportData(
-    cases.map((item) => item.id), series, rounds, language === "en",
-  );
+  const report =
+    complete &&
+    reportData(
+      cases.map((item) => item.id),
+      series,
+      rounds,
+      language === "en",
+    );
   const scale = Math.max(1, ...series.map((s) => s.ms ?? 0));
-  async function run() {
+  async function run(approved: boolean) {
+    if (!visiblePage || !budget.allowed || (budget.heavy && !approved)) return;
     if (!plan.length || testing || scanning || !validPort(port) || !busy(true))
       return;
     cancel.current = false;
@@ -174,6 +185,7 @@ export function Bench({
             };
           });
         },
+        approved,
       );
       update((previous) => ({ ...previous, status }));
       if (status === "complete") void capture?.finish();
@@ -330,13 +342,31 @@ export function Bench({
                 count: plan.length,
               })}
             </b>
-            {!refs && tool !== "resource" && <span>{t("每阶段最多 120 秒。")}</span>}
+            {!refs && tool !== "resource" && (
+              <span>{t("每阶段最多 120 秒。")}</span>
+            )}
             <span>
               {rounds === 1
                 ? t("单轮耗时仅供参考，不排名")
                 : t("三轮交替顺序，全部成功且起点和产物一致才比较。")}
             </span>
           </div>
+        )}
+        {plan.length > 0 && !budget.allowed ? (
+          <p className="warn">
+            {t(
+              "每批最多 12 个阶段，模拟升级包含准备和升级。请选择 1 轮或单个源。",
+            )}
+          </p>
+        ) : (
+          budget.heavy && (
+            <p className="warn">
+              {t(
+                "共 {count} 个下载阶段，可能占满共享带宽。不限制流量或网速，游戏中建议稍后再测。",
+                { count: budget.stages },
+              )}
+            </p>
+          )
         )}
         <div className="controls">
           <select
@@ -373,14 +403,14 @@ export function Bench({
               {stopping ? t("正在停止…") : t("停止测速")}
             </button>
           ) : (
-            <button
-              className="primary"
-              onClick={run}
-              disabled={scanning || !validPort(port) || !cases.length}
-            >
-              <Play />
-              {t("开始对照测速")}
-            </button>
+            <StartBatch
+              key={key}
+              heavy={budget.heavy}
+              disabled={
+                !visiblePage || scanning || !validPort(port) || !budget.allowed
+              }
+              run={run}
+            />
           )}
         </div>
         {!validPort(port) && (
@@ -421,7 +451,11 @@ export function Bench({
           />
           {complete && rounds === 3 && (npm || (tool === "git" && !refs)) && (
             <label className="labLock">
-              <input type="checkbox" checked={locked} onChange={(e) => setLocked(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={locked}
+                onChange={(e) => setLocked(e.target.checked)}
+              />
               {t("本次会话锁定路径，不提示优化建议")}
             </label>
           )}
@@ -438,7 +472,12 @@ export function Bench({
         const a = series[index * 2],
           b = series[index * 2 + 1];
         const advice = suggestion({
-          id, baseline: base, locked, complete, rounds, pair: [a, b],
+          id,
+          baseline: base,
+          locked,
+          complete,
+          rounds,
+          pair: [a, b],
           dual: paired ? series : undefined,
         });
         const max = paired ? scale : Math.max(1, a.ms ?? 0, b.ms ?? 0);
@@ -464,9 +503,11 @@ export function Bench({
             </h2>
             {(tool === "git" || tool === "npm") && (
               <small className="labBaseline">
-                {base === "proxy" ? t("用户配置：代理 · 候选：直连")
-                  : base === "direct" ? t("用户配置：直连 · 候选：代理")
-                  : t("无法匹配用户配置，仅对照参数。")}
+                {base === "proxy"
+                  ? t("用户配置：代理 · 候选：直连")
+                  : base === "direct"
+                    ? t("用户配置：直连 · 候选：代理")
+                    : t("无法匹配用户配置，仅对照参数。")}
                 {base && t(" 依据上次扫描，不含项目或命令行覆盖。")}
               </small>
             )}
@@ -548,18 +589,37 @@ export function Bench({
             )}
             {advice && (
               <details className="labAdvice">
-                <summary>{t("预览优化建议 · 本次中位耗时少 {delta}%", { delta: advice.delta })}</summary>
-                <p>
-                  {t("上次扫描对应组：{from} {before} → 建议复测：{to} {after}", {
-                    from: advice.from === "proxy" ? t("代理参数") : t("直连参数"),
-                    to: advice.to === "proxy" ? t("代理参数") : t("直连参数"),
-                    before: seconds(advice.before), after: seconds(advice.after),
+                <summary>
+                  {t("预览优化建议 · 本次中位耗时少 {delta}%", {
+                    delta: advice.delta,
                   })}
+                </summary>
+                <p>
+                  {t(
+                    "上次扫描对应组：{from} {before} → 建议复测：{to} {after}",
+                    {
+                      from:
+                        advice.from === "proxy" ? t("代理参数") : t("直连参数"),
+                      to: advice.to === "proxy" ? t("代理参数") : t("直连参数"),
+                      before: seconds(advice.before),
+                      after: seconds(advice.after),
+                    },
+                  )}
                 </p>
-                <p>{tool === "npm"
-                  ? t("保持软件源不变，仅复测这个源的直连参数。不要关闭全局代理或删除已有排除项。")
-                  : t("仅复测该站点的 HTTPS 浅克隆参数。未核实 Git 首跳，不推断其他仓库或 SSH。")}</p>
-                <small>{t("三轮同产物，至少少用 10% 且节省 100 毫秒。只读预览，不会改配置。")}</small>
+                <p>
+                  {tool === "npm"
+                    ? t(
+                        "保持软件源不变，仅复测这个源的直连参数。不要关闭全局代理或删除已有排除项。",
+                      )
+                    : t(
+                        "仅复测该站点的 HTTPS 浅克隆参数。未核实 Git 首跳，不推断其他仓库或 SSH。",
+                      )}
+                </p>
+                <small>
+                  {t(
+                    "三轮同产物，至少少用 10% 且节省 100 毫秒。只读预览，不会改配置。",
+                  )}
+                </small>
               </details>
             )}
             {pair && a.attempts + b.attempts > 0 && (
@@ -602,5 +662,55 @@ export function Bench({
       )}
       <BenchmarkHistory store={history} />
     </div>
+  );
+}
+
+// A changed batch, hidden page or pending scan discards consent. No sticky opt-in.
+function StartBatch({
+  heavy,
+  disabled,
+  run,
+}: {
+  heavy: boolean;
+  disabled: boolean;
+  run: (approved: boolean) => void;
+}) {
+  const t = useText();
+  if (disabled || !heavy)
+    return (
+      <button
+        className="primary"
+        disabled={disabled}
+        onClick={() => run(false)}
+      >
+        <Play />
+        {t("开始对照测速")}
+      </button>
+    );
+  return <ConfirmDownload run={run} />;
+}
+function ConfirmDownload({ run }: { run: (approved: boolean) => void }) {
+  const t = useText();
+  const [confirm, setConfirm] = useState(false);
+  if (!confirm)
+    return (
+      <button className="primary" onClick={() => setConfirm(true)}>
+        <Play />
+        {t("开始对照测速")}
+      </button>
+    );
+  return (
+    <>
+      <button onClick={() => setConfirm(false)}>{t("取消")}</button>
+      <button
+        className="primary"
+        onClick={() => {
+          setConfirm(false);
+          run(true);
+        }}
+      >
+        {t("确认本次下载")}
+      </button>
+    </>
   );
 }

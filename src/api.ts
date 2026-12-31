@@ -5,14 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { EvidenceRow } from "./evidence.ts";
 export type Row = { key: string; value: string; editable: boolean };
 export type Source = { rows: Row[]; error: string };
-export type Tool =
-  | "git"
-  | "npm"
-  | "pip"
-  | "conda"
-  | "cargo"
-  | "yarn"
-  | "shell";
+export type Tool = "git" | "npm" | "pip" | "conda" | "cargo" | "yarn" | "shell";
 export type ManagedStatus = {
   managed: boolean;
   port: number | null;
@@ -31,7 +24,13 @@ export type ProbeOutcome = {
   ok: boolean;
   status: number;
   ms: number | null;
-  reason: "ok" | "redirect" | "timeout" | "connect_error" | "http_error" | "unavailable";
+  reason:
+    | "ok"
+    | "redirect"
+    | "timeout"
+    | "connect_error"
+    | "http_error"
+    | "unavailable";
 };
 export type ProbeRow = {
   id: string;
@@ -70,7 +69,7 @@ export type Snapshot = Record<Exclude<Tool, "shell">, Source> & {
     lab_registry?: string;
   }[];
   rev: number;
-  recovery?:import('./recovery').Point|null;
+  recovery?: import("./recovery").Point | null;
   history: string[];
   installed: string[];
   info: {
@@ -82,7 +81,18 @@ export type Snapshot = Record<Exclude<Tool, "shell">, Source> & {
   git_context: string;
 };
 export type WriteScope = {
-  kind: "git_https" | "npm_proxy" | "npm_bypass" | "npm_registry" | "pip" | "conda" | "uv" | "cargo" | "yarn" | "legacy_removal" | "local_list";
+  kind:
+    | "git_https"
+    | "npm_proxy"
+    | "npm_bypass"
+    | "npm_registry"
+    | "pip"
+    | "conda"
+    | "uv"
+    | "cargo"
+    | "yarn"
+    | "legacy_removal"
+    | "local_list";
   detected: string[];
   overrides: string[];
 };
@@ -109,23 +119,36 @@ export const api = {
   discardDirect: (rev: number) => invoke<void>("discard_direct", { rev }),
   previewDirect: (data: Snapshot, target: string, line: string | null) => {
     const request = directRequest(data.direct, data.rev, target, line);
-    return request ? invoke<Preview>("preview", { request }) : Promise.reject("原配置受保护或规则重叠");
+    return request
+      ? invoke<Preview>("preview", { request })
+      : Promise.reject("原配置受保护或规则重叠");
   },
   chooseProject: () => invoke<ProjectReport | null>("choose_project"),
   scan: () => invoke<Snapshot>("scan"),
-  preview: (tool: Tool | "uv", key: string, value: string | null, rev: number) =>
+  preview: (
+    tool: Tool | "uv",
+    key: string,
+    value: string | null,
+    rev: number,
+  ) =>
     publicRouteRequest(tool, key, value)
       ? invoke<Preview>("preview", { request: { tool, key, value, rev } })
       : Promise.reject("原配置受保护或规则重叠"),
   verify: (rev: number) => invoke<string[]>("verify", { rev }),
-  apply: (rev: number, {token, scope}: Preview) =>
+  apply: (rev: number, { token, scope }: Preview) =>
     invoke<boolean>("apply", { rev, token, scope }),
-  recovery: (rev:number,action:import('./recovery').RecoveryAction,scope?:WriteScope) => invoke<void>('recovery',{rev,action,scope}),
+  recovery: (
+    rev: number,
+    action: import("./recovery").RecoveryAction,
+    scope?: WriteScope,
+  ) => invoke<void>("recovery", { rev, action, scope }),
   undo: (rev: number) => invoke<boolean>("undo", { rev }),
   cancel: () => invoke("cancel"),
-  exportReport: (report: NonNullable<ReturnType<typeof import("./labReport").reportData>>) =>
-    invoke<number | null>("export_report", { report }),
-  ticket: () => invoke<number>("lab_ticket"),
+  exportReport: (
+    report: NonNullable<ReturnType<typeof import("./labReport").reportData>>,
+  ) => invoke<number | null>("export_report", { report }),
+  ticket: (plan: [string, number | null][], approved: boolean) =>
+    invoke<number>("lab_ticket", { plan, approved }),
   run: (id: string, port: number | null, ticket: number) =>
     invoke<Sample>("benchmark", { id, port, ticket }),
   quickProbe: (ids: string[], port: number | null) =>

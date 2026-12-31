@@ -212,8 +212,8 @@ async fn verify(rev: u64) -> Result<[&'static str; 3]> {
     .map_err(|_| "工具复核中断。")?
 }
 #[tauri::command]
-fn lab_ticket() -> u32 {
-    bench::ticket()
+fn lab_ticket(plan: Vec<(String, Option<u16>)>, approved: bool) -> Result<u32> {
+    bench::ticket(plan, approved)
 }
 #[tauri::command]
 async fn benchmark(id: String, port: Option<u16>, ticket: u32) -> Result<bench::Sample> {

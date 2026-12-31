@@ -1,4 +1,7 @@
 export const english = {
+  "确认本次下载": "Confirm this download",
+  "每批最多 12 个阶段，模拟升级包含准备和升级。请选择 1 轮或单个源。": "Up to 12 stages per batch, including upgrade setup. Choose one round or one registry.",
+  "共 {count} 个下载阶段，可能占满共享带宽。不限制流量或网速，游戏中建议稍后再测。": "{count} download stages. No byte or speed cap. Shared bandwidth may saturate; avoid testing while gaming.",
   "还是很慢？": "Still slow?",
   "只有 Agent 慢": "Only my agent is slow",
   "只查站点响应": "Check site response only",

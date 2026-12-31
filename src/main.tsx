@@ -1017,6 +1017,7 @@ function App() {
             {page === "inventory" && <Terminal installed={data.installed} />}
             <div hidden={page !== "bench"}>
               <Bench
+                visiblePage={page === "bench"}
                 scan={{
                   rev: data.rev,
                   port: data.info.port,
