@@ -24,7 +24,6 @@
 }
 .projectPair dl {
   margin: 8px 0 0;
-  font-size: 13px;
 }
 .projectPair dl div,
 .registryChoice {
@@ -44,7 +43,6 @@
 .registryChoice {
   border-top: 1px solid var(--line);
   padding-top: 12px;
-  font-size: 16px;
 }
 .projectSources {
   overflow-x: auto;
@@ -53,7 +51,6 @@
 .projectSources table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 13px;
   text-align: left;
 }
 .projectSources th,
@@ -74,7 +71,6 @@
   display: flex;
   gap: 10px;
   align-items: start;
-  font-size: 13px;
 }
 .projectScope svg {
   color: var(--lime);
@@ -88,6 +84,5 @@
   margin-top: 4px;
 }
 .projectView .projectPair section > p:last-child {
-  font-size: 12px;
   margin-top: 9px;
 }

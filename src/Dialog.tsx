@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useText } from "./Language";
 
@@ -11,12 +11,19 @@ export function Dialog({
 }) {
   const t = useText();
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+  const title = useId();
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    const heading = dialog.querySelector("h2");
+    if (heading) heading.id = title;
+    // Close before React removes the node so native focus restoration still runs.
+    dialog.showModal();
+    return () => dialog.close();
+  }, [title]);
   return (
     <dialog
       ref={ref}
+      aria-labelledby={title}
       onCancel={(e) => {
         e.preventDefault();
         close();

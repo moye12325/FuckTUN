@@ -1,6 +1,6 @@
 # 桌面方案 B · 视觉评审
 
-2026-12-31 · [改版计划](../../superpowers/plans/2026-12-31-desktop-ui-refresh.md) · D0 已出稿，**待用户确认视觉方向，尚未改动应用**。
+2026-12-31 · [改版计划](../../superpowers/plans/2026-12-31-desktop-ui-refresh.md) · **用户已确认方案 B，以下仍是 D0 静态稿，并非新版实拍**。
 
 本地打开 [compare.html](compare.html)，选择场景，切换「并排 / 旧版原尺寸 / 新稿原尺寸」。并排适合看布局，**看字号请在浏览器缩放 100% 时切到「新稿原尺寸」**。单图始终按应用默认的 1160 × 788 逻辑像素展示，窄窗口在图内滚动。原图为 125% 下的截图，其他系统缩放下只用于比较大小，不代表字体实际渲染锐度。对照页只使用本目录图片，无脚本。下表也可直接查看。
 
@@ -28,4 +28,4 @@
 - 旧图来自 `a034dbc` 独立解压的 [Windows 预览包](../../PREVIEW-07-ACCEPTANCE.md)，程序版本字段仍为 `0.6.0`。`scripts/smoke.ps1 -SkipPublic -CaptureDir …` 分别运行 `-VerifyGuided`、`-VerifyHistory`。日常首页另用 `src-tauri/target/d0-baseline/` 中的隔离脚本副本，把 GitHub 端口和 UIA 等待值改为 7897，增加 npmmirror 合成源，断言没有 GitHub 提醒后只捕获首页。只取客户区 `(9, 38, 1459, 1023)`，不拉伸。所有图均为 1450 × 985（1160 × 788，125%）。
 - 静态稿不依赖 Tauri。已安装项目依赖时在仓库根目录执行 `node docs/design/desktop-b/render.mjs`，输出到 `src-tauri/target/d0/{home,ports,confirm,lab}.html`。仅引用本地 React、Lucide 及项目图标。用隔离 Edge 无头渲染，参数 `--window-size=1160,788 --force-device-scale-factor=1.25 --hide-scrollbars`，独立用户数据目录在工作树构建产物下。不需要启动应用或联网。
 - 本机临时校验脚本 `src-tauri/target/d0/{pairs.py,check.ps1,verify.py}`（未跟踪）：核对 4 对 PNG 尺寸；用 Edge 在两种逻辑视口（1160 × 788、930 × 680）及三个设备缩放值（1、1.25、1.5）下逐张检查静态 DOM。24 组未检出横向溢出、字号行高超出四档或确认框超出窗口；默认尺寸首屏内容完整，小窗允许纵向滚动。基于计算色值的可见文字最低对比度约 5.84:1，未计弹窗遮罩下的背景。另目视检查中文 125% 原图与本地对照页。`node --experimental-strip-types --test scripts/*.test.mjs`：183 通过，0 跳过。
-- **不是桌面验收**：尚未实测新界面 Tauri/WebView2、英文、Windows 实际多档 DPI、键盘焦点、写入恢复、下载与取消或真人可用性。没有运行公网实验。D1 开始前先等待用户评审；真实效果须在 D2 和 D5 重新验证。
+- **不是桌面验收**：尚未实测新界面 Tauri/WebView2、英文、Windows 实际多档 DPI、键盘焦点、写入恢复、下载与取消或真人可用性。没有运行公网实验。真实效果须在 D2 和 D5 重新验证。

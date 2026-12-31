@@ -1,3 +1,4 @@
+import { Languages } from "lucide-react";
 import {
   createContext,
   useContext,
@@ -32,8 +33,9 @@ export function LanguagePicker() {
   const t = useText();
   return (
     <label className="language">
-      {t("语言")}
+      <Languages aria-hidden="true" />
       <select
+        aria-label={t("语言")}
         value={language}
         onChange={(event) => {
           const next = event.currentTarget.value === "en" ? "en" : "zh-CN";

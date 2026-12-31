@@ -16,7 +16,6 @@
 }
 .benchHistory [role="status"] {
   color: var(--muted);
-  font-size: 13px;
 }
 .benchHistory [data-warning="true"] {
   color: #ffbd92;
@@ -59,7 +58,6 @@
   align-items: center;
   gap: 5px 12px;
   padding-top: 10px;
-  font-size: 13px;
 }
 .benchHistory time {
   color: var(--muted);

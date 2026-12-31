@@ -14,7 +14,7 @@ import {
   House,
   Blocks,
   ScanLine,
-  Settings,
+  SlidersHorizontal,
   ArrowRight,
   Database,
   Check,
@@ -117,7 +117,7 @@ const sections = [
   ["首页", House, ["home", "guide"]],
   ["开发工具", Blocks, ["rules", "sources"]],
   ["变更记录", History, ["history"]],
-  ["高级工具", Settings, ["project", "audit", "bench", "inventory"]],
+  ["高级工具", SlidersHorizontal, ["project", "audit", "bench", "inventory"]],
 ] as const satisfies readonly (readonly [
   Message,
   typeof House,
@@ -650,7 +650,7 @@ function App() {
     <div className="shell">
       <aside>
         <div className="brand">
-          <svg viewBox="0 0 40 40" width="35">
+          <svg viewBox="0 0 40 40" aria-hidden="true" width="28">
             <rect width="40" height="40" rx="9" fill="currentColor" />
             <path
               d="M7 33 14 7h21l-2 6H20l-1 4h10l-2 6H17l-3 10zm14 0 2-6h6l-2 6z"
@@ -676,20 +676,13 @@ function App() {
             );
           })}
         </nav>
-        <div className="bottom">
-          <div>
-            <i className={info?.online ? "" : "off"} />
-            Clash Verge Rev
-          </div>
-          <p>{info?.port ? `127.0.0.1:${info.port}` : t("未检测到端口")}</p>
-        </div>
         {data && data.history.length > 0 && (
           <button className="plain ft-reminder" onClick={() => nav("history")}>
             {t("查看撤销与恢复")}
           </button>
         )}
         <LanguagePicker />
-        <small>{`v${version}`} &nbsp; / &nbsp; Windows</small>
+        <small>{`v${version}`} &nbsp; · &nbsp; Windows</small>
       </aside>
       <main>
         <header>

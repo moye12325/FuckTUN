@@ -1,6 +1,6 @@
 # FuckTUN 桌面界面改版提案 · 让设置本身成为主角
 
-2026-12-31 · `feat/terminal-hub` / `a034dbc` · **用户已选择方案 B。D0 已出稿，待视觉评审；尚未改动应用。**
+2026-12-31 · `feat/terminal-hub` / `a034dbc` · **方案 B 的视觉评审已通过，按下方清单实施。**
 
 **使用情境**：开发者正在等一次 clone 或 install，只想弄清哪个工具用了什么设置，是否值得改，改错如何恢复。首页不是产品介绍页，也不是实时网络监控台。
 
@@ -63,8 +63,8 @@ Windows 本地 UI 字体栈，只有命令/配置值用等宽；耗时数字等�
 ## 4. 推进顺序与验收门槛
 
 - [x] D0 已完成首页正常/异常、Git 确认、实验室超预算四张静态高保真稿及[同尺寸对照与评审记录](../../design/desktop-b/README.md)。单图按应用默认逻辑尺寸显示，浏览器缩放 100% 下评审字号。
-- [ ] 视觉评审：等待用户确认字号、密度、操作层级；确认前不进入 D1，不改应用代码。
-- [ ] D1 建立视觉基线。`src/style.css`、`guide.css`、`main.tsx`、`Dialog.tsx`：字体、颜色、间距、控件、焦点、窗口骨架。按页替换旧规则，不再追加兜底覆盖；查 `font` 简写与浏览器默认 `small`。不换前端框架，不引入在线字体。
+- [x] 视觉评审：用户在四稿与同尺寸对照完成后回复「认可，继续开发」，按稿件的字号、密度与操作层级进入 D1。
+- [x] D1 建立视觉基线。`src/style.css`、`guide.css`、`main.tsx`、`Dialog.tsx`：字体、颜色、间距、控件、焦点、窗口骨架。按页替换旧规则，不再追加兜底覆盖；查 `font` 简写与浏览器默认 `small`。不换前端框架，不引入在线字体。
 - [ ] D2 首页与 Git 闭环。`Overview.tsx`、`GuidedGit.tsx`、`ScopeReview.tsx`、`RecoveryPanel.tsx`、`main.tsx`：先验证端口冲突、无冲突、修改、取消、外改、撤销、重启恢复。先看真实桌面截图，再决定是否推广到其余页面。
 - [ ] D3 开发工具和高级诊断。`SourceHub.tsx`、`NpmSummary.tsx`、`DirectRoutes.tsx`、`ProjectDiagnostics.tsx`、`GitProject.tsx`、`Evidence.tsx`、`Terminal.tsx`、`QuickProbe.tsx` 与对应 CSS：验收过滤、长文本、只读、受保护、空结果及异常。
 - [ ] D4 网络实验室。`Bench.tsx`、`BenchmarkHistory.tsx`、`LabExport.tsx`、`lab.css`、`benchmarkHistory.css`：验证预算、确认失效、停止、缺工具、不可比、历史关闭及导出。仅合成或离线数据，不真实下载。

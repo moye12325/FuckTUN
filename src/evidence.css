@@ -25,7 +25,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
 }
 .evidenceGrid dl {
   display: grid;
@@ -41,13 +40,11 @@
 }
 .evidenceGrid dt {
   flex: none;
-  font-size: 13px;
   color: var(--muted);
 }
 .evidenceGrid dd {
   margin: 0;
   text-align: right;
-  font-size: 13px;
 }
 .evidenceGrid [data-result="match"] {
   color: var(--lime);

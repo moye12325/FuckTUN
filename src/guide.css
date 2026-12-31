@@ -67,11 +67,7 @@ main:has(.ft-overview) {
 .ft-hero > div {
   width: 55%;
 }
-.ft-hero h2,
-.ft-guide > h2 {
-  font-size: 23px;
-  letter-spacing: -0.4px;
-}
+
 .ft-hero button {
   margin-top: 20px;
 }
@@ -99,7 +95,9 @@ main:has(.ft-overview) {
   margin: 0 22px;
   overflow-wrap: anywhere;
 }
-.ft-grid { grid-template-columns: 1.2fr 1.22fr auto; }
+.ft-grid {
+  grid-template-columns: 1.2fr 1.22fr auto;
+}
 .ft-grid + .ft-grid,
 .ft-report > div + div {
   border-top: 1px solid var(--line);
@@ -107,7 +105,6 @@ main:has(.ft-overview) {
 .ft-grid:first-child {
   background: #ffffff06;
   color: var(--muted);
-  font-size: 13px;
   padding-inline: 22px;
   margin: 0;
   min-height: 40px;
@@ -131,7 +128,6 @@ main:has(.ft-overview) {
   margin-left: -4px;
 }
 .ft-grid button {
-  font-size: 13px;
   padding: 5px 11px;
   min-width: 84px;
 }
@@ -156,9 +152,6 @@ main:has(.ft-overview) {
 }
 .ft-box {
   padding: 23px;
-}
-.ft-box .ft-target b {
-  font-size: 18px;
 }
 .ft-choices {
   display: grid;
@@ -210,16 +203,12 @@ main:has(.ft-overview) {
   min-height: 68px;
   padding-block: 14px;
 }
-.ft-guide .band h2 {
-  font-size: 21px;
-}
 .ft-guide .band svg {
   height: 23px;
   width: 23px;
 }
 button.ft-reminder {
-  color: #ffcd81;
-  font-size: 13px;
+  color: var(--mid);
   white-space: normal;
 }
 @media (max-width: 1040px) {
@@ -227,7 +216,6 @@ button.ft-reminder {
   .ft-report > div {
     margin-inline: 14px;
     gap: 9px;
-    font-size: 13px;
   }
   .ft-target {
     gap: 9px;
@@ -296,13 +284,11 @@ button.ft-reminder {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
   margin: 0 0 4px;
 }
 .ft-probe p {
   margin: 0;
   color: #a5adac;
-  font-size: 13px;
 }
 .ft-probe-grid {
   margin-top: 14px;
@@ -317,7 +303,6 @@ button.ft-reminder {
   align-items: center;
   gap: 10px;
   padding: 6px 4px;
-  font-size: 13px;
 }
 .ft-probe-row span {
   display: inline-flex;
@@ -326,7 +311,6 @@ button.ft-reminder {
 }
 .ft-probe-head {
   color: #8f9897;
-  font-size: 12px;
 }
 .ft-shells {
   display: grid;
@@ -337,7 +321,6 @@ button.ft-reminder {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 16px;
-  font-size: 13px;
   color: #a5adac;
 }
 .ft-noproxy label {
@@ -375,16 +358,14 @@ button.ft-reminder {
 }
 .ft-shell-row small {
   color: #8f9897;
-  font-size: 12px;
-}
-.ft-shell-row code {
-  font-size: 11px;
 }
 @media (max-width: 760px) {
   .ft-shell-row {
     grid-template-columns: 1fr auto;
   }
-  .ft-probe-row { overflow-wrap: anywhere; }
+  .ft-probe-row {
+    overflow-wrap: anywhere;
+  }
 }
 
 .direct-routes {
@@ -392,15 +373,40 @@ button.ft-reminder {
   padding: 14px 18px;
   border: 1px solid #343d3d;
   border-radius: 12px;
-  font-size: 14px;
 }
-.direct-routes summary { cursor: pointer; font-weight: 600; }
-.direct-routes > p { font-size: 13px; line-height: 1.6; }
-.direct-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.direct-controls select { width: auto; max-width: 100%; }
+.direct-routes summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.direct-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.direct-controls select {
+  width: auto;
+  max-width: 100%;
+}
 
-.ft-findings { padding: 16px 22px; margin-top: 16px; }
-.ft-findings h2 { font-size: 15px; color: #efca82; margin: 0 0 10px; }
-.ft-findings .ft-line + .ft-line { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
-.ft-findings p { margin: 4px 0 0; }
-.ft-findings .ft-line > div:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
+.ft-findings {
+  padding: 16px 22px;
+  margin-top: 16px;
+}
+.ft-findings h2 {
+  color: #efca82;
+  margin: 0 0 10px;
+}
+.ft-findings .ft-line + .ft-line {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.ft-findings p {
+  margin: 4px 0 0;
+}
+.ft-findings .ft-line > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
