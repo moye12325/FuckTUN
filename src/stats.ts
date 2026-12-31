@@ -114,14 +114,13 @@ export function checkedSample(
       : invalid;
   }
   if (start !== undefined || setup_ms !== undefined) return invalid;
+  const oid =
+    /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(commit) && !/^0+$/.test(commit);
+  if (id === "github-refs" || id === "gitlab-refs")
+    return sample.bytes === 0 && oid ? sample : invalid;
   if (id === "github" || id === "gitlab") {
     // A repository with no shallow boundary is still a timed clone; never rank it.
-    return sample.bytes > 0 &&
-      (commit === "" ||
-        (/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(commit) &&
-          !/^0+$/.test(commit)))
-      ? sample
-      : invalid;
+    return sample.bytes > 0 && (commit === "" || oid) ? sample : invalid;
   }
   if (id === "pip" || id === "conda")
     return sample.bytes > 0 && /^[a-f0-9]{16}$/.test(commit) ? sample : invalid;

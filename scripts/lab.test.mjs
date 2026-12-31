@@ -76,3 +76,18 @@ test("tool replay excludes scan and benchmark until the matching operation ends"
   lock.end("verify");
   assert.equal(lock.active, false);
 });
+
+test("low traffic Git presets stay separate from shallow clone samples", () => {
+  for (const id of ["github", "gitlab"]) {
+    const ref = labCases(id, "official", null, false, "7897", 3, true)[0];
+    assert.equal(ref.id, `${id}-refs`);
+    assert.notEqual(
+      ref.key,
+      cases("official", null, false, "7897", 3, id)[0].key,
+    );
+  }
+  assert.equal(
+    labCases("pip", "official", null, false, "7897", 3, true)[0].id,
+    "pip",
+  );
+});

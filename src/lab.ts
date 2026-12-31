@@ -10,6 +10,7 @@ export function labCases(
   upgrade: boolean,
   port: string,
   rounds: number,
+  refs = false,
 ) {
   const npm = ["claude", "codex", "gemini"].includes(target);
   if (!npm && !["github", "gitlab", "pip", "conda"].includes(target)) return [];
@@ -23,7 +24,12 @@ export function labCases(
           ? [source]
           : [];
   return registries.map((registry) => {
-    const task = upgrade && target === "claude" ? "claude-upgrade" : target;
+    const task =
+      refs && (target === "github" || target === "gitlab")
+        ? `${target}-refs`
+        : upgrade && target === "claude"
+          ? "claude-upgrade"
+          : target;
     const id = registry === mirror ? `${task}-mirror` : task;
     return {
       id,

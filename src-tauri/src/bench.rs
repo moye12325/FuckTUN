@@ -85,8 +85,8 @@ fn pack_size(dir: &Path) -> u64 {
 }
 fn target(id: &str) -> Result<&'static str> {
     match id {
-        "github" => Ok("https://github.com/cli/cli.git"),
-        "gitlab" => Ok("https://gitlab.com/gitlab-org/gitlab-runner.git"),
+        "github" | "github-refs" => Ok("https://github.com/cli/cli.git"),
+        "gitlab" | "gitlab-refs" => Ok("https://gitlab.com/gitlab-org/gitlab-runner.git"),
         _ => Err("仅支持预设公开仓库".into()),
     }
 }
@@ -122,6 +122,14 @@ fn git_identity(raw: &str) -> &str {
     }
 }
 
+// ls-remote must return exactly one HEAD, never pass through arbitrary stdout.
+fn parse_head(raw: &str) -> Option<&str> {
+    let mut lines = raw.lines();
+    let oid = lines.next()?.strip_suffix("\tHEAD")?;
+    (lines.next().is_none() && !git_identity(oid).is_empty() && oid.bytes().any(|b| b != b'0'))
+        .then_some(oid)
+}
+
 // A non-loopback address cannot prove a negative (no proxy in the path).
 fn proxy_peer(peer: &str, port: Option<u16>) -> bool {
     port.is_some_and(|n| n != 0 && peer == format!("127.0.0.1:{n}"))
@@ -136,10 +144,9 @@ fn measure(id: &str, port: Option<u16>, limit: Duration) -> Result<Sample> {
     let proxy = port
         .map(|n| format!("http://127.0.0.1:{n}"))
         .unwrap_or_default();
-    if !matches!(id, "github" | "gitlab") {
+    let Ok(url) = target(id) else {
         return download(package(id)?, port, &proxy, path, limit);
-    }
-    let url = target(id)?;
+    };
     let log = path.join("git.log");
     let mut c = cmd("git.exe");
     isolate(&mut c, path);
@@ -156,18 +163,35 @@ fn measure(id: &str, port: Option<u16>, limit: Duration) -> Result<Sample> {
             "http.followRedirects=false",
             "-c",
             &format!("http.proxy={proxy}"),
-            "clone",
-            "--depth=1",
-            "--no-checkout",
-            "--no-tags",
-            "--quiet",
-            "--",
-            url,
-            "repo",
         ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
         .stderr(fs::File::create(&log).map_err(|_| "临时文件不可用")?);
+    if id.ends_with("-refs") {
+        let head = path.join("head");
+        c.args(["ls-remote", "--exit-code", url, "HEAD"])
+            .stdout(fs::File::create(&head).map_err(|_| "临时文件不可用")?);
+        let ms = execute(c, &log, limit.min(Duration::from_secs(15)), "Git")?;
+        let output = fs::read_to_string(head).map_err(|_| "无法确认远端 HEAD")?;
+        let commit = parse_head(&output).ok_or("无法确认远端 HEAD")?.to_owned();
+        return Ok(Sample {
+            start: None,
+            setup_ms: None,
+            ms,
+            port,
+            bytes: 0,
+            verified: false,
+            commit,
+        });
+    }
+    c.args([
+        "clone",
+        "--depth=1",
+        "--no-checkout",
+        "--no-tags",
+        "--quiet",
+        "--",
+        url,
+        "repo",
+    ]);
     let ms = execute(c, &log, limit, "Git")?;
     let bytes = pack_size(&path.join("repo/.git/objects/pack"));
     if bytes == 0 {
@@ -724,4 +748,30 @@ fn only_an_exact_proxy_peer_is_an_observation_not_a_direct_route() {
     }
     assert!(!proxy_peer("127.0.0.1:7897", None));
     assert!(proxy_peer("127.0.0.1:7897", Some(7897)));
+}
+
+#[test]
+fn ref_checks_only_accept_one_public_head() {
+    for name in ["github", "gitlab"] {
+        let id = format!("{name}-refs");
+        assert_eq!(target(&id).unwrap(), target(name).unwrap());
+    }
+    for id in ["other-refs", "github-refs-refs", "file:///repo-refs"] {
+        assert!(target(id).is_err());
+    }
+    for n in [40, 64] {
+        let oid = "f".repeat(n);
+        let line = format!("{oid}\tHEAD\r\n");
+        assert_eq!(parse_head(&line), Some(oid.as_str()));
+        for bad in [
+            format!("{line}{line}"),
+            format!("{oid}\trefs/heads/main"),
+            format!("bad\n{line}"),
+            format!("{}\tHEAD", "0".repeat(n)),
+            format!("{oid}\tHEAD\tsecret"),
+            "foo\tHEAD".into(),
+        ] {
+            assert_eq!(parse_head(&bad), None);
+        }
+    }
 }

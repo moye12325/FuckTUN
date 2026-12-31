@@ -159,3 +159,21 @@ test("upgrade version pair and digest must both match the preset", () => {
     assert.equal(typeof checkedSample(id, null, good), "string");
   }
 });
+
+test("ref checks require exact HEAD evidence without pack bytes", () => {
+  const ref = { ...ok(61, "d".repeat(40)), verified: false, bytes: 0 };
+  for (const task of ["github-refs", "gitlab-refs"]) {
+    assert.equal(checkedSample(task, null, ref), ref);
+    for (const bad of [
+      { bytes: 2 },
+      { commit: "" },
+      { commit: "0".repeat(40) },
+      { verified: true },
+    ])
+      assert.equal(
+        typeof checkedSample(task, null, { ...ref, ...bad }),
+        "string",
+      );
+  }
+  assert.equal(typeof checkedSample("github", null, ref), "string");
+});
