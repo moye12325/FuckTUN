@@ -43,11 +43,13 @@ New-Item -ItemType Directory -Force -Path (Join-Path $dir profiles),$env:LOCALAP
 # In this fixture even an explicit npm test stops at session::find before any request.
 $originalPath=$env:PATH
 if($VerifyHistory){
+ "registry=https://registry.npmjs.org/`nhttps-proxy=http://127.0.0.1:7897" | Set-Content "$fixture/.npmrc"
+ $env:NODE_OPTIONS=$env:NODE_AUTH_TOKEN=$env:NPM_TOKEN=$null
  $env:PATH=Join-Path $env:ProgramFiles 'Git/cmd'
  if($env:PATH.Contains(';') -or !(Test-Path -LiteralPath "$env:PATH/git.exe") -or (Test-Path -LiteralPath "$env:PATH/node.exe")){throw 'Need a Git-only PATH for the history fixture'}
 }
 if($VerifyGuided){"[http `"https://gitlab.com/`"]`n proxy =" | Add-Content "$fixture/.gitconfig"}
-if($VerifyRoutes -or $VerifySession -or $VerifyProject){New-Item -ItemType Directory -Path "$fixture/Desktop","$fixture/Documents"|Out-Null}
+if($VerifyRoutes -or $VerifySession -or $VerifyProject -or $VerifyHistory){New-Item -ItemType Directory -Path "$fixture/Desktop","$fixture/Documents"|Out-Null}
 if($VerifyUv){
  New-Item -ItemType Directory -Path "$env:APPDATA/uv",$env:PROGRAMDATA | Out-Null
  $uvFile=Join-Path $env:APPDATA 'uv/uv.toml'
@@ -146,6 +148,7 @@ $img.Dispose()
    return
   }
   if($VerifyHistory){
+   . (Join-Path $PSScriptRoot 'picker-smoke.ps1')
    function ToggleHistory {
     $box=AllElements|Where-Object {$_.Current.ControlType -eq [System.Windows.Automation.ControlType]::CheckBox -and $_.Current.Name -eq '保存本地历史'}|Select-Object -First 1
     if(!$box){throw 'Missing history opt-in'}
@@ -157,7 +160,13 @@ $img.Dispose()
    Click '检查仓库连接';Click 'Git 对照'
    ToggleHistory;Expect '已开启 · 0 条';Expect '清空全部历史'
    Click '开发工具';Click '代理规则';Click '高级工具';Click '网络实验室';Expect '已开启 · 0 条'
+   foreach($resource in @('pnpm','uv','Cargo')){
+    Click $resource
+    if(AllElements|Where-Object {$_.Current.Name -match '120 秒'}){throw 'Conflicting resource timeout'}
+    if(!(AllElements|Where-Object {$_.Current.Name -match '仅用 Windows curl'})){throw 'Missing metadata-only warning'}
+   }
    Click 'Claude Code';Click '官方基准';Expect '模拟升级'
+   if(!(AllElements|Where-Object {$_.Current.Name -match '用户配置：代理 · 候选：直连'})){throw 'Missing scanned baseline'}
    $rounds=AllElements|Where-Object {$_.Current.Name -eq '轮数' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox}|Select-Object -First 1
    $expand=$rounds.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
    $expand.Expand()
@@ -177,6 +186,18 @@ $img.Dispose()
    Expect '模拟升级';Click '开始对照测速';Expect '已开启 · 2 条'
    Expect '成功 0 · 失败 6 · 未完成 0'
    if(!(AllElements|Where-Object {$_.Current.Name -match '未在 PATH 找到 Node.js / npm'})){throw 'Missing sanitized failure'}
+   Expect '导出脱敏图表'
+   if(AllElements|Where-Object {$_.Current.Name -match '预览优化建议'}){throw 'Suggested from failed samples'}
+   $reportFolder=Join-Path $fixture 'lab-report'
+   New-Item -ItemType Directory -Path $reportFolder -ErrorAction Stop | Out-Null
+   PickFixture '导出脱敏图表' ''
+   if(Get-ChildItem -LiteralPath $reportFolder){throw 'Cancelled export wrote a file'}
+   PickFixture '导出脱敏图表' $reportFolder
+   Expect '已导出 FuckTUN-lab.svg'
+   $svg=Get-Content -LiteralPath (Join-Path $reportFolder 'FuckTUN-lab.svg') -Raw
+   if($svg -match '7897|127\.0|ft-smoke|未在 PATH|registry\.|<script|[A-Za-z]:\\' -or $svg -notmatch 'Claude Code' -or ([regex]::Matches($svg,'0/3')).Count -ne 2){throw 'Unexpected report content'}
+   SelectOption '查看环境趋势' '办公';Expect '这个环境暂无记录。'
+   SelectOption '查看环境趋势' '所有环境'
    Click '清空本次记录';Expect '已开启 · 2 条'
    if(!(AllElements|Where-Object {$_.Current.Name -match '0/3 成功.*不计时'})){throw 'Missing incomplete group'}
    ToggleHistory; Expect '已关闭 · 2 条'

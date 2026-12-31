@@ -85,7 +85,9 @@ Under **软件源中心 → npm**, choose **保持当前源测速** (test the cu
 
 If npmmirror is faster without the proxy, preview adding `registry.npmmirror.com` to `noproxy` while keeping your existing exclusions and `registry`.
 
-npm experiments require Node.js `22.22.3` and npm `10.9.8` and may download hundreds of MB. A single run is indicative only. Timeouts or mismatched artifacts preclude ranking. Neither settings nor timings prove which outbound route Clash used. [Methodology](docs/BENCHMARK.md) · [Limitations](docs/LAB-V041.md)
+> [Development branch lab guide](docs/LAB-GUIDE.md#english-quick-start) · The preview adds Git HEAD checks, another Node/npm pair, pnpm / uv / Cargo metadata checks, read-only retry suggestions, SVG export and manually labeled trends. Metadata checks do not measure installation. The table below describes the published release.
+
+v0.6.0 npm experiments require Node.js `22.22.3` and npm `10.9.8` and may download hundreds of MB. A single run is indicative only. Timeouts or mismatched artifacts preclude ranking. Neither settings nor timings prove which outbound route Clash used. [Methodology](docs/BENCHMARK.md) · [Limitations](docs/LAB-V041.md)
 
 ### Does a proxy always help?
 

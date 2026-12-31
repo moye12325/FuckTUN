@@ -84,7 +84,9 @@ FuckTUN 不提供代理服务。使用代理前，请先启动本机 HTTP 代理
 
 如果 npmmirror 直连更快，可单独预览向 `noproxy` 追加 `registry.npmmirror.com`，保留现有排除项和 `registry`。
 
-npm 实验仅支持 Node.js `22.22.3` 与 npm `10.9.8`，可能下载数百 MB。单轮仅供参考，超时或产物不一致时不排名。配置和耗时都不能证明 Clash 的实际出站。[测速方法](docs/BENCHMARK.md) · [实验限制](docs/LAB-V041.md)
+> [开发分支网络实验室指南](docs/LAB-GUIDE.md) · 预览版增加 Git 连接检查、第二套 Node/npm 配对、pnpm / uv / Cargo 公共元数据对照、只读复测建议、SVG 导出和手选环境趋势。以下为正式版能力，不要把元数据检测当成安装测速。
+
+v0.6.0 的 npm 实验仅支持 Node.js `22.22.3` 与 npm `10.9.8`，可能下载数百 MB。单轮仅供参考，超时或产物不一致时不排名。配置和耗时都不能证明 Clash 的实际出站。[测速方法](docs/BENCHMARK.md) · [实验限制](docs/LAB-V041.md)
 
 ### 开代理一定更快吗？
 

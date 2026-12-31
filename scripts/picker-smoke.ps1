@@ -1,5 +1,5 @@
 # Only automate the native picker owned by this synthetic app. No keystrokes or clipboard.
-if(!$SkipPublic -or !($VerifyProject -or $VerifySession -or $VerifyRoutes) -or !$fixture -or !$proc){throw 'Requires isolated smoke worker'}
+if(!$SkipPublic -or !($VerifyProject -or $VerifySession -or $VerifyRoutes -or $VerifyHistory) -or !$fixture -or !$proc){throw 'Requires isolated smoke worker'}
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -21,9 +21,10 @@ public static class ProjectDialog {
 "@
 function PickFixture([string]$button,[string]$path){
  $owner=$proc.MainWindowHandle
- if($path -and (!($VerifyProject -or $VerifyRoutes) -or !(Resolve-Path -LiteralPath $path).Path.StartsWith($fixture+'\',[StringComparison]::OrdinalIgnoreCase))){throw 'Not a project fixture'}
+ if($VerifyHistory -and ($button -ne '导出脱敏图表' -or ($path -and $path -ne (Join-Path $fixture 'lab-report')))){throw 'Only a fixture report folder is allowed'}
+ if($path -and (!($VerifyProject -or $VerifyRoutes -or $VerifyHistory) -or !(Resolve-Path -LiteralPath $path).Path.StartsWith($fixture+'\',[StringComparison]::OrdinalIgnoreCase))){throw 'Not a project fixture'}
  Click $button
- $until=(Get-Date).AddSeconds(6)
+ $until=(Get-Date).AddSeconds(15)
  do {
    Start-Sleep -Milliseconds 250
    $dlg=[ProjectDialog]::GetLastActivePopup($owner)
@@ -60,7 +61,7 @@ function PickFixture([string]$button,[string]$path){
  if($btn -eq [IntPtr]::Zero -or ![ProjectDialog]::PostMessage($dlg,273,$id,$btn)){throw 'Missing dialog button'}
  Start-Sleep -Milliseconds 1000
  if((!$path -or $VerifyRoutes) -and [ProjectDialog]::GetLastActivePopup($owner) -eq $dlg){throw 'Picker stayed open'}
- if($VerifyProject -and $path -and [ProjectDialog]::GetLastActivePopup($owner) -eq $dlg){
+ if(($VerifyProject -or $VerifyHistory) -and $path -and [ProjectDialog]::GetLastActivePopup($owner) -eq $dlg){
    # Some shell versions enter the folder before accepting it.
    if(!([System.Windows.Automation.AutomationElement]::FromHandle($dlg).FindAll('Descendants',[System.Windows.Automation.Condition]::TrueCondition).Current.Name -match [regex]::Escape((Split-Path -Leaf $path)))){throw 'Fixture not selected'}
    if(![ProjectDialog]::PostMessage($dlg,273,1,$btn)){throw 'Cannot select folder'}

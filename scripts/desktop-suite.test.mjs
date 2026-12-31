@@ -145,3 +145,11 @@ test("terminal, routes and uv workers cannot run online or alongside another mod
     }
   }
 });
+
+test("offline lab desktop exercise covers metadata previews, scoped export and trend filters", () => {
+  const fixture = readFileSync(join(root, "scripts/smoke.ps1"), "utf8");
+  assert.ok(fixture.includes("PickFixture '导出脱敏图表' $reportFolder"));
+  assert.ok(fixture.includes("SelectOption '查看环境趋势' '办公'"));
+  assert.ok(fixture.includes("@('pnpm','uv','Cargo')"));
+  assert.ok(fixture.includes("Unexpected report content"));
+});

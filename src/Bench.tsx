@@ -330,7 +330,7 @@ export function Bench({
                 count: plan.length,
               })}
             </b>
-            {!refs && <span>{t("每阶段最多 120 秒。")}</span>}
+            {!refs && tool !== "resource" && <span>{t("每阶段最多 120 秒。")}</span>}
             <span>
               {rounds === 1
                 ? t("单轮耗时仅供参考，不排名")
