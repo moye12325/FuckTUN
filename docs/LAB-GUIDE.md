@@ -14,7 +14,7 @@
 | 升级 Claude Code 需要多久？ | Claude Code → 模拟升级 | 每次在隔离项目准备 2.1.357，换空缓存后计时升至 2.1.358。不更新本机 CLI。双源三轮是 12 次准备和 12 次升级，可能超过 1 GB。 |
 | Python 包或 Conda 索引慢吗？ | pip 或 Conda | 仅下载 NumPy wheel 或 Anaconda 官方 Windows 索引，不安装，不测依赖求解。 |
 
-npm 实验只支持 Node 22.22.3 / npm 10.9.8。其他版本不能运行此实验，不代表本机网络故障。除 Git 连接检查外，每阶段最多 120 秒。
+npm 实验只支持 Node 22.22.3 + npm 10.9.8 或 Node 22.23.5 + npm 10.9.9。其他版本不能运行此实验，不代表本机网络故障。除 Git 连接检查外，每阶段最多 120 秒。
 
 ![Git 连接检查，两个仓库分开](images/lab-git-dev.png)
 
@@ -31,7 +31,7 @@ npm 实验只支持 Node 22.22.3 / npm 10.9.8。其他版本不能运行此实�
 Development branch only, not the published v0.6.0. The screenshots show an isolated Windows desktop before any public test. Under **Advanced → Network lab**, check the loopback port, select a task and start with one round. Only starting a run contacts the preset sites. You can stop a run without changing your tools, system proxy or Clash rules.
 
 - **Git:** check remote HEAD first (15 seconds per attempt, no clone). To measure transfers, choose a depth-one clone. Compare the two parameter groups within each repository, never GitHub against GitLab.
-- **npm:** compare the official registry and npmmirror with and without an explicit proxy. Current-source mode only accepts a recognized public user registry. Requires Node 22.22.3 and npm 10.9.8. Claude Code can simulate 2.1.357 → 2.1.358 without updating your CLI. Three dual-source rounds mean 12 preparations and 12 upgrades, potentially over 1 GB.
+- **npm:** compare the official registry and npmmirror with and without an explicit proxy. Current-source mode only accepts a recognized public user registry. Requires Node 22.22.3 + npm 10.9.8 or Node 22.23.5 + npm 10.9.9. Claude Code can simulate 2.1.357 → 2.1.358 without updating your CLI. Three dual-source rounds mean 12 preparations and 12 upgrades, potentially over 1 GB.
 - **pip / Conda:** download a NumPy wheel or the Windows package index, not a full install. Except for Git HEAD checks, the limit is 120 seconds per stage.
 
 Check success counts first. A single round is not ranked. Compare medians only for three complete rounds with matching artifacts and, for upgrades, matching starting packages. Parameter groups do not prove actual egress. Optional local history excludes cancelled runs and Git HEAD checks.

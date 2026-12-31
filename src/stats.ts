@@ -34,6 +34,7 @@ export function stats(attempts: Attempt[], upgrade = false) {
         ? identity(s.start)
         : "";
     }),
+    runners: valid.map((s) => s.npm ?? null),
     ids: valid.map((s) => identity(s.commit)),
     verified:
       n > 0 && n === attempts.length && valid.every((s) => s.verified === true),
@@ -44,6 +45,8 @@ function comparable(series: ReturnType<typeof stats>[], rounds: number) {
     series.some((s) => s.attempts !== rounds || s.success !== rounds || !s.ms)
   )
     return "样本不完整";
+  if (new Set(series.flatMap((s) => s.runners)).size !== 1)
+    return "工具版本不同，暂不比较";
   const starts = new Set(series.flatMap((s) => s.starts));
   if (starts.has("") || starts.size !== 1)
     return "升级起点不同或证据不足，暂不比较";
@@ -117,6 +120,9 @@ export function checkedSample(
   )
     return invalid;
   const { commit, start, setup_ms } = sample;
+  const usesNpm = /^(?:claude(?:-upgrade)?|codex|gemini)(?:-mirror)?$/.test(id);
+  if (usesNpm ? sample.npm !== "10.9.8" && sample.npm !== "10.9.9" : sample.npm !== undefined)
+    return invalid;
   if (id === "claude-upgrade" || id === "claude-upgrade-mirror") {
     return typeof start === "string" &&
       /^2\.1\.357 · [0-9a-f]{64}$/.test(start) &&

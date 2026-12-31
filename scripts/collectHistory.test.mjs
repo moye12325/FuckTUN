@@ -34,6 +34,7 @@ function rows(...ids) {
           ms,
           port: mode === "direct" ? null : 7897,
           commit: "private",
+          npm: /^(claude|codex|gemini)/.test(id) ? "10.9.8" : undefined,
           start: id.includes("upgrade") ? "private" : undefined,
           bytes: 303,
           verified: false,
@@ -286,5 +287,17 @@ test("do not persist a mixed artifact, unverified shallow boundary or changed up
     feed(c, events);
     assert.equal(await c.finish(), false);
     assert.equal(store.calls.length, 0);
+  }
+});
+
+test("npm runner changes close history; unknown failures and new pair have separate codes", async () => {
+  for (const mode of ["change", "failure", "new"]) {
+    const store = fake(), capture = await opened(store, "codex");
+    const events = rows("codex");
+    for (const e of events) if (mode === "failure") e[2] = "error"; else e[2].npm = "10.9.9";
+    if (mode === "change") events[2][2].npm = "10.9.8";
+    feed(capture, events);
+    assert.equal(await capture.finish(), mode !== "change");
+    if (mode !== "change") assert.equal(store.calls[0].rows[0].id, mode === "failure" ? "codex:unknown" : "codex:10.9.9");
   }
 });

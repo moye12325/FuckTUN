@@ -1,5 +1,5 @@
 'use strict'
-// Process-local preload for the isolated, script-free Node 22.22.3 / npm 10.9.8 install.
+// Process-local preload for the isolated, script-free bundled npm install.
 const http = require('node:http')
 const https = require('node:https')
 const net = require('node:net')
@@ -8,10 +8,11 @@ const { dirname, join } = require('node:path')
 const { readFileSync } = require('node:fs')
 const { urlToHttpOptions } = require('node:url')
 
-if (process.versions.node !== '22.22.3') process.exit(87)
+const expected = new Map([['22.22.3', '10.9.8'], ['22.23.5', '10.9.9']]).get(process.versions.node)
+if (!expected || process.env.FT_NPM_VERSION !== expected) process.exit(87)
 try {
   const file = join(dirname(process.execPath), 'node_modules/npm/package.json')
-  if (JSON.parse(readFileSync(file, 'utf8')).version !== '10.9.8') process.exit(87)
+  if (JSON.parse(readFileSync(file, 'utf8')).version !== expected) process.exit(87)
 } catch {
   process.exit(87)
 }

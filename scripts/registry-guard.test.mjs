@@ -14,6 +14,7 @@ import { gzipSync } from 'node:zlib'
 
 const guard = join(import.meta.dirname, '../src-tauri/src/bench/registry-guard.cjs')
 const npm = join(dirname(process.execPath), 'node_modules/npm')
+const bundled = JSON.parse(fs.readFileSync(join(npm, 'package.json'))).version
 const official = 'https://registry.npmjs.org/'
 const mirror = 'https://registry.npmmirror.com/'
 const proxy = 'http://127.0.0.1:7890'
@@ -73,7 +74,7 @@ function sandbox(t) {
     HOME: root, USERPROFILE: root, APPDATA: root, LOCALAPPDATA: root, TEMP: root, TMP: root, TMPDIR: root,
     npm_config_userconfig: join(root, 'user.rc'), npm_config_globalconfig: join(root, 'global.rc'),
     npm_config_cache: join(root, 'cache'), npm_config_prefix: join(root, 'prefix'),
-    FT_REGISTRY: official, FT_PROXY: '',
+    FT_REGISTRY: official, FT_PROXY: '', FT_NPM_VERSION: bundled,
   }
   const args = ['--no-global-search-paths', '--require', import.meta.filename, '--require', guard]
   return { root, env, args, cwd: root, windowsHide: true, timeout: 15000 }
@@ -163,10 +164,11 @@ if (process.execArgv.includes(import.meta.filename)) {
   offlineTransport()
 } else {
   test('trusted bundled runtime', () => {
-    assert.equal(process.version, 'v22.22.3')
-    assert.equal(JSON.parse(fs.readFileSync(join(npm, 'package.json'))).version, '10.9.8')
+    assert.ok(['v22.22.3/10.9.8', 'v22.23.5/10.9.9'].includes(`${process.version}/${bundled}`))
   })
   test('runtime mismatches and unreadable or malformed npm metadata exit 87', t => {
+    probe(t, '', 87, { FT_NPM_VERSION: undefined })
+    probe(t, '', 87, { FT_NPM_VERSION: bundled === '10.9.8' ? '10.9.9' : '10.9.8' })
     for (const FT_TEST_RUNTIME of ['node', 'npm', 'missing', 'invalid']) probe(t, '', 87, { FT_TEST_RUNTIME })
   })
   test('literal registry and loopback proxy only, fail closed when missing', t => {

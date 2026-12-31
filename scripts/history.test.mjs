@@ -225,7 +225,7 @@ test("坏数据不展示、不自动改写或授权；明确清空才恢复为�
       ...[
         [...r, "secret"],
         [500001, ...r.slice(1)],
-        [500000, 0, 12, 1, 3, 2],
+        [500000, 0, 28, 1, 3, 2],
         [500000, 0, 0, 2, 3, 2],
         [500000, 0, 0, 0, 1, 2],
         [500000, 0, 0, 0, 3, 0],
@@ -706,4 +706,11 @@ test("旧窗口不能关闭新代次；清空一并重置环境偏好", async ()
   await a.setEnabled(false);
   await a.clear();
   assert.equal(db.read().environment, 0);
+});
+
+test("npm runtime history codes are append-only, unknown failures never time a run", () => {
+  const groups = groupHistory([4,12,20].map(p => [500000,0,p,0,0,null]));
+  assert.match(groups[0].label, /10\.9\.8/);
+  assert.match(groups[1].label, /10\.9\.9/);
+  assert.match(groups[2].label, /未知/);
 });

@@ -82,6 +82,7 @@ pub(super) fn run(
     let (setup_ms, start) = stage(OLD).map_err(|e| format!("准备阶段：{e}"))?;
     let (ms, commit) = stage(NEW).map_err(|e| format!("升级阶段：{e}"))?;
     Ok(Sample {
+        npm: Some(npm.version),
         ms,
         bytes: 0,
         port,

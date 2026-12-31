@@ -5,7 +5,7 @@ export const ENVIRONMENTS = Object.freeze([
   "移动",
 ] as const);
 // Positions are persistent codes. Never reorder or reuse a retired code.
-const PRESETS = [
+const LEGACY = [
   ["github", "GitHub"],
   ["gitlab", "GitLab"],
   ["pip", "pip · PyPI"],
@@ -19,6 +19,13 @@ const PRESETS = [
   ["gemini", "Gemini CLI · 官方源"],
   ["gemini-mirror", "Gemini CLI · 镜像"],
 ] as const;
+// Codes 4–11 are permanently reserved for the original npm runner. Append only.
+const npmPresets = LEGACY.slice(4, 12);
+const PRESETS = [
+  ...LEGACY,
+  ...npmPresets.map(([id, label]) => [`${id}:10.9.9`, label]),
+  ...npmPresets.map(([id, label]) => [`${id}:unknown`, label]),
+];
 const PATHS = ["直连参数", "本地代理参数"] as const;
 export const HOUR = 3_600_000;
 export const TTL = 7 * 24;
@@ -90,7 +97,7 @@ export function projectBatch(
     )
       return null;
     const { success, ms } = stats;
-    if (!integer(success, 0, 3)) return null;
+    if ((code >= 20 && success !== 0) || !integer(success, 0, 3)) return null;
     if (success === 3) {
       if (!integer(ms, 1, 120_000)) return null;
       batch.push([code, mode, success, Math.ceil(ms / 1000)]);
@@ -109,6 +116,7 @@ function validRow(row: unknown, hour: number): row is HistoryRow {
     validEnvironment(env) &&
     integer(preset, 0, PRESETS.length - 1) &&
     integer(path, 0, 1) &&
+    (preset < 20 || success === 0) &&
     integer(success, 0, 3) &&
     (success === 3 ? integer(seconds, 1, 120) : seconds === null)
   );
@@ -143,8 +151,6 @@ export function decode(raw: string): StoredHistory | null {
 }
 
 export function groupHistory(records: readonly HistoryRow[]) {
-  // Schema 1 fixes the npm runner to the guard's single allowed version.
-  // Retire these preset codes if that constraint changes. Never infer a local version.
   const groups = new Map<
     string,
     { label: string; records: HistoryRow[]; scale: number }
@@ -154,7 +160,7 @@ export function groupHistory(records: readonly HistoryRow[]) {
     const key = `${env}:${preset}:${path}`;
     let group = groups.get(key);
     if (!group) {
-      const version = preset >= 4 && preset <= 11 ? "限 npm 10.9.8" : "工具版本未知";
+      const version = preset >= 4 && preset <= 11 ? "限 npm 10.9.8" : preset >= 12 && preset <= 19 ? "限 npm 10.9.9" : "工具版本未知";
       group = {
         label: `${ENVIRONMENTS[env]} · ${PRESETS[preset][1]} · ${version} · ${PATHS[path]}`,
         records: [],

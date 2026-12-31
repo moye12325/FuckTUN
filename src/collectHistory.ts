@@ -72,6 +72,8 @@ function capture(
   const identities = new Map<string, { commit: string; start?: string }>();
   const width = groups.length;
   let count = 0;
+  const npm = /^(claude|codex|gemini)/.test(ids[0]);
+  let runner: string | undefined;
   let ticket: HistoryTicket | null = null;
   let closed = false;
   function close() {
@@ -96,6 +98,11 @@ function capture(
         groups[count >= width && count < width * 2 ? width - 1 - slot : slot];
       if (group.id !== id || group.path !== mode) return close();
       if (typeof sample !== "string") {
+        if (npm) {
+          if (sample.npm !== "10.9.8" && sample.npm !== "10.9.9") return close();
+          if (runner && runner !== sample.npm) return close();
+          runner = sample.npm;
+        }
         const { ms, port } = sample;
         if (!Number.isSafeInteger(ms) || ms < 1 || ms > 120_000) return close();
         if (
@@ -123,7 +130,7 @@ function capture(
       }
       const permit = ticket;
       const batch = groups.map(({ id, path, times }) => ({
-        id,
+        id: !npm || runner === "10.9.8" ? id : `${id}:${runner ?? "unknown"}`,
         path,
         rounds: 3,
         stats: {

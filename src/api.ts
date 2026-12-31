@@ -94,6 +94,7 @@ export type Preview = {
   file: string;
 };
 export type Sample = {
+  npm?: "10.9.8" | "10.9.9";
   ms: number;
   bytes: number;
   commit: string;

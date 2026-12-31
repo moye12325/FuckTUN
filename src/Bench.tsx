@@ -293,7 +293,7 @@ export function Bench({
             {plan.length ? (
               <span>
                 {t(
-                  "仅支持 Node 22.22.3 / npm 10.9.8。使用隔离项目，不跟随跨站下载。",
+                  "支持 Node 22.22.3 + npm 10.9.8 或 Node 22.23.5 + npm 10.9.9。隔离安装，阻止跨站下载。",
                 )}
               </span>
             ) : (
@@ -528,7 +528,7 @@ export function Bench({
                         })}
                       {typeof x === "string"
                         ? failure(x)
-                        : `${seconds(x.ms)} · ${shortId(x.commit)} ${x.bytes ? ` · ${(x.bytes / 1048576).toFixed(2)} MiB · ${(((x.bytes / 1048576) * 1000) / x.ms).toFixed(2)} MiB/s` : ""}`}
+                        : `${x.npm ? `npm ${x.npm} · ` : ""}${seconds(x.ms)} · ${shortId(x.commit)} ${x.bytes ? ` · ${(x.bytes / 1048576).toFixed(2)} MiB · ${(((x.bytes / 1048576) * 1000) / x.ms).toFixed(2)} MiB/s` : ""}`}
                     </p>
                   )),
                 )}

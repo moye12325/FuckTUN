@@ -92,6 +92,8 @@ fn target(id: &str) -> Result<&'static str> {
 }
 #[derive(Serialize, Debug)]
 pub struct Sample {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    npm: Option<&'static str>,
     ms: u64,
     bytes: u64,
     port: Option<u16>,
@@ -173,6 +175,7 @@ fn measure(id: &str, port: Option<u16>, limit: Duration) -> Result<Sample> {
         let output = fs::read_to_string(head).map_err(|_| "无法确认远端 HEAD")?;
         let commit = parse_head(&output).ok_or("无法确认远端 HEAD")?.to_owned();
         return Ok(Sample {
+            npm: None,
             start: None,
             setup_ms: None,
             ms,
@@ -202,6 +205,7 @@ fn measure(id: &str, port: Option<u16>, limit: Duration) -> Result<Sample> {
     // A successful clone can span multiple requests. Never infer a route from an attempt.
     let verified = false;
     Ok(Sample {
+        npm: None,
         start: None,
         setup_ms: None,
         bytes,
@@ -301,7 +305,7 @@ fn execute(mut c: Command, log: &Path, limit: Duration, name: &str) -> Result<u6
         return Err("已阻止非预设请求或子进程".into());
     }
     if name == "Node.js / npm" && status.code() == Some(87) {
-        return Err("实验仅验证 Node 22.22.3 / npm 10.9.8，其他版本暂不运行".into());
+        return Err(UNSUPPORTED_NPM.into());
     }
     if !status.success() {
         let raw = fs::read_to_string(log).unwrap_or_default().to_lowercase();
@@ -400,7 +404,9 @@ fn request_command(program: &Path, path: &Path, proxy: &str, log: &Path) -> Resu
 }
 
 const CLAUDE: &str = "@anthropic-ai/claude-code";
+const UNSUPPORTED_NPM: &str = "Node 与随附 npm 版本组合未经验证，暂不运行";
 struct Npm<'a> {
+    version: &'static str,
     node: PathBuf,
     path: PathBuf,
     registry: &'a str,
@@ -408,8 +414,23 @@ struct Npm<'a> {
 }
 impl<'a> Npm<'a> {
     fn new(path: &Path, registry: &'a str, proxy: &'a str) -> Result<Self> {
+        let node = crate::session::find("node.exe").ok_or("未在 PATH 找到 Node.js / npm")?;
+        let manifest = node
+            .parent()
+            .ok_or(UNSUPPORTED_NPM)?
+            .join("node_modules/npm/package.json");
+        let info: serde_json::Value =
+            serde_json::from_slice(&fs::read(manifest).map_err(|_| UNSUPPORTED_NPM)?)
+                .map_err(|_| UNSUPPORTED_NPM)?;
+        // The preload rechecks this version against both the running Node and the actual npm.
+        let version = match info["version"].as_str() {
+            Some("10.9.8") => "10.9.8",
+            Some("10.9.9") => "10.9.9",
+            _ => return Err(UNSUPPORTED_NPM.into()),
+        };
         Ok(Self {
-            node: crate::session::find("node.exe").ok_or("未在 PATH 找到 Node.js / npm")?,
+            node,
+            version,
             path: path.to_owned(),
             registry,
             proxy,
@@ -441,6 +462,7 @@ impl<'a> Npm<'a> {
         c.args(["--no-global-search-paths", "--require"])
             .arg(guard)
             .arg(cli)
+            .env("FT_NPM_VERSION", self.version)
             .env("FT_REGISTRY", self.registry)
             .env("FT_PROXY", proxy)
             .env("npm_config_userconfig", path.join("user.rc"))
@@ -518,6 +540,7 @@ impl<'a> Npm<'a> {
             npm_identity(&lock, package, version)?
         };
         Ok(Sample {
+            npm: Some(self.version),
             ms,
             port,
             bytes: 0,
@@ -610,6 +633,7 @@ fn download(
     }
     let (commit, bytes) = (fingerprint(&data), data.len() as u64);
     Ok(Sample {
+        npm: None,
         start: None,
         setup_ms: None,
         ms,

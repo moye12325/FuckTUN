@@ -141,7 +141,7 @@ test("a result must belong to its parameter group and task", () => {
 });
 test("upgrade version pair and digest must both match the preset", () => {
   const prefix = " · " + "a".repeat(64);
-  const cold = { ...ok(1234, "2.1.358" + prefix), bytes: 0, verified: false };
+  const cold = { npm: "10.9.8", ...ok(1234, "2.1.358" + prefix), bytes: 0, verified: false };
   const good = { ...cold, setup_ms: 2000, start: "2.1.357" + prefix };
   for (const id of ["claude-upgrade", "claude-upgrade-mirror"]) {
     assert.deepEqual(checkedSample(id, null, good), good);
@@ -176,4 +176,14 @@ test("ref checks require exact HEAD evidence without pack bytes", () => {
       );
   }
   assert.equal(typeof checkedSample("github", null, ref), "string");
+});
+
+test("only approved npm runners, never compare across versions", () => {
+  const base = { ...ok(100, "1.2.3 · " + "a".repeat(64)), verified: false, bytes: 0 };
+  for (const npm of [undefined, "10.9.7", "10.9.9-dev"]) assert.equal(typeof checkedSample("codex", null, {...base, npm}), "string");
+  const samples = ["10.9.8", "10.9.9"].map(npm => checkedSample("codex", null, {...base, npm}));
+  assert.ok(samples.every(x => typeof x !== "string"));
+  const [a,b] = samples.map(x => stats(Array(3).fill(x)));
+  assert.match(compare(a,b,3),/版本/);
+  assert.match(matrix([a,a,b,b],3),/版本/);
 });

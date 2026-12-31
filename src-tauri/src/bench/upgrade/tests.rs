@@ -107,6 +107,7 @@ fn fixture<'a>(path: &'a Path, registry: &'a str, proxy: &'a str) -> Npm<'a> {
     let project = path.join("project");
     fs::create_dir(&project).unwrap();
     Npm {
+        version: "10.9.8",
         node: path.join("node.exe"),
         path: project,
         registry,
@@ -152,6 +153,7 @@ fn exact_in_place_upgrade_with_independent_caches_and_timings() {
             assert_eq!(env("HOME"), Some(path.as_os_str()));
             assert_eq!(env("FT_REGISTRY").unwrap(), registry);
             assert_eq!(env("FT_PROXY").unwrap(), proxy);
+            assert_eq!(env("FT_NPM_VERSION").unwrap(), "10.9.8");
             assert_eq!(
                 fs::read(path.join("registry-guard.cjs")).unwrap(),
                 include_bytes!("../registry-guard.cjs")
@@ -192,6 +194,7 @@ fn exact_in_place_upgrade_with_independent_caches_and_timings() {
         assert_eq!(result["setup_ms"], 500);
         assert_eq!(result["port"], json!(port));
         assert_eq!(result["verified"], false);
+        assert_eq!(result["npm"], "10.9.8");
         assert!(!result.to_string().contains("private"));
     }
 }
@@ -288,7 +291,7 @@ fn cold_install_uses_unpinned_package_and_no_project_lock() {
     assert_eq!(
         serde_json::to_value(sample).unwrap(),
         json!({
-            "ms":10, "bytes":0, "port":null, "verified":false, "commit":format!("1.0.0 · {digest}")
+            "npm":"10.9.8", "ms":10, "bytes":0, "port":null, "verified":false, "commit":format!("1.0.0 · {digest}")
         })
     );
 }

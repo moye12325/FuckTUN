@@ -43,7 +43,7 @@ export const capabilities: Record<Id, Capability> = {
     read: "默认源与作用域",
     edit: "代理与默认源",
     lab: "冷安装 / 模拟升级",
-    proof: "Node 22.22.3 / npm 10.9.8 · 回环",
+    proof: "Node 22.22.3 + npm 10.9.8 或 Node 22.23.5 + npm 10.9.9 · 回环",
   },
   pip: {
     name: "pip",
